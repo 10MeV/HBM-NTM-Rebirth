@@ -1,5 +1,9 @@
 package com.hbm.ntm.client;
 
+import com.hbm.ntm.client.renderer.ModularJetpackRenderer;
+import com.hbm.ntm.client.plume.PlumeLibrary;
+import com.hbm.ntm.armor.jetpack.ModularJetpackItem;
+
 import com.hbm.ntm.HbmNtm;
 import com.hbm.ntm.armor.ArmorModHandler;
 import com.hbm.ntm.armor.ArmorModItem;
@@ -111,6 +115,7 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderGuiEvent;
 import net.minecraftforge.client.event.RenderLivingEvent;
+import net.minecraftforge.client.event.RenderPlayerEvent;
 import net.minecraftforge.client.event.RenderGuiOverlayEvent;
 import net.minecraftforge.client.event.RenderHandEvent;
 import net.minecraftforge.client.event.RenderHighlightEvent;
@@ -451,11 +456,13 @@ public final class ClientForgeEvents {
         }
 
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_CUTOUT_BLOCKS) {
+            PlumeLibrary.beginFrame();
             HbmRenderFrameLight.beginFrame();
             HbmRenderFrameFlags.beginEntityFrame(minecraft, event);
         }
 
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_ENTITIES) {
+            PlumeLibrary.finishSubmission(event);
             HbmRenderFrameFlags.endEntityFrame(event.getProjectionMatrix());
             HbmRenderFrameFlags.beginFrame(minecraft, event);
             HbmRenderFrameCulling.beginFrame(minecraft, event);
@@ -470,24 +477,35 @@ public final class ClientForgeEvents {
             LegacyMachineRenderBounds.endBlockEntityPass();
             LegacyLightSampleCache.endBlockEntityPass();
             LegacyRenderLighting.endBlockEntityPass();
+            PlumeLibrary.beforeTranslucent();
+        }
+
+        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
+            PlumeLibrary.afterTranslucent();
         }
 
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_PARTICLES) {
+            // Some replacement chunk renderers skip the per-layer event for an empty pass.
+            PlumeLibrary.afterTranslucent();
             LegacyMachineEffectPresenter.captureLateWorldDepth();
+            PlumeLibrary.afterParticles();
             if (!HbmShaderCompatibilityDetector.isRenderingShadowPass()) {
                 DrillGunHighlightRenderer.renderWorld(event);
             }
         }
 
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_WEATHER) {
+            PlumeLibrary.afterWeather();
             ConveyorRoutePreview.render(event);
             HbmRenderEffects.render(event);
             HbmOverheadMarkers.render(event);
             HbmThermalVisionRenderer.render(event);
+            ModularJetpackRenderer.renderReticle(minecraft.player, OVERLAY_MISC_TEXTURE, event.getPartialTick());
             return;
         }
 
         if (endBackendFrame) {
+            PlumeLibrary.afterLevel();
             Runnable particles = () -> {
                 LegacyMachineEffectPresenter.present(PresentStage.AFTER_LEVEL);
                 HbmDeferredParticleRenderer.renderAfterLevel(event.getCamera(), event.getPartialTick(),
@@ -707,11 +725,16 @@ public final class ClientForgeEvents {
         for (Entity entity : minecraft.level.entitiesForRendering()) {
             if (entity instanceof LivingEntity living && living != player) {
                 tickClientArmorMods(living);
+                if (living instanceof Player remote && remote.getItemBySlot(EquipmentSlot.CHEST).getItem() instanceof ModularJetpackItem) {
+                    ModularJetpackItem.tickClient(remote, remote.getItemBySlot(EquipmentSlot.CHEST));
+                }
             }
         }
     }
 
     private static void tickClientArmorMods(LivingEntity entity) {
+        // Equipment-change events are server-side. Drop the old client pose after unequipping.
+        if (entity instanceof Player player) HbmPlayerProperties.clearUnequippedJetpack(player);
         for (ItemStack armor : entity.getArmorSlots()) {
             if (!ArmorModHandler.hasMods(armor)) {
                 continue;
@@ -730,7 +753,9 @@ public final class ClientForgeEvents {
      */
     private static void tickClientDirectWearablePlateMod(Player player) {
         ItemStack chest = player.getItemBySlot(EquipmentSlot.CHEST);
-        if (chest.getItem() instanceof ArmorModItems.Jetpack jetpack) {
+        if (chest.getItem() instanceof ModularJetpackItem) {
+            ModularJetpackItem.tickClient(player, chest);
+        } else if (chest.getItem() instanceof ArmorModItems.Jetpack jetpack) {
             jetpack.tickClientJetpack(player, chest);
         } else if (chest.getItem() instanceof ArmorModItems.Wings wings) {
             wings.tickWings(player);
@@ -911,7 +936,7 @@ public final class ClientForgeEvents {
     }
 
     private static void clearNetworkState(boolean disconnected) {
-        HbmPlayerProperties.clearClientKeyStates();
+        HbmClientKeybinds.resetInput();
         HbmPlayerProperties.clearClientRuntime();
         ClientTileBinaryData.clearAll();
         ClientPermaSyncData.clearAll();
@@ -931,6 +956,7 @@ public final class ClientForgeEvents {
         ClientSednaGunEffects.clearAll();
         LegacySednaVisualRecoil.clear();
         SednaGunItem.clearClientRuntimeState();
+        PlumeLibrary.clear();
         HbmRenderEffects.clearAll();
         HbmOverheadMarkers.clearAll();
         HbmBlackHoleEffects.clearAll();
@@ -1005,6 +1031,16 @@ public final class ClientForgeEvents {
         VANISHED_ENTITIES.put(entityId, System.currentTimeMillis() + durationMillis);
     }
 
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onGliderPre(RenderPlayerEvent.Pre event) {
+        ModularJetpackRenderer.beginGlide(event.getEntity(), event.getPoseStack(), event.getPartialTick());
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onGliderPost(RenderPlayerEvent.Post event) {
+        ModularJetpackRenderer.endGlide(event.getPoseStack());
+    }
+
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onRenderLivingPre(RenderLivingEvent.Pre<?, ?> event) {
         if (isVanished(event.getEntity())) {
@@ -1036,24 +1072,25 @@ public final class ClientForgeEvents {
         LegacyArmorCapeRenderer.renderEquippedCape(entity, poseStack, buffer, packedLight);
         LegacyHeadArmorRenderer.renderEquippedHeadArmor(entity, humanoid, poseStack, buffer, packedLight);
         if (entity instanceof Player player) {
-            LegacyJetpackRenderer.renderEquippedJetpack(player, humanoid, poseStack, buffer, packedLight);
-            renderBackTesla(player, humanoid, poseStack, buffer, packedLight);
-            renderWings(player, humanoid, poseStack, buffer, packedLight);
+            // All four accessories use the same exclusive plate slot. Decode its NBT only once per layer.
+            ItemStack chest = player.getItemBySlot(EquipmentSlot.CHEST);
+            ItemStack back = chest.getItem() instanceof ArmorModItem ? chest
+                    : ArmorModHandler.pryMod(chest, ArmorModHandler.plate_only);
+            if (back.getItem() instanceof ModularJetpackItem) {
+                ModularJetpackRenderer.renderEquipped(player, back, humanoid, poseStack, buffer, packedLight, partialTick);
+            } else if (back.getItem() instanceof ArmorModItems.Jetpack jetpack) {
+                LegacyJetpackRenderer.renderEquippedJetpack(jetpack, humanoid, poseStack, buffer, packedLight);
+            } else if (back.getItem() instanceof ArmorModItems.BackTesla && back != chest) {
+                renderBackTesla(humanoid, poseStack, buffer, packedLight);
+            } else if (back.getItem() instanceof ArmorModItems.Wings wings) {
+                renderWings(player, wings, humanoid, poseStack, buffer, packedLight);
+            }
             LegacySpecialAccessoryRenderer.render(player, humanoid, poseStack, buffer, packedLight, partialTick);
         }
     }
 
-    private static void renderBackTesla(Player player, HumanoidModel<?> humanoid, PoseStack poseStack,
+    private static void renderBackTesla(HumanoidModel<?> humanoid, PoseStack poseStack,
                                         MultiBufferSource buffer, int packedLight) {
-        ItemStack chestplate = player.getItemBySlot(EquipmentSlot.CHEST);
-        if (!ArmorModHandler.hasMods(chestplate)) {
-            return;
-        }
-        ItemStack mod = ArmorModHandler.pryMod(chestplate, ArmorModHandler.plate_only);
-        if (!(mod.getItem() instanceof ArmorModItems.BackTesla)) {
-            return;
-        }
-
         poseStack.pushPose();
         humanoid.body.translateAndRotate(poseStack);
         poseStack.scale(LegacyAccessoryRenderHelper.BIPED_MODEL_SCALE,
@@ -1064,13 +1101,8 @@ public final class ClientForgeEvents {
         poseStack.popPose();
     }
 
-    private static void renderWings(Player player, HumanoidModel<?> humanoid, PoseStack poseStack,
-                                    MultiBufferSource buffer, int packedLight) {
-        ArmorModItems.Wings wings = directOrInstalledWings(player);
-        if (wings == null) {
-            return;
-        }
-
+    private static void renderWings(Player player, ArmorModItems.Wings wings, HumanoidModel<?> humanoid,
+                                    PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
         poseStack.pushPose();
         humanoid.body.translateAndRotate(poseStack);
         poseStack.scale(LegacyAccessoryRenderHelper.BIPED_MODEL_SCALE,
@@ -1078,18 +1110,6 @@ public final class ClientForgeEvents {
                 LegacyAccessoryRenderHelper.BIPED_MODEL_SCALE);
         renderWingModel(player, poseStack, buffer, packedLight, wings.isMurky() ? 0 : 1);
         poseStack.popPose();
-    }
-
-    private static ArmorModItems.Wings directOrInstalledWings(Player player) {
-        ItemStack chestplate = player.getItemBySlot(EquipmentSlot.CHEST);
-        if (chestplate.getItem() instanceof ArmorModItems.Wings wings) {
-            return wings;
-        }
-        if (!ArmorModHandler.hasMods(chestplate)) {
-            return null;
-        }
-        ItemStack mod = ArmorModHandler.pryMod(chestplate, ArmorModHandler.plate_only);
-        return mod.getItem() instanceof ArmorModItems.Wings wings ? wings : null;
     }
 
     private static void renderWingModel(Player player, PoseStack poseStack, MultiBufferSource buffer, int packedLight,

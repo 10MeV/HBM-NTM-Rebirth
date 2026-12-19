@@ -4,6 +4,7 @@ import com.hbm.ntm.api.fluid.IFillableItem;
 import com.hbm.ntm.api.fluid.IFluidIdentifierItem;
 import com.hbm.ntm.armor.ArmorModHandler;
 import com.hbm.ntm.armor.ArmorModItem;
+import com.hbm.ntm.item.HbmEmptyFluidContainerItem;
 import com.hbm.ntm.item.HbmInfiniteFluidItem;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.ArmorItem;
@@ -362,7 +363,8 @@ public final class HbmFluidItemTransfer {
         int remaining = Math.min(amount - totalFilled, tank.getFill());
         if (remaining > 0) {
             int filled = fillHbmItem(working, tank.getTankType(), remaining, false);
-            if (filled <= 0 && useForgeFallback) {
+            // Native slots still require a complete discrete container before consuming fluid.
+            if (filled <= 0 && useForgeFallback && !(working.getItem() instanceof HbmEmptyFluidContainerItem)) {
                 TransferResult forgeResult = fillForgeItem(working, tank.getTankType(), remaining, false);
                 working = forgeResult.stack();
                 filled = forgeResult.amount();

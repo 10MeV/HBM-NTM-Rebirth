@@ -48,20 +48,29 @@ public final class HbmFluidJsonUtil {
             return HbmFluids.NONE;
         }
         String trimmed = value.trim();
-        ResourceLocation id = ResourceLocation.tryParse(trimmed.contains(":") ? trimmed : "forge:" + trimmed);
+        ResourceLocation id;
         if (!trimmed.contains(":")) {
+            // Container NBT stores bare HBM names (e.g. WATER). Resolve them
+            // before trying a Forge path, where upper case would throw.
             FluidType type = HbmFluids.fromName(trimmed);
             if (type != HbmFluids.NONE) {
                 return type;
             }
-        } else if (isHbmNamespace(id)) {
-            FluidType type = HbmFluids.fromName(id.getPath());
-            if (type != HbmFluids.NONE) {
-                return type;
+            if (!ResourceLocation.isValidPath(trimmed)) {
+                return HbmFluids.NONE;
             }
-        }
-        if (id == null) {
-            return HbmFluids.NONE;
+            id = new ResourceLocation("forge", trimmed);
+        } else {
+            id = ResourceLocation.tryParse(trimmed);
+            if (id == null) {
+                return HbmFluids.NONE;
+            }
+            if (isHbmNamespace(id)) {
+                FluidType type = HbmFluids.fromName(id.getPath());
+                if (type != HbmFluids.NONE) {
+                    return type;
+                }
+            }
         }
         FluidType type = HbmFluidForgeMappings.fromTagAlias(id);
         if (type != HbmFluids.NONE) {

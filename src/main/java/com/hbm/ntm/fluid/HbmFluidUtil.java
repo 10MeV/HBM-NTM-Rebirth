@@ -18,7 +18,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
-import net.minecraftforge.fluids.FluidStack;
+import net.minecraftforge.common.util.LazyOptional;
 import net.minecraftforge.fluids.capability.IFluidHandler;
 
 public final class HbmFluidUtil {
@@ -355,12 +355,7 @@ public final class HbmFluidUtil {
         }
         int touched = 0;
         for (FluidPort port : ports) {
-            HbmMachinePerformanceCounters.fluidPortCheck();
-            boolean added = subscribeProviderToPort(level, origin, port, type, provider);
-            HbmMachinePerformanceCounters.fluidPortSubscription(added);
-            long moved = provideDirectlyToPort(level, origin, port, type, pressure, provider);
-            HbmMachinePerformanceCounters.fluidPortTransfer(moved);
-            if (added || moved > 0L) {
+            if (tryProvideToPort(level, origin, port, type, pressure, provider)) {
                 touched++;
             }
         }
@@ -370,9 +365,47 @@ public final class HbmFluidUtil {
     public static boolean tryProvideToPort(Level level, BlockPos origin, FluidPort port, FluidType type,
             int pressure, HbmFluidProvider provider) {
         HbmMachinePerformanceCounters.fluidPortCheck();
-        boolean added = subscribeProviderToPort(level, origin, port, type, provider);
+        if (!(level instanceof ServerLevel server) || origin == null || port == null
+                || type == null || type == HbmFluids.NONE || provider == null) {
+            return false;
+        }
+        Direction side = port.connectorSide();
+        LoadedTileAccessCache.Entry entry = loadedPortTarget(server, origin, port, side);
+        if (entry == null) {
+            return false;
+        }
+        // The cache remembers only verified Forge-only faces, never native connectors
+        // or proxies whose input permissions can change without invalidating a view.
+        var external = entry.externalFluidFace(side, type);
+        if (external != null) {
+            long moved = tryProvideToForgeHandler(entry, external, side, type, pressure, provider);
+            HbmMachinePerformanceCounters.fluidPortTransfer(moved);
+            return moved > 0L;
+        }
+        return subscribeAndProvide(server, origin, port, side, type, pressure, provider, entry);
+    }
+
+    private static boolean subscribeAndProvide(ServerLevel server, BlockPos origin, FluidPort port, Direction side,
+            FluidType type, int pressure, HbmFluidProvider provider, LoadedTileAccessCache.Entry entry) {
+        BlockPos pos = entry.pos();
+        BlockEntity target = entry.blockEntity();
+        HbmFluidNet net = target instanceof HbmFluidConnector connector
+                ? networkForSubscription(server, pos, side, type, provider, VisualRole.PROVIDER, connector) : null;
+        boolean refreshed = false;
+        if (net != null) {
+            net.addProvider(provider);
+        } else if (forgetRemoteVisualPort(server, pos, side, type, provider, VisualRole.PROVIDER)) {
+            rebuildRemoteVisualPortGraph(server, true);
+            refreshed = true;
+        }
+        if (refreshed || target != null && target.isRemoved()) {
+            entry = loadedPortTarget(server, origin, port, side);
+            target = entry == null ? null : entry.blockEntity();
+        }
+        boolean added = net != null;
         HbmMachinePerformanceCounters.fluidPortSubscription(added);
-        long moved = tryProvideDirectlyToPort(level, origin, port, type, pressure, provider);
+        long moved = provideDirectlyToTarget(entry, target, side, type, pressure, provider);
+        HbmMachinePerformanceCounters.fluidPortTransfer(moved);
         return added || moved > 0L;
     }
 
@@ -541,33 +574,44 @@ public final class HbmFluidUtil {
                 || type == null || type == HbmFluids.NONE || owner == null || role == null) {
             return null;
         }
+        BlockEntity target = getFreshConnectorBlockEntity(serverLevel, connectorPos);
+        return target instanceof HbmFluidConnector connector
+                ? networkForSubscription(serverLevel, connectorPos, connectorSide, type, owner, role, connector) : null;
+    }
+
+    private static HbmFluidNet networkForSubscription(ServerLevel level, BlockPos connectorPos, Direction connectorSide,
+            FluidType type, Object owner, VisualRole role, HbmFluidConnector connector) {
         // A remote face can wake an unconnected duct, but an empty face, a mismatched duct
         // or a direct-only receiver cannot acquire a network by rebuilding the world's graph.
-        if (!(getFreshConnectorBlockEntity(level, connectorPos) instanceof HbmFluidConnector connector)
-                || !connector.canConnectFluid(type, connectorSide)) {
+        if (!connector.canConnectFluid(type, connectorSide)) {
             return null;
         }
         HbmFluidNode node = HbmFluidNodespace.getNode(level, connectorPos, type);
-        if (node == null && !(level.getBlockState(connectorPos).getBlock() instanceof HbmFluidNodeBlock)) {
+        // A closed valve still has physical arms. Waking it on every retry
+        // would tear down the independent ducts on its other sides.
+        if (node == null && (!(connector instanceof BlockEntity tile)
+                || !(tile.getBlockState().getBlock() instanceof HbmFluidNodeBlock)
+                || connector instanceof HbmFluidNodeHost host && !host.canActivateFluidNode())) {
             return null;
         }
         Map<VisualPortKey, IdentityHashMap<Object, EnumSet<VisualRole>>> worldPorts =
-                REMOTE_VISUAL_PORTS.computeIfAbsent(serverLevel, ignored -> new HashMap<>());
+                REMOTE_VISUAL_PORTS.computeIfAbsent(level, ignored -> new HashMap<>());
         VisualPortKey key = new VisualPortKey(connectorPos, connectorSide, type);
         IdentityHashMap<Object, EnumSet<VisualRole>> owners =
                 worldPorts.computeIfAbsent(key, ignored -> new IdentityHashMap<>());
         EnumSet<VisualRole> roles = owners.computeIfAbsent(owner, ignored -> EnumSet.noneOf(VisualRole.class));
-        // A fresh receiver/provider can reuse a key retained by an earlier
-        // remote owner.  Its connector block may meanwhile have been broken
-        // and replaced, so only refreshing on a brand-new key leaves the new
-        // port outside the rebuilt graph.  Every newly accepted owner role
-        // must therefore refresh the connector once; re-registering the same
-        // owner/role remains a no-op.
-        if (!roles.add(role)) {
-            // Steady connections already passed the live side/type check above.
-            return validNetwork(node);
+        if (roles.add(role)) {
+            // A new owner can reuse a key held by a previous machine.
+            refreshRemoteVisualPortBlock(level, connectorPos);
+        } else {
+            HbmFluidNet current = validNetwork(node);
+            if (current != null || node == null || node.isExpired()) {
+                return current;
+            }
+            // The visual role survives a same-position duct replacement. A
+            // retry before the nodespace tick must join the new node instead
+            // of treating its pending network as a rejected subscription.
         }
-        refreshRemoteVisualPortBlock(level, connectorPos);
         rebuildRemoteVisualPortGraph(level, true);
         // A change to the graph can replace both the tile and the node.
         HbmFluidNet fluidNet = getConnectableFluidNet(level, connectorPos, connectorSide, type);
@@ -664,18 +708,11 @@ public final class HbmFluidUtil {
     }
 
     private static BlockEntity getFreshConnectorBlockEntity(Level level, BlockPos pos) {
-        if (!isLoadedBlock(level, pos)) {
-            return null;
+        if (level instanceof ServerLevel server) {
+            var entry = LoadedTileAccessCache.lookupFluidTarget(server, pos);
+            return entry == null ? null : entry.blockEntity();
         }
-        BlockEntity cached = LoadedTileAccessCache.getBlockEntity(level, pos);
-        if (cached != null) {
-            return cached;
-        }
-        BlockEntity direct = level.getBlockEntity(pos);
-        if (direct != null) {
-            LoadedTileAccessCache.invalidate(level, pos);
-        }
-        return direct;
+        return LoadedTileAccessCache.getBlockEntity(level, pos);
     }
 
     public static ForgeFluidTransferReport previewProvideToForgeHandler(BlockEntity target, Direction targetSide,
@@ -691,7 +728,8 @@ public final class HbmFluidUtil {
     public static HbmFluidTransferReport tryProvideToReceiverReport(FluidType type, int pressure,
             HbmFluidProvider provider, HbmFluidReceiver receiver) {
         FluidType normalizedType = type == null ? HbmFluids.NONE : type;
-        if (normalizedType == HbmFluids.NONE || provider == null || receiver == null || receiver == provider) {
+        if (normalizedType == HbmFluids.NONE || provider == null || receiver == null || receiver == provider
+                || ForgeFluidReceiver.pendingOutputs().contains(provider)) {
             return new HbmFluidTransferReport(normalizedType, pressure, provider != null, receiver != null,
                     receiver == provider, 0L, 0L, 0L, 0L, 0L);
         }
@@ -716,7 +754,8 @@ public final class HbmFluidUtil {
     private static long tryProvideToReceiver(FluidType type, int pressure,
             HbmFluidProvider provider, HbmFluidReceiver receiver) {
         FluidType normalizedType = type == null ? HbmFluids.NONE : type;
-        if (normalizedType == HbmFluids.NONE || provider == null || receiver == null || receiver == provider) {
+        if (normalizedType == HbmFluids.NONE || provider == null || receiver == null || receiver == provider
+                || ForgeFluidReceiver.pendingOutputs().contains(provider)) {
             return 0L;
         }
         long providerAvailable = Math.max(0L, provider.getFluidAvailable(normalizedType, pressure));
@@ -826,7 +865,8 @@ public final class HbmFluidUtil {
         BlockEntity target = getFreshConnectorBlockEntity(level, endpoint.pos());
         boolean hbmReceiver = target instanceof HbmFluidReceiver;
         boolean connectorTarget = target instanceof HbmFluidConnector;
-        if (connectorTarget && !((HbmFluidConnector) target).canConnectFluid(type, endpoint.side())) {
+        if (target == provider || connectorTarget && !((HbmFluidConnector) target).canConnectFluid(type, endpoint.side())
+                || !hbmReceiver && target != null && target.getBlockState().getBlock() instanceof HbmFluidNodeBlock) {
             return new PortTransferDetail(port, endpoint, subscribed, false, false, 0L, null, null);
         }
         if (!hbmReceiver) {
@@ -836,7 +876,7 @@ public final class HbmFluidUtil {
                     forgeTransfer.acceptedMb(), null, forgeTransfer);
         }
         HbmFluidReceiver receiver = (HbmFluidReceiver) target;
-        if (receiver == provider || (!connectorTarget && endpoint.side() == null)) {
+        if (!connectorTarget && endpoint.side() == null) {
             return new PortTransferDetail(port, endpoint, subscribed, false, false, 0L, null, null);
         }
         HbmFluidTransferReport hbmTransfer = tryProvideToReceiverReport(type, pressure, provider, receiver);
@@ -850,22 +890,59 @@ public final class HbmFluidUtil {
         if (level == null || origin == null || port == null || normalizedType == HbmFluids.NONE || provider == null) {
             return 0L;
         }
-        if (!isLoadedPort(level, origin, port)) {
+        if (!(level instanceof ServerLevel server)) {
             return 0L;
         }
-        BlockPos targetPos = port.connectorPos(origin);
-        Direction targetSide = port.connectorSide();
-        BlockEntity target = getFreshConnectorBlockEntity(level, targetPos);
-        if (target instanceof HbmFluidConnector connector && !connector.canConnectFluid(normalizedType, targetSide)) {
+        Direction side = port.connectorSide();
+        LoadedTileAccessCache.Entry entry = loadedPortTarget(server, origin, port, side);
+        if (entry == null) {
+            return 0L;
+        }
+        var external = entry.externalFluidFace(side, null);
+        return external != null ? tryProvideToForgeHandler(entry, external, side, normalizedType, pressure, provider)
+                : provideDirectlyToTarget(entry, entry.blockEntity(), side, normalizedType, pressure, provider);
+    }
+
+    private static LoadedTileAccessCache.Entry loadedPortTarget(ServerLevel level, BlockPos origin, FluidPort port,
+            Direction side) {
+        int x = origin.getX() + port.offset().getX();
+        int y = origin.getY() + port.offset().getY();
+        int z = origin.getZ() + port.offset().getZ();
+        return sourceLoaded(level, origin, x, z, side)
+                ? LoadedTileAccessCache.lookupFluidTarget(level, x, y, z) : null;
+    }
+
+    private static boolean sourceLoaded(ServerLevel level, BlockPos origin, int x, int z, Direction side) {
+        // A remote machine can span up to three distinct chunks. The target
+        // handles its own check in lookupFluidTarget.
+        int targetX = x >> 4;
+        int targetZ = z >> 4;
+        int sourceX = (x + side.getStepX()) >> 4;
+        int sourceZ = (z + side.getStepZ()) >> 4;
+        if ((targetX != sourceX || targetZ != sourceZ)
+                && level.getChunkSource().getChunkNow(sourceX, sourceZ) == null) {
+            return false;
+        }
+        int originX = origin.getX() >> 4;
+        int originZ = origin.getZ() >> 4;
+        return originX == targetX && originZ == targetZ || originX == sourceX && originZ == sourceZ
+                || level.getChunkSource().getChunkNow(originX, originZ) != null;
+    }
+
+    private static long provideDirectlyToTarget(LoadedTileAccessCache.Entry entry, BlockEntity target,
+            Direction targetSide, FluidType normalizedType, int pressure, HbmFluidProvider provider) {
+        if (target == null || target == provider
+                || target instanceof HbmFluidConnector connector && !connector.canConnectFluid(normalizedType, targetSide)) {
             return 0L;
         }
         if (target instanceof HbmFluidReceiver receiver) {
-            if (receiver == provider || (!(target instanceof HbmFluidConnector) && targetSide == null)) {
-                return 0L;
-            }
             return tryProvideToReceiver(normalizedType, pressure, provider, receiver);
         }
-        return tryProvideToForgeHandler(target, targetSide, normalizedType, pressure, provider);
+        // A plain duct has no fluid inventory. It was already considered for network membership.
+        if (target.getBlockState().getBlock() instanceof HbmFluidNodeBlock) {
+            return 0L;
+        }
+        return tryProvideToForgeHandler(entry, null, targetSide, normalizedType, pressure, provider);
     }
 
     private static ForgeFluidTransferReport provideToForgeHandlerReport(BlockEntity target, Direction targetSide,
@@ -885,58 +962,30 @@ public final class HbmFluidUtil {
             return new ForgeFluidTransferReport(normalizedType, pressure, simulate, targetPresent, standardPressure,
                     exportMapped, false, amount, 0);
         }
-        FluidStack stack = HbmFluidForgeMappings.toForge(normalizedType, amount);
-        if (stack.isEmpty()) {
-            return new ForgeFluidTransferReport(normalizedType, pressure, simulate, true, standardPressure,
-                    true, false, amount, 0);
-        }
-        final FluidType reportType = normalizedType;
-        final int reportPressure = pressure;
-        final boolean reportSimulated = simulate;
-        final boolean reportStandardPressure = standardPressure;
-        final int offeredAmount = amount;
-        final FluidStack offeredStack = stack;
-        final IFluidHandler.FluidAction action = reportSimulated
-                ? IFluidHandler.FluidAction.SIMULATE
-                : IFluidHandler.FluidAction.EXECUTE;
-        ForgeFluidTransferReport report = target.getCapability(ForgeCapabilities.FLUID_HANDLER, targetSide)
-                .map(handler -> new ForgeFluidTransferReport(reportType, reportPressure, reportSimulated, true,
-                        reportStandardPressure, true, true, offeredAmount, handler.fill(offeredStack, action)))
-                .orElse(new ForgeFluidTransferReport(reportType, reportPressure, reportSimulated, true,
-                        reportStandardPressure, true, false, offeredAmount, 0));
-        if (!reportSimulated && report.acceptedMb() > 0) {
-            provider.useUpFluid(reportType, reportPressure, report.acceptedMb());
-        }
-        return report;
+        var capability = target.isRemoved() || target == provider || (target.getLevel() != null && target.getLevel().isClientSide)
+                ? LazyOptional.<IFluidHandler>empty()
+                : target.getCapability(ForgeCapabilities.FLUID_HANDLER, targetSide);
+        int accepted = ForgeFluidReceiver.insert(target, capability, normalizedType, provider, pressure, amount, simulate);
+        return new ForgeFluidTransferReport(normalizedType, pressure, simulate, true, true,
+                true, capability.isPresent(), amount, accepted);
     }
 
-    private static long tryProvideToForgeHandler(BlockEntity target, Direction targetSide,
-            FluidType type, int pressure, HbmFluidProvider provider) {
-        FluidType normalizedType = type == null ? HbmFluids.NONE : type;
-        if (target == null || provider == null || normalizedType == HbmFluids.NONE
-                || !HbmForgeFluidInterop.isStandardPressure(pressure)
-                || !HbmFluidForgeMappings.canExport(normalizedType)) {
+    private static long tryProvideToForgeHandler(LoadedTileAccessCache.Entry entry, LoadedTileAccessCache.Entry.FluidFace cached,
+            Direction targetSide, FluidType type, int pressure, HbmFluidProvider provider) {
+        if (!HbmForgeFluidInterop.isStandardPressure(pressure)) {
             return 0L;
         }
-        int amount = (int) Math.min(Integer.MAX_VALUE, Math.min(
-                Math.max(0L, provider.getFluidAvailable(normalizedType, pressure)),
-                Math.max(0L, provider.getProviderSpeed(normalizedType, pressure))));
-        if (amount <= 0) {
+        long available = Math.min(provider.getFluidAvailable(type, pressure), provider.getProviderSpeed(type, pressure));
+        if (available <= 0L || cached == null && !HbmFluidForgeMappings.canExport(type)) {
             return 0L;
         }
-        FluidStack stack = HbmFluidForgeMappings.toForge(normalizedType, amount);
-        if (stack.isEmpty()) {
-            return 0L;
+        int amount = (int) Math.min(Integer.MAX_VALUE, available);
+        var view = cached == null ? null : cached.get();
+        if (view == null || !view.isPresent()) {
+            view = entry.fluidView(targetSide);
+            cached = entry.externalFluidFace(targetSide, null);
         }
-        IFluidHandler handler = target.getCapability(ForgeCapabilities.FLUID_HANDLER, targetSide).orElse(null);
-        if (handler == null) {
-            return 0L;
-        }
-        int accepted = handler.fill(stack, IFluidHandler.FluidAction.EXECUTE);
-        if (accepted > 0) {
-            provider.useUpFluid(normalizedType, pressure, accepted);
-        }
-        return accepted;
+        return ForgeFluidReceiver.insert(entry.blockEntity(), view, type, provider, pressure, amount, false, cached);
     }
 
     public static boolean isLoadedPort(Level level, BlockPos origin, FluidPort port) {
@@ -944,7 +993,11 @@ public final class HbmFluidUtil {
             return false;
         }
         BlockPos connectorPos = port.connectorPos(origin);
-        return isLoadedBlock(level, connectorPos)
+        if (level instanceof ServerLevel server) {
+            return isLoadedBlock(level, connectorPos)
+                    && sourceLoaded(server, origin, connectorPos.getX(), connectorPos.getZ(), port.connectorSide());
+        }
+        return isLoadedBlock(level, origin) && isLoadedBlock(level, connectorPos)
                 && isLoadedBlock(level, connectorPos.relative(port.direction().getOpposite()));
     }
 

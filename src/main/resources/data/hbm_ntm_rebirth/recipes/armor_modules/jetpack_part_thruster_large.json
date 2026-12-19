@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "M": {
+      "item": "hbm_ntm_rebirth:motor_desh"
+    },
+    "P": {
+      "tag": "forge:pipes/rubber"
+    },
+    "T": {
+      "item": "hbm_ntm_rebirth:thruster_medium"
+    },
+    "W": {
+      "tag": "forge:plates/weaponsteel"
+    }
+  },
+  "pattern": [
+    "WPW",
+    "WMW",
+    " T "
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:jetpack_part_thruster_large"
+  },
+  "show_notification": true
+}

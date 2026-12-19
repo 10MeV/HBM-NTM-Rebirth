@@ -7,7 +7,6 @@ import com.hbm.ntm.energy.HbmEnergyReceiver;
 import com.hbm.ntm.energy.HbmEnergyStorage;
 import com.hbm.ntm.energy.HbmEnergyUtil;
 import com.hbm.ntm.fluid.FluidType;
-import com.hbm.ntm.fluid.ForgeFluidHandlerAdapter;
 import com.hbm.ntm.fluid.HbmFluidSideMode;
 import com.hbm.ntm.fluid.HbmFluidTank;
 import com.hbm.ntm.fluid.HbmFluidUtil.FluidPort;
@@ -23,8 +22,8 @@ import com.hbm.ntm.recipe.CyclotronRecipeRuntime;
 import com.hbm.ntm.recipe.LegacyMachineUpgradeManager;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.registry.ModItems;
-import com.hbm.ntm.sound.LegacySoundPlayer;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
+import com.hbm.ntm.util.MachineFluidCapability;
 import com.hbm.ntm.util.MachineCapabilityDelegate;
 import java.util.List;
 import java.util.Map;
@@ -51,7 +50,6 @@ import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.common.capabilities.ICapabilityProvider;
 import net.minecraftforge.common.util.LazyOptional;
 import net.minecraftforge.energy.IEnergyStorage;
-import net.minecraftforge.fluids.capability.IFluidHandler;
 import net.minecraftforge.items.IItemHandler;
 import net.minecraftforge.items.ItemStackHandler;
 import org.jetbrains.annotations.NotNull;
@@ -125,6 +123,7 @@ public class CyclotronBlockEntity extends HbmFluidNetworkBlockEntity implements 
     private final LazyOptional<IEnergyStorage> energyHandler =
             LazyOptional.of(() -> new ForgeEnergyAdapter(energy, true, false));
     private final MachineCapabilityDelegate[] proxyDelegates = new MachineCapabilityDelegate[3];
+    private final MachineFluidCapability proxyFluidHandler;
 
     private int progress;
     private byte plugs;
@@ -138,13 +137,8 @@ public class CyclotronBlockEntity extends HbmFluidNetworkBlockEntity implements 
         getAllTanks().get(1).setTankType(HbmFluids.SPENTSTEAM);
         getAllTanks().get(2).setTankType(HbmFluids.AMAT);
         energy.bindMachineReceiver(this);
-        IFluidHandler proxyFluidHandler = new ForgeFluidHandlerAdapter(List.of(water()), List.of(spentSteam(), amat()), 0, true, true,
-                this::onFluidContentsChanged) {
-            @Override
-            protected boolean canFillNow() { return super.canFillNow() && isLoaded(); }
-            @Override
-            protected boolean canDrainNow() { return super.canDrainNow() && isLoaded(); }
-        };
+        proxyFluidHandler = MachineFluidCapability.standard(List.of(water()), List.of(spentSteam(), amat()),
+                this::onFluidContentsChanged, this::isLoaded);
         for (int lane = 0; lane < proxyDelegates.length; lane++) {
             proxyDelegates[lane] = new MachineCapabilityDelegate(this, this, energyHandler,
                     new LaneItemHandler(lane), proxyFluidHandler);
@@ -381,11 +375,6 @@ public class CyclotronBlockEntity extends HbmFluidNetworkBlockEntity implements 
             if (item != null && stack.is(item) && !getPlug(i)) {
                 stack.shrink(1);
                 setPlug(i);
-                if (level != null) {
-                    LegacySoundPlayer.playSoundEffect(level, worldPosition.getX() + 0.5D, worldPosition.getY() + 1.5D,
-                            worldPosition.getZ() + 0.5D, "hbm:item.upgradePlug",
-                            net.minecraft.sounds.SoundSource.BLOCKS, 1.5F, 1.0F);
-                }
                 return true;
             }
         }
@@ -636,6 +625,12 @@ public class CyclotronBlockEntity extends HbmFluidNetworkBlockEntity implements 
         if (tag.contains("t2")) {
             amat().readFromNbt(tag, "t2");
         }
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        proxyFluidHandler.revive();
     }
 
     @Override

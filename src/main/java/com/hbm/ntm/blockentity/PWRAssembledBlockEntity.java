@@ -1,5 +1,6 @@
 package com.hbm.ntm.blockentity;
 
+import com.hbm.ntm.util.CapabilityInvalidation;
 import com.hbm.ntm.api.redstoneoverradio.RORInteractive;
 import com.hbm.ntm.api.redstoneoverradio.RORValueProvider;
 import com.hbm.ntm.block.PWRAssembledBlock;
@@ -24,7 +25,6 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraftforge.common.capabilities.Capability;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.common.util.LazyOptional;
-import net.minecraftforge.common.util.NonNullConsumer;
 import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.fluids.capability.IFluidHandler;
 import net.minecraftforge.items.IItemHandler;
@@ -241,18 +241,8 @@ public class PWRAssembledBlockEntity extends BlockEntity
                 ? new PortItemHandler(side).view.cast()
                 : new PortFluidHandler(side).view.cast();
         views[index] = forwarded;
-        NonNullConsumer<LazyOptional<T>> onControllerRemoved = ignored -> {
-            if (views[index] == forwarded) {
-                views[index] = null;
-            }
-            forwarded.invalidate();
-        };
-        controllerCapability.addListener(onControllerRemoved);
-        forwarded.addListener(ignored -> {
-            // Only detach on port-side retirement. Forge is iterating its listeners during core invalidation.
-            if (controllerCapability.isPresent()) {
-                controllerCapability.removeListener(onControllerRemoved);
-            }
+        CapabilityInvalidation.forward(controllerCapability, forwarded, () -> {
+            if (views[index] == forwarded) views[index] = null;
         });
         return forwarded;
     }

@@ -2,12 +2,21 @@ package com.hbm.ntm.gametest;
 
 import com.hbm.ntm.HbmNtm;
 import com.hbm.ntm.api.block.HbmPersistentBlockState;
+import com.hbm.ntm.block.DroneWaypointBlock;
+import com.hbm.ntm.block.FluidPipeBlock;
+import com.hbm.ntm.block.LegacyBeamBaseBlock;
+import com.hbm.ntm.block.LegacyGasBlock;
+import com.hbm.ntm.block.LegacyReedsBlock;
+import com.hbm.ntm.block.LegacyVolcanicLavaBlock;
+import com.hbm.ntm.block.PhosphorVineBlock;
+import com.hbm.ntm.block.RadioTorchBlock;
 import com.hbm.ntm.blockentity.*;
 import com.hbm.ntm.config.PotionConfig;
 import com.hbm.ntm.config.RadiationConfig;
 import com.hbm.ntm.entity.mob.EntityPigeon;
 import com.hbm.ntm.entity.projectile.DynamiteStickEntity;
 import com.hbm.ntm.event.CommonForgeEvents;
+import com.hbm.ntm.fluid.HbmFluidNodespace;
 import com.hbm.ntm.fluid.HbmFluids;
 import com.hbm.ntm.item.UniversalGrenadeItem;
 import com.hbm.ntm.player.HbmLivingProperties;
@@ -41,6 +50,7 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.storage.loot.*;
 import net.minecraft.world.level.storage.loot.entries.LootItem;
 import net.minecraft.world.level.storage.loot.parameters.*;
@@ -49,6 +59,10 @@ import net.minecraftforge.common.util.FakePlayer;
 import net.minecraftforge.common.util.FakePlayerFactory;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.living.LivingEvent;
+import net.minecraftforge.fluids.FluidStack;
+import net.minecraftforge.fluids.FluidType;
+import net.minecraftforge.fluids.FluidUtil;
+import net.minecraftforge.fluids.capability.templates.FluidTank;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
 /** Source-contract tests for the bounded December parity repair, using the actual shipped datapack. */
@@ -1356,6 +1370,195 @@ public final class ParityRepairGameTests {
         check(mismatches.isEmpty(), "source blast registry mismatch count=" + mismatches.size()); helper.succeed();
     }
 
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "waterDisplacement")
+    public static void solidBlocksResistWaterInEveryState(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(3, 3, 3));
+        int count = 0, checked = 0;
+        List<String> exposed = new ArrayList<>();
+        for (var entry : ModBlocks.BLOCKS.getEntries()) {
+            Block block = entry.get();
+            var states = block.getStateDefinition().getPossibleStates();
+            count += states.size();
+            if (block instanceof LegacyGasBlock) {
+                for (BlockState state : states) {
+                    check(!state.blocksMotion() && !state.canBeReplaced(Fluids.WATER),
+                            "gas admits flowing water but rejects a bucket placed directly into it: " + state);
+                }
+                continue;
+            }
+            // These were plants, circuits, air, fire or snow in 1.7.10. Liquids have their own rules.
+            if (block instanceof BushBlock || block instanceof LegacyReedsBlock || block instanceof PhosphorVineBlock
+                    || block instanceof RadioTorchBlock || block instanceof DroneWaypointBlock
+                    || block instanceof LegacyBeamBaseBlock || block == ModBlocks.BALEFIRE.get()
+                    || block == ModBlocks.FIRE_DIGAMMA.get() || block == ModBlocks.FOAM_LAYER.get()
+                    || block instanceof LiquidBlock || block == ModBlocks.CORIUM_BLOCK.get()) continue;
+            for (BlockState state : states) {
+                checked++;
+                // FlowingFluid delegates to a container before checking blocksMotion. A bucket can
+                // still replace it if the container rejects water and the state is non-solid.
+                boolean vulnerable = block instanceof LiquidBlockContainer container
+                        ? state.canBeReplaced(Fluids.WATER) && !container.canPlaceLiquid(level, pos, state, Fluids.WATER)
+                        : !state.blocksMotion() || state.canBeReplaced(Fluids.WATER);
+                if (state.isAir() || vulnerable) {
+                    exposed.add(state.toString());
+                    break;
+                }
+            }
+        }
+        HbmNtm.LOGGER.info("WATER_DISPLACEMENT_AUDIT blocks={} states={} checked={} vulnerable={}",
+                ModBlocks.BLOCKS.getEntries().size(), count, checked, exposed);
+        check(exposed.isEmpty(), "water can replace solid blocks: " + exposed);
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "energy_workspace", batch = "waterDisplacement")
+    public static void connectedFluidDuctSurvivesWaterFlowAndBucket(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos center = helper.absolutePos(new BlockPos(8, 5, 8));
+        BlockState duct = ModBlocks.FLUID_DUCT_NEO.get().defaultBlockState().setValue(FluidPipeBlock.LEGACY_STYLE, 1);
+        for (BlockPos pos : List.of(center.west(), center, center.east())) {
+            level.setBlock(pos, duct, Block.UPDATE_ALL);
+            ((FluidPipeBlockEntity) level.getBlockEntity(pos)).setFluidType(HbmFluids.OIL);
+        }
+        FluidPipeBlockEntity pipe = (FluidPipeBlockEntity) level.getBlockEntity(center);
+        BlockState connected = level.getBlockState(center);
+        check(connected.getValue(FluidPipeBlock.SHAPE) == FluidPipeBlock.ShapeVisual.THROUGH_X
+                        && connected.getValue(FluidPipeBlock.WEST) && connected.getValue(FluidPipeBlock.EAST),
+                "test requires a connected horizontal duct");
+        check(connected.getCollisionShape(level, center).bounds().getYsize() == 6.0 / 16.0,
+                "the pipe still has its narrow collision shape");
+
+        for (BlockPos source : List.of(center.north(), center.above())) {
+            flowWaterToward(level, source, center);
+            check(level.getBlockState(center) == connected && level.getBlockEntity(center) == pipe,
+                    "water from " + source + " displaced the connected duct");
+            level.setBlock(source, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+        }
+        var bucket = new ItemStack(Items.WATER_BUCKET);
+        check(!((BucketItem) bucket.getItem()).emptyContents(null, level, center, null, bucket),
+                "a water bucket cannot replace the duct");
+        var tank = new FluidTank(FluidType.BUCKET_VOLUME);
+        tank.setFluid(new FluidStack(Fluids.WATER, FluidType.BUCKET_VOLUME));
+        check(!FluidUtil.tryPlaceFluid(null, level, InteractionHand.MAIN_HAND, center, tank, tank.getFluid().copy())
+                        && tank.getFluidAmount() == FluidType.BUCKET_VOLUME,
+                "Forge placement cannot consume water or replace the duct");
+        HbmFluidNodespace.rebuildChanged(level);
+        var network = pipe.getFluidNet();
+        check(network != null && network.isValid() && pipe.getFluidType() == HbmFluids.OIL
+                        && level.getBlockState(center) == connected && level.getBlockEntity(center) == pipe,
+                "water preserves the configured pipe and its block entity");
+        for (BlockPos end : List.of(center.west(), center.east())) {
+            check(level.getBlockEntity(end) instanceof FluidPipeBlockEntity other && other.getFluidNet() == network,
+                    "both ends still share the duct network");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "energy_workspace", batch = "waterDisplacement")
+    public static void fallingWaterDistinguishesThinSolidsFromFoamAndGas(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(8, 5, 8));
+        for (Block block : List.of(ModBlocks.SAND_BORON_LAYER.get(), ModBlocks.FOAM_LAYER.get(),
+                ModBlocks.LEAVES_LAYER.get(), ModBlocks.OIL_SPILL.get(), ModBlocks.FALLOUT.get(),
+                ModBlocks.STALAGMITE_SULFUR.get(), ModBlocks.RED_CABLE.get(), ModBlocks.RED_CABLE_CLASSIC.get(),
+                ModBlocks.RED_CABLE_BOX.get(), ModBlocks.FLUID_DUCT_BOX.get(), ModBlocks.FLUID_DUCT_EXHAUST.get(),
+                ModBlocks.PIPE_ANCHOR.get(), ModBlocks.PNEUMATIC_TUBE.get(), ModBlocks.GAS_RADON.get())) {
+            level.setBlock(pos.below(), Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+            level.setBlock(pos, block.defaultBlockState(), Block.UPDATE_ALL);
+            BlockState before = level.getBlockState(pos);
+            BlockEntity entity = level.getBlockEntity(pos);
+            check(before.is(block) && before.canSurvive(level, pos), "missing supported test block " + block);
+            if (block instanceof LegacyGasBlock) {
+                var bucket = new ItemStack(Items.WATER_BUCKET);
+                check(!((BucketItem) bucket.getItem()).emptyContents(null, level, pos, null, bucket)
+                                && level.getBlockState(pos) == before, "a direct bucket cannot displace gas");
+            }
+            flowWaterToward(level, pos.above(), pos);
+            if (block == ModBlocks.FOAM_LAYER.get() || block == ModBlocks.GAS_RADON.get()) {
+                check(level.getBlockState(pos).is(Blocks.WATER), "water should displace " + before);
+            } else {
+                check(level.getBlockState(pos) == before && level.getBlockEntity(pos) == entity,
+                        "water should leave " + before + " intact");
+            }
+            pos = pos.east(4);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "waterDisplacement")
+    public static void thinBlockDropsUseCurrentServerTables(GameTestHelper helper) throws Exception {
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(3, 4, 3));
+        var manager = level.getServer().getLootData();
+        var field = consumptionLootField();
+        var previous = field.get(manager);
+        @SuppressWarnings("unchecked") var changed = new HashMap<>((Map<LootDataId<?>, Object>) previous);
+        var override = LootTable.lootTable().withPool(LootPool.lootPool().add(LootItem.lootTableItem(Items.DIAMOND))).build();
+        var blocks = List.of(ModBlocks.FOAM_LAYER.get(), ModBlocks.SAND_BORON_LAYER.get(), ModBlocks.OIL_SPILL.get(),
+                ModBlocks.MINE_AP.get(), ModBlocks.MINE_HE.get(), ModBlocks.MINE_SHRAP.get(), ModBlocks.MINE_FAT.get());
+        for (Block block : blocks) {
+            var key = new LootDataId<>(LootDataType.TABLE, block.getLootTable());
+            check(changed.containsKey(key) && Block.getDrops(block.defaultBlockState(), level, pos, null).isEmpty(),
+                    "missing or nonempty default loot table for " + block);
+            changed.put(key, override);
+        }
+        try {
+            field.set(manager, Map.copyOf(changed));
+            for (Block block : blocks) {
+                var drops = Block.getDrops(block.defaultBlockState(), level, pos, null);
+                check(drops.size() == 1 && drops.get(0).is(Items.DIAMOND), "ignored current loot table for " + block);
+            }
+        } finally {
+            field.set(manager, previous);
+        }
+        helper.succeed();
+    }
+
+    private static void flowWaterToward(ServerLevel level, BlockPos source, BlockPos target) {
+        // Give the source exactly one path, so a change in the slope search cannot hide a failure.
+        for (Direction side : Direction.values()) {
+            BlockPos wall = source.relative(side);
+            if (!wall.equals(target)) level.setBlock(wall, Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+        }
+        level.setBlock(source, Blocks.WATER.defaultBlockState(), Block.UPDATE_ALL);
+        if (level.getBlockState(target).getBlock() instanceof LegacyVolcanicLavaBlock) {
+            check(level.getBlockState(source).is(Blocks.STONE), "hot lava should turn adjacent water into stone");
+        } else {
+            check(level.getBlockState(source).is(Blocks.WATER), "missing water source at " + source);
+            level.getFluidState(source).tick(level, source);
+        }
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "energy_workspace", batch = "waterDisplacement")
+    public static void fallingWaterRespectsLegacyLiquidMaterials(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(8, 5, 8));
+        List<String> failures = new ArrayList<>();
+        for (var block : List.of(ModBlocks.CORIUM_BLOCK.get(), ModBlocks.SULFURIC_ACID_BLOCK.get(),
+                ModBlocks.RAD_LAVA_BLOCK.get(), ModBlocks.VOLCANIC_LAVA_BLOCK.get())) {
+            for (var state : block.getStateDefinition().getPossibleStates()) {
+                check(state.liquid() && !state.isSolid(), "water resistance must preserve liquid properties: " + state);
+                if (block == ModBlocks.SULFURIC_ACID_BLOCK.get()) {
+                    var acid = state.getFluidState();
+                    check(acid.getType().getBucket() == ModItems.BUCKET_SULFURIC_ACID.get()
+                                    && !acid.canBeReplacedWith(level, pos, Fluids.WATER, Direction.DOWN)
+                                    && !acid.canBeReplacedWith(level, pos, Fluids.FLOWING_WATER, Direction.DOWN)
+                                    && acid.canBeReplacedWith(level, pos, Fluids.LAVA, Direction.DOWN),
+                            "sulfuric acid keeps its bucket and non-water replacement rules: " + state);
+                }
+                level.setBlock(pos, state, Block.UPDATE_ALL);
+                flowWaterToward(level, pos.above(), pos);
+                if (level.getBlockState(pos) != state) failures.add(state.toString());
+                level.setBlock(pos.above(), Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+                level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+            }
+            pos = pos.east(5);
+        }
+        check(failures.isEmpty(), "water displaced: " + failures);
+        helper.succeed();
+    }
+
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "decorationWaterAndBlast")
     public static void decorativeWaterloggingUsesNativePlacementBucketsAndSavedStates(GameTestHelper helper) {
         var level = helper.getLevel(); var pos = helper.absolutePos(new BlockPos(4, 5, 4));
@@ -1766,6 +1969,87 @@ public final class ParityRepairGameTests {
                 check(absorbed.equals(List.of(rates[tier], rates[tier])), "both source update routes use the tier rate");
             }
         } finally { com.hbm.handler.radiation.ChunkRadiationManager.proxy = previous; }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "absorberRadiation")
+    public static void absorberReducesOnlyLocalRadiationForEveryTier(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var block = ModBlocks.RAD_ABSORBER.get();
+        var pos = helper.absolutePos(new BlockPos(3, 3, 3));
+        var neighbor = pos.east(16);
+        var radiation = com.hbm.handler.radiation.ChunkRadiationManager.proxy;
+        float original = radiation.getRadiation(level, pos);
+        float adjacent = radiation.getRadiation(level, neighbor);
+        float[] rates = {2.5F, 10F, 100F, 10000F};
+        try {
+            radiation.setRadiation(level, neighbor, 50F);
+            check(radiation.getRadiation(level, neighbor) == 50F, "neighbor has its own radiation");
+            for (int tier = 0; tier < rates.length; tier++) {
+                var state = block.defaultBlockState().setValue(com.hbm.ntm.block.LegacyRadAbsorberBlock.TIER, tier);
+                level.setBlock(pos, state, Block.UPDATE_NONE);
+                radiation.setRadiation(level, pos, rates[tier] + 1F);
+                state.tick(level, pos, level.random);
+                check(radiation.getRadiation(level, pos) == 1F, "local radiation after tier " + tier);
+                state.randomTick(level, pos, level.random);
+                check(radiation.getRadiation(level, pos) == 0F, "absorption stops at zero for tier " + tier);
+                check(radiation.getRadiation(level, neighbor) == 50F, "neighbor unchanged for tier " + tier);
+            }
+        } finally {
+            level.removeBlock(pos, false);
+            radiation.setRadiation(level, pos, original);
+            radiation.setRadiation(level, neighbor, adjacent);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "absorberRadiation")
+    public static void absorberSchedulesAndRepeatsEveryTenTicks(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(2, 2, 2));
+        var block = ModBlocks.RAD_ABSORBER.get();
+        long placed = level.getGameTime();
+        level.setBlock(pos, block.defaultBlockState(), Block.UPDATE_NONE);
+        var ticks = (net.minecraft.world.ticks.LevelChunkTicks<Block>) level.getChunkAt(pos).getBlockTicks();
+        java.util.function.LongPredicate scheduled = time -> ticks.getAll().anyMatch(tick ->
+                tick.pos().equals(pos) && tick.type() == block && tick.triggerTick() == time);
+        check(scheduled.test(placed + 10), "placement schedules the first absorption after ten ticks");
+        helper.runAfterDelay(11, () -> {
+            check(scheduled.test(placed + 20), "server tick schedules the next absorption after ten ticks");
+            level.removeBlock(pos, false);
+            helper.succeed();
+        });
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "absorberItemState")
+    public static void absorberCraftingUpgradesEachTierInOrder(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var grid = powderFuelCraftingGrid(level);
+        var item = (com.hbm.ntm.item.LegacyStateBlockItem) ModBlocks.RAD_ABSORBER.get().asItem();
+        String[] names = {"rad_absorber", "rad_absorber_red", "rad_absorber_green", "rad_absorber_pink"};
+        Item[] corners = {Items.COPPER_INGOT, ModItems.TITANIUM_INGOT.get(),
+                ModItems.legacyItem("ingot_polymer").get(), ModItems.legacyItem("ingot_saturnite").get()};
+        Item coal = ModItems.legacyItem("powder_coal").get();
+        Item[] sides = {coal, coal, ModItems.legacyItem("powder_desh_mix").get(), ModItems.legacyItem("powder_nitan_mix").get()};
+        ItemStack center = new ItemStack(ModItems.LEAD_POWDER.get());
+        for (int tier = 0; tier < names.length; tier++) {
+            var recipe = (net.minecraft.world.item.crafting.CraftingRecipe) level.getRecipeManager()
+                    .byKey(id("blocks/" + names[tier])).orElseThrow();
+            for (int slot = 0; slot < 9; slot++) {
+                if (slot != 4) grid.setItem(slot, new ItemStack(slot % 2 == 0 ? corners[tier] : sides[tier]));
+            }
+            if (tier > 0) {
+                grid.setItem(4, com.hbm.ntm.item.LegacyStateBlockItem.createStack(item, tier));
+                check(!recipe.matches(grid, level), "cannot substitute wrong absorber tier " + tier);
+            }
+            grid.setItem(4, center);
+            var selected = level.getRecipeManager().getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING,
+                    grid, level).orElseThrow();
+            check(selected.getId().equals(recipe.getId()), "crafting selects " + names[tier]);
+            center = selected.assemble(grid, level.registryAccess());
+            check(center.is(item) && center.getCount() == 1 && item.getVariant(center) == tier,
+                    "crafted absorber tier " + tier);
+        }
         helper.succeed();
     }
 

@@ -15,8 +15,10 @@ public final class HbmRenderFrameFlags {
     private static volatile Snapshot current = Snapshot.initial();
     private static Snapshot immediateShadow;
     private static Snapshot entityFrame;
+    private static boolean shaderEntityPass;
     private static MultiBufferSource.BufferSource worldBuffer;
-    private static final ThreadLocal<Boolean> ENTITY_MODEL_SCOPE = ThreadLocal.withInitial(() -> false);
+    private static final ThreadLocal<EntityModelScope> ENTITY_MODEL_SCOPE = new ThreadLocal<>();
+    private static final EntityModelScope BUFFERED_ENTITY_SCOPE = new EntityModelScope();
     private static final EntityModelScope ENTITY_SCOPE = new EntityModelScope();
 
     private HbmRenderFrameFlags() {
@@ -41,13 +43,30 @@ public final class HbmRenderFrameFlags {
         Snapshot snapshot = capture(minecraft, event.getPartialTick(),
                 HbmShaderCompatibilityDetector.isRenderingShadowPass());
         // The companion currently carries BER shaders, not the entity shader
-        // selected by a shader pack. Keep the existing entity fallback there.
+        // selected by a shader pack. Submit directly to that shader's vertex consumer.
+        shaderEntityPass = snapshot.shaderPackDetected() && !snapshot.shaderShadowPass();
         entityFrame = snapshot.shaderPackDetected() || snapshot.shaderShadowPass() ? null : snapshot;
     }
 
+    /** Armor layers also run for inventory previews, outline buffers and shader-pack entities.
+     * Only the world entity pass can defer them to the AFTER_ENTITIES flush. */
+    public static EntityModelScope tryEnterEntityModel(MultiBufferSource buffer) {
+        if (buffer == null || ENTITY_MODEL_SCOPE.get() != null || LegacyModelViewRenderContext.isActive()) return null;
+        if (shaderEntityPass) {
+            ENTITY_MODEL_SCOPE.set(BUFFERED_ENTITY_SCOPE);
+            return BUFFERED_ENTITY_SCOPE;
+        }
+        return entityFrame != null && canDefer(buffer) ? enterEntityModel() : null;
+    }
+
+    /** Only opted-in armor in the shader's entity pass. Shadow draws keep their own Iris path. */
+    public static boolean usesEntityBuffer() {
+        return shaderEntityPass && ENTITY_MODEL_SCOPE.get() == BUFFERED_ENTITY_SCOPE;
+    }
+
     public static EntityModelScope enterEntityModel() {
-        if (ENTITY_MODEL_SCOPE.get()) throw new IllegalStateException("Nested entity model render scope");
-        ENTITY_MODEL_SCOPE.set(true);
+        if (ENTITY_MODEL_SCOPE.get() != null) throw new IllegalStateException("Nested entity model render scope");
+        ENTITY_MODEL_SCOPE.set(ENTITY_SCOPE);
         return ENTITY_SCOPE;
     }
 
@@ -58,10 +77,11 @@ public final class HbmRenderFrameFlags {
      * bounds, which is a block-entity-only lighting rule.
      */
     public static boolean isEntityModelScope() {
-        return ENTITY_MODEL_SCOPE.get() && entityFrame != null;
+        return entityFrame != null && ENTITY_MODEL_SCOPE.get() == ENTITY_SCOPE;
     }
 
     public static void endEntityFrame(org.joml.Matrix4f projection) {
+        shaderEntityPass = false;
         if (entityFrame == null) return;
         try (EntityModelScope ignored = enterEntityModel()) {
             com.hbm.ntm.client.obj.LegacyWavefrontModel.flushRenderBackend(
@@ -73,7 +93,7 @@ public final class HbmRenderFrameFlags {
 
     public static final class EntityModelScope implements AutoCloseable {
         private EntityModelScope() { }
-        @Override public void close() { ENTITY_MODEL_SCOPE.set(false); }
+        @Override public void close() { ENTITY_MODEL_SCOPE.set(null); }
     }
 
     private static Snapshot capture(Minecraft minecraft, float partialTick, boolean shadowPass) {
@@ -143,11 +163,12 @@ public final class HbmRenderFrameFlags {
         worldBuffer = null;
         immediateShadow = null;
         entityFrame = null;
+        shaderEntityPass = false;
         current = Snapshot.initial();
     }
 
     public static Snapshot current() {
-        if (ENTITY_MODEL_SCOPE.get() && entityFrame != null) return entityFrame;
+        if (isEntityModelScope()) return entityFrame;
         Snapshot snapshot = current;
         // Oculus renders block entity shadows before the ordinary Forge BER frame.
         // Only the explicitly enabled companion may draw immediately in that pass;

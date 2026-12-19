@@ -12,7 +12,6 @@ import java.util.concurrent.atomic.AtomicLong;
 public final class BlockMigrationHelper {
     public static final String NBT_KEY_BUILD_NUMBER = "hfr_migrations_version";
     private static final int UNKNOWN_BUILD_NUMBER = -1;
-    private static int cachedBuildNumber = UNKNOWN_BUILD_NUMBER;
     private static final AtomicLong FRESH_CHUNKS = new AtomicLong();
     private static final AtomicLong UP_TO_DATE_CHUNKS = new AtomicLong();
     private static final AtomicLong MIGRATED_CHUNKS = new AtomicLong();
@@ -28,15 +27,17 @@ public final class BlockMigrationHelper {
             LegacyWorldItemIdMap.LoadResult.empty(null, "not_loaded");
     private static volatile MigrationResult lastLoadResult = MigrationResult.unknown();
 
-    public static int buildNumber() {
-        if (cachedBuildNumber != UNKNOWN_BUILD_NUMBER) {
-            return cachedBuildNumber;
-        }
-        cachedBuildNumber = ModList.get().getModContainerById(HbmNtm.MOD_ID)
+    // Forge's version is fixed for the process. A non-numeric release is also a
+    // final result, so chunk workers must not retry parsing it for each load/save.
+    private static final class CurrentBuild {
+        static final int NUMBER = ModList.get().getModContainerById(HbmNtm.MOD_ID)
                 .map(container -> container.getModInfo().getVersion().toString())
                 .flatMap(BlockMigrationHelper::parseBuildNumber)
                 .orElse(UNKNOWN_BUILD_NUMBER);
-        return cachedBuildNumber;
+    }
+
+    public static int buildNumber() {
+        return CurrentBuild.NUMBER;
     }
 
     public static MigrationResult load(ChunkAccess chunk, CompoundTag tag) {

@@ -11,8 +11,10 @@ import com.hbm.ntm.energy.HbmEnergyUtil;
 import com.hbm.ntm.fluid.*;
 import com.hbm.ntm.multiblock.LegacyProxyDelegateProvider;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
+import com.hbm.ntm.util.MachineFluidCapability;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 import net.minecraft.core.Direction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -78,7 +80,8 @@ public final class EuvLithographyBlockEntity extends HbmEnergyNetworkBlockEntity
     private final SemiconductorFluidInputs feeds = new SemiconductorFluidInputs(tanks);
     private final HbmFluidPortSubscriptionTracker fluidSubscriptions = new HbmFluidPortSubscriptionTracker();
     private LazyOptional<IItemHandler> itemCapability = LazyOptional.of(UtilityItems::new);
-    private LazyOptional<IFluidHandler> fluidCapability = LazyOptional.of(this::createFluidAdapter);
+    private final MachineFluidCapability fluidCapability =
+            new MachineFluidCapability(this::isEnergyLoaded, this::createFluidAdapter);
     private LazyOptional<net.minecraftforge.energy.IEnergyStorage> energyCapability = LazyOptional.of(() ->
             new com.hbm.ntm.energy.ForgeEnergyAdapter(this, true, false));
     private final ItemPort input = new ItemPort(true);
@@ -290,7 +293,7 @@ public final class EuvLithographyBlockEntity extends HbmEnergyNetworkBlockEntity
     @Override public <T> LazyOptional<T> getCapability(Capability<T> capability, @Nullable Direction side) {
         if (!isRemoved() && isEnergyLoaded()) {
             if (capability == ForgeCapabilities.ITEM_HANDLER) return itemCapability.cast();
-            if (capability == ForgeCapabilities.FLUID_HANDLER) return fluidCapability.cast();
+            if (capability == ForgeCapabilities.FLUID_HANDLER) return fluidCapability.view().cast();
             if (capability == ForgeCapabilities.ENERGY) return energyCapability.cast();
         }
         if (capability == ForgeCapabilities.ITEM_HANDLER || capability == ForgeCapabilities.FLUID_HANDLER
@@ -426,7 +429,7 @@ public final class EuvLithographyBlockEntity extends HbmEnergyNetworkBlockEntity
         super.reviveCaps();
         capabilitiesAvailable = true;
         itemCapability = LazyOptional.of(UtilityItems::new);
-        fluidCapability = LazyOptional.of(this::createFluidAdapter);
+        fluidCapability.revive();
         energyCapability = LazyOptional.of(() -> new com.hbm.ntm.energy.ForgeEnergyAdapter(this, true, false));
         input.cap = LazyOptional.of(() -> input); output.cap = LazyOptional.of(() -> output);
     }
@@ -440,10 +443,10 @@ public final class EuvLithographyBlockEntity extends HbmEnergyNetworkBlockEntity
         super.onChunkUnloaded();
     }
 
-    private IFluidHandler createFluidAdapter() {
+    private IFluidHandler createFluidAdapter(BooleanSupplier available) {
         // Both tanks stay input-only for automation, including before a recipe is selected.
         return new ForgeFluidHandlerAdapter(tanks, List.of(), 0, true, false, this::setChanged) {
-            @Override protected boolean canFillNow() { return isEnergyLoaded() && super.canFillNow(); }
+            @Override protected boolean canFillNow() { return available.getAsBoolean() && super.canFillNow(); }
             @Override protected boolean canFillTank(HbmFluidTank tank, FluidType type, int pressure) {
                 return feeds.fillable().contains(tank) && super.canFillTank(tank, type, pressure);
             }

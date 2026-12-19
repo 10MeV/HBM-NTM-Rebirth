@@ -115,7 +115,7 @@ public class StingerGunItem extends SednaGunItem {
 
 
     @Nullable
-    static Entity findLockonTarget(ServerPlayer player, double distance, double angleThresholdDegrees) {
+    public static Entity findLockonTarget(ServerPlayer player, double distance, double angleThresholdDegrees) {
         if (player == null) return null;
         double x = player.getX();
         double y = player.getY() + player.getEyeHeight();

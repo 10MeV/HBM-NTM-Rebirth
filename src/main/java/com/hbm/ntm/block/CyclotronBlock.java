@@ -2,8 +2,10 @@ package com.hbm.ntm.block;
 
 import com.hbm.ntm.blockentity.CyclotronBlockEntity;
 import com.hbm.ntm.registry.ModBlockEntities;
+import com.hbm.ntm.sound.LegacySoundPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -48,6 +50,7 @@ public class CyclotronBlock extends LegacyVisibleMultiblockMachineBlock {
         }
         ItemStack held = player.getItemInHand(hand);
         if (!player.isShiftKeyDown() && cyclotron.tryInstallPlug(player, held)) {
+            LegacySoundPlayer.playLegacyUpgradePlug(level, pos, SoundSource.BLOCKS, 1.5F, 1.0F);
             return InteractionResult.CONSUME;
         }
         if (!player.isShiftKeyDown()) {

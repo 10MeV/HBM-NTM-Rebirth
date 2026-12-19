@@ -9,6 +9,13 @@ import com.hbm.ntm.energy.HbmEnergyNodespace;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraftforge.common.capabilities.Capability;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.minecraftforge.common.util.LazyOptional;
+import net.minecraftforge.energy.IEnergyStorage;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
@@ -17,6 +24,57 @@ import java.util.Set;
 
 public abstract class HbmEnergyNodeBlockEntity extends BlockEntity implements HbmEnergyNodeHost, HbmEnergyConnector {
     private HbmEnergyNode energyNode;
+    private LazyOptional<IEnergyStorage>[] cableInputs;
+
+    @SuppressWarnings("unchecked")
+    @Override
+    public <T> @NotNull LazyOptional<T> getCapability(@NotNull Capability<T> capability, @Nullable Direction side) {
+        if (capability == ForgeCapabilities.ENERGY && side != null && !isRemoved()
+                && getBlockState().getBlock() instanceof HbmEnergyNodeBlock && shouldCreateEnergyNode()
+                && canConnectEnergy(side)) {
+            if (cableInputs == null) cableInputs = new LazyOptional[6];
+            int index = side.ordinal();
+            if (cableInputs[index] == null) {
+                cableInputs[index] = LazyOptional.of(() -> new CableInput(side));
+            }
+            return cableInputs[index].cast();
+        }
+        return super.getCapability(capability, side);
+    }
+
+    @Override
+    public void invalidateCaps() {
+        super.invalidateCaps();
+        var old = cableInputs;
+        cableInputs = null;
+        if (old != null) {
+            for (var view : old) if (view != null) view.invalidate();
+        }
+    }
+
+    private final class CableInput implements IEnergyStorage {
+        private final Direction side;
+        private final LazyOptional<IEnergyStorage>[] generation = cableInputs;
+
+        CableInput(Direction side) { this.side = side; }
+
+        @Override public boolean canReceive() {
+            return generation == cableInputs && !isRemoved() && shouldCreateEnergyNode() && canConnectEnergy(side);
+        }
+
+        @Override public int receiveEnergy(int amount, boolean simulate) {
+            if (amount <= 0 || !canReceive() || !(level instanceof ServerLevel server)
+                    || !server.getServer().isSameThread() || energyNode == null || energyNode.isExpired()
+                    || !com.hbm.ntm.util.HbmRegistryUtil.isCurrentBlockEntity(HbmEnergyNodeBlockEntity.this)) return 0;
+            var net = energyNode.getPowerNet();
+            return net == null ? 0 : net.receiveFromCable(amount, simulate);
+        }
+
+        @Override public int extractEnergy(int amount, boolean simulate) { return 0; }
+        @Override public boolean canExtract() { return false; }
+        @Override public int getEnergyStored() { return 0; }
+        @Override public int getMaxEnergyStored() { return receiveEnergy(Integer.MAX_VALUE, true); }
+    }
 
     protected HbmEnergyNodeBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state);

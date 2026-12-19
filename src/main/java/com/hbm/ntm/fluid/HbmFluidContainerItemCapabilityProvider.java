@@ -1,6 +1,7 @@
 package com.hbm.ntm.fluid;
 
 import com.hbm.ntm.item.HbmFluidContainerItem;
+import java.util.Objects;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.common.capabilities.Capability;
@@ -16,6 +17,11 @@ public class HbmFluidContainerItemCapabilityProvider implements ICapabilityProvi
 
     public HbmFluidContainerItemCapabilityProvider(ItemStack stack, HbmFluidContainerItem item) {
         this.fluidHandler = LazyOptional.of(() -> new HbmFluidContainerItemHandler(stack, item));
+    }
+
+    public HbmFluidContainerItemCapabilityProvider(ItemStack stack, HbmFluidContainerRules.ContainerKind kind) {
+        this.fluidHandler = LazyOptional.of(() ->
+                new HbmFluidContainerItemHandler(stack, Objects.requireNonNull(HbmFluidContainerRegistry.filledItem(kind))));
     }
 
     @Override

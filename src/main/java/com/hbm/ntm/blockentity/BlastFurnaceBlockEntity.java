@@ -384,10 +384,7 @@ public class BlastFurnaceBlockEntity extends HbmFluidBlockEntity
         int oldAirblast = airblastTank.getFill();
         int oldFlue = flueTank.getFill();
 
-        refreshTrackedTransceiverFluidPorts(getReceivingTanks(), getSendingTanks(), this);
-        if (flueTank.getFill() > 0) {
-            tryProvideFluidToPorts(flueTank.getTankType(), flueTank.getPressure(), this);
-        }
+        refreshTrackedTransceiverFluidPorts(airblastTank, flueTank, this);
 
         loadFuel();
         speed = 0.0F;

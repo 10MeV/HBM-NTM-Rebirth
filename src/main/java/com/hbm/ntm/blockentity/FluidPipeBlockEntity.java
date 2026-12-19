@@ -5,6 +5,7 @@ import com.hbm.ntm.api.block.LegacyLookOverlayLines;
 import com.hbm.ntm.api.block.LegacyLookOverlayProvider;
 import com.hbm.ntm.block.FluidPipeAnchorBlock;
 import com.hbm.ntm.block.HbmFluidNodeBlock;
+import com.hbm.ntm.block.NetworkBlockUpdates;
 import com.hbm.ntm.client.ClientGeometryInvalidationBridge;
 import com.hbm.ntm.fluid.FluidType;
 import com.hbm.ntm.fluid.HbmFluidCopiable;
@@ -27,6 +28,11 @@ import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraftforge.common.capabilities.Capability;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.minecraftforge.common.util.LazyOptional;
+import net.minecraftforge.fluids.capability.IFluidHandler;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
@@ -47,6 +53,11 @@ public class FluidPipeBlockEntity extends BlockEntity implements HbmFluidConnect
     protected FluidPipeBlockEntity(net.minecraft.world.level.block.entity.BlockEntityType<?> blockEntityType,
             BlockPos pos, BlockState state) {
         super(blockEntityType, pos, state);
+    }
+
+    @Override
+    public void setChanged() {
+        NetworkBlockUpdates.markChanged(this);
     }
 
     @Override
@@ -118,11 +129,16 @@ public class FluidPipeBlockEntity extends BlockEntity implements HbmFluidConnect
     }
 
     @Override
+    public boolean canActivateFluidNode() {
+        return type != HbmFluids.NONE;
+    }
+
+    @Override
     public void refreshFluidNode() {
         if (level == null || level.isClientSide) {
             return;
         }
-        if (type == HbmFluids.NONE) {
+        if (!canActivateFluidNode()) {
             removeFluidNode();
             return;
         }
@@ -219,9 +235,35 @@ public class FluidPipeBlockEntity extends BlockEntity implements HbmFluidConnect
      */
     public static void serverTick(net.minecraft.world.level.Level level, BlockPos pos, BlockState state,
             FluidPipeBlockEntity pipe) {
-        if (!level.isClientSide && (pipe.node == null || pipe.node.isExpired())) {
+        if (level.isClientSide) {
+            return;
+        }
+        if ((pipe.node == null || pipe.node.isExpired()) && pipe.canActivateFluidNode()) {
             pipe.refreshFluidNode();
         }
+        if (pipe.node != null && pipe.node.refreshExternalInputs(level, pipe, true)
+                && state.getBlock() instanceof HbmFluidNodeBlock block) {
+            block.updateConnectionState(level, pos);
+        }
+    }
+
+    @Override
+    public <T> @NotNull LazyOptional<T> getCapability(@NotNull Capability<T> capability, @Nullable Direction side) {
+        if (capability == ForgeCapabilities.FLUID_HANDLER && side != null && !isRemoved() && node != null) {
+            LazyOptional<IFluidHandler> output = node.pipeOutput(side);
+            if (output.isPresent()) {
+                return output.cast();
+            }
+        }
+        return super.getCapability(capability, side);
+    }
+
+    @Override
+    public void invalidateCaps() {
+        if (node != null) {
+            node.detachExternalInputs();
+        }
+        super.invalidateCaps();
     }
 
     @Override

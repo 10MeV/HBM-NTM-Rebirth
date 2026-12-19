@@ -16,6 +16,20 @@ public class HbmEnergyNode extends HbmNetworkNode {
     private HbmPowerNet scannedNetwork;
     private long nextInputCheck;
 
+    /** An external machine can update its display while receiving FE. Keep valid subscriptions. */
+    public boolean onExternalInputChanged(Level level, BlockPos pos) {
+        if (scannedNetwork == null || scannedNetwork != getNet() || !scannedNetwork.isValid() || isExpired()) {
+            return false;
+        }
+        for (int i = 0; i < externalInputs.size(); i++) {
+            if (externalInputs.get(i).isCurrentTarget(level, pos)) {
+                nextInputCheck = Long.MIN_VALUE;
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Fixed cables get a new node on neighbour changes. Only potential inputs need a keepalive. */
     public boolean refreshExternalInputs(Level level, HbmEnergyConnector source, boolean enabled, boolean fixedCable) {
         HbmPowerNet network = getPowerNet();
@@ -23,6 +37,7 @@ public class HbmEnergyNode extends HbmNetworkNode {
             if (scannedNetwork != null) {
                 for (ForgeEnergyReceiver input : externalInputs) {
                     scannedNetwork.removeReceiver(input);
+                    scannedNetwork.removeCableSource(input);
                 }
                 externalInputs = List.of();
                 scannedNetwork = null;
@@ -50,7 +65,7 @@ public class HbmEnergyNode extends HbmNetworkNode {
                 if (externalInputs.isEmpty()) {
                     externalInputs = new ArrayList<>(1);
                 }
-                externalInputs.add(new ForgeEnergyReceiver(point));
+                externalInputs.add(new ForgeEnergyReceiver(this, source, point));
             }
             nextInputCheck = now + 1 + Math.floorMod(getPos().hashCode(), 20);
         } else {
@@ -59,7 +74,7 @@ public class HbmEnergyNode extends HbmNetworkNode {
         scannedNetwork = network;
         boolean changed = false;
         for (ForgeEnergyReceiver input : externalInputs) {
-            changed |= input.refresh(level, network);
+            changed |= input.refresh(level, network, fixedCable);
         }
         return changed;
     }

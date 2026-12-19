@@ -2,6 +2,8 @@ package com.hbm.ntm.client.overlay;
 
 import com.hbm.ntm.armor.FsbPoweredArmor;
 import com.hbm.ntm.client.ClientHbmLivingProperties;
+import com.hbm.ntm.client.HudLayout;
+import com.hbm.ntm.config.HudPanel;
 import com.hbm.ntm.registry.ModItems;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
@@ -64,16 +66,34 @@ public final class LegacyHevHudRenderer {
             lastRadiation = radiation;
         }
 
+        draw(graphics, screenWidth, screenHeight, player.getHealth() * 5.0F,
+                armorChargeUnits(player), radiation, delta);
+    }
+
+    public static void preview(GuiGraphics graphics, int width, int height) {
+        draw(graphics, width, height, 100, 75, 350, 12);
+    }
+
+    private static void draw(GuiGraphics graphics, int screenWidth, int screenHeight, float health,
+                             double chargeUnits, float radiation, float delta) {
         RenderSystem.enableBlend();
         RenderSystem.disableDepthTest();
         RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
 
         graphics.pose().pushPose();
+        // The small rate label and the doubled HEV text share a single unscaled origin.
+        if (HudLayout.needsLayout(HudPanel.HEV)) {
+            var font = Minecraft.getInstance().font;
+            int width = Math.max(62 + font.width("||100") * 2, font.width("\u2622 [||||||||||||||||||||]") * 2);
+            HudLayout.Box box = HudLayout.place(HudPanel.HEV, screenWidth, screenHeight,
+                    8, screenHeight - 55, width, 55);
+            graphics.pose().translate(box.x() - 8, box.y() - (screenHeight - 55), 0);
+        }
+        graphics.pose().pushPose();
         graphics.pose().scale(2.0F, 2.0F, 2.0F);
-        drawLegacyString(graphics, "+" + (int) (player.getHealth() * 5.0F),
-                8 / 2, (screenHeight - 18 - 2) / 2, player.getHealth() * 5.0F > 15.0F ? 0xFFFF8000 : 0xFFFF0000);
+        drawLegacyString(graphics, "+" + (int) health,
+                8 / 2, (screenHeight - 18 - 2) / 2, health > 15 ? 0xFFFF8000 : 0xFFFF0000);
 
-        double chargeUnits = armorChargeUnits(player);
         drawLegacyString(graphics, "||" + (int) chargeUnits,
                 70 / 2, (screenHeight - 18 - 2) / 2, chargeUnits > 15.0D ? 0xFFFF8000 : 0xFFFF0000);
 
@@ -84,6 +104,7 @@ public final class LegacyHevHudRenderer {
         if (delta > 0.0F) {
             drawLegacyString(graphics, radiationDeltaText(delta), 32, screenHeight - 55, 0xFFFF0000);
         }
+        graphics.pose().popPose();
 
         RenderSystem.enableDepthTest();
         RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);

@@ -2,7 +2,9 @@ package com.hbm.ntm.blockentity;
 
 import com.hbm.ntm.api.block.LegacyLookOverlay;
 import com.hbm.ntm.api.block.LegacyLookOverlayLines;
+import com.hbm.ntm.block.HbmFluidNodeBlock;
 import com.hbm.ntm.block.HorizontalMachineBlock;
+import com.hbm.ntm.block.NetworkBlockUpdates;
 import com.hbm.ntm.energy.HbmEnergyReceiver;
 import com.hbm.ntm.fluid.FluidType;
 import com.hbm.ntm.fluid.HbmFluidPortSubscriptionTracker;
@@ -15,6 +17,7 @@ import com.hbm.ntm.multiblock.LegacyMultiblockOffsets;
 import com.hbm.ntm.menu.FluidPumpMenu;
 import com.hbm.ntm.network.HbmLegacyControlReceiver;
 import com.hbm.ntm.registry.ModBlockEntities;
+import com.hbm.ntm.util.HbmRegistryUtil;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -66,11 +69,11 @@ public class FluidPumpBlockEntity extends HbmFluidNetworkBlockEntity
         }
 
         boolean changed = pump.normalizeBuffer();
-        boolean powered = level.hasNeighborSignal(pos);
+        boolean powered = NetworkBlockUpdates.hasNeighborSignal(level, pos);
         if (pump.redstone != powered) {
             pump.redstone = powered;
             pump.invalidateFluidHandlers();
-            level.updateNeighborsAt(pos, state.getBlock());
+            pump.notifyFluidNeighbors();
             changed = true;
         }
 
@@ -120,6 +123,9 @@ public class FluidPumpBlockEntity extends HbmFluidNetworkBlockEntity
             return false;
         }
         tank.setTankType(next);
+        normalizeInputCapacity();
+        invalidateFluidHandlers();
+        notifyFluidNeighbors();
         onFluidContentsChanged();
         return true;
     }
@@ -127,8 +133,13 @@ public class FluidPumpBlockEntity extends HbmFluidNetworkBlockEntity
     public void setBufferSize(int bufferSize) {
         int clamped = Math.max(0, Math.min(MAX_BUFFER_SIZE, bufferSize));
         if (this.bufferSize != clamped) {
+            boolean inputChanged = (this.bufferSize == 0) != (clamped == 0);
             this.bufferSize = clamped;
             normalizeBuffer();
+            if (inputChanged) {
+                invalidateFluidHandlers();
+                notifyExternalFace(inputSide());
+            }
             onFluidContentsChanged();
         }
     }
@@ -137,6 +148,10 @@ public class FluidPumpBlockEntity extends HbmFluidNetworkBlockEntity
         int previous = tank.getPressure();
         tank.withPressure(pressure);
         if (previous != tank.getPressure()) {
+            normalizeInputCapacity();
+            invalidateFluidHandlers();
+            notifyExternalFace(inputSide());
+            notifyExternalFace(outputSide());
             onFluidContentsChanged();
         }
     }
@@ -188,17 +203,17 @@ public class FluidPumpBlockEntity extends HbmFluidNetworkBlockEntity
 
     @Override
     public List<HbmFluidTank> getReceivingTanks() {
-        return bufferSize < tank.getFill() ? List.of() : List.of(tank);
+        return bufferSize == 0 || bufferSize < tank.getFill() ? List.of() : super.getAllTanks();
     }
 
     @Override
     public List<HbmFluidTank> getSendingTanks() {
-        return redstone ? List.of() : List.of(tank);
+        return redstone ? List.of() : super.getAllTanks();
     }
 
     @Override
     public long transferFluid(FluidType type, int pressure, long amount) {
-        if (amount <= 0L || bufferSize < tank.getFill() || !tank.canAccept(type, pressure)) {
+        if (amount <= 0L || bufferSize <= tank.getFill() || !tank.canAccept(type, pressure)) {
             return amount;
         }
         int accepted = tank.fill(type, (int) Math.min(Integer.MAX_VALUE, amount), pressure, false);
@@ -213,6 +228,7 @@ public class FluidPumpBlockEntity extends HbmFluidNetworkBlockEntity
         long before = tank.getFill();
         HbmStandardFluidTransceiver.super.useUpFluid(type, pressure, amount);
         if (tank.getFill() != before) {
+            normalizeBuffer();
             onFluidContentsChanged();
         }
     }
@@ -238,10 +254,16 @@ public class FluidPumpBlockEntity extends HbmFluidNetworkBlockEntity
 
     @Override
     protected HbmFluidSideMode getFluidSideMode(@Nullable Direction side) {
-        if (side == null) {
-            return HbmFluidSideMode.BOTH;
+        if (tank.getTankType() == HbmFluids.NONE) {
+            return HbmFluidSideMode.NONE;
         }
-        if (side == inputSide()) {
+        if (side == null) {
+            if (bufferSize == 0) {
+                return redstone ? HbmFluidSideMode.NONE : HbmFluidSideMode.OUTPUT;
+            }
+            return redstone ? HbmFluidSideMode.INPUT : HbmFluidSideMode.BOTH;
+        }
+        if (bufferSize > 0 && side == inputSide()) {
             return HbmFluidSideMode.INPUT;
         }
         if (!redstone && side == outputSide()) {
@@ -329,7 +351,7 @@ public class FluidPumpBlockEntity extends HbmFluidNetworkBlockEntity
             return;
         }
         HbmFluidTank activeReceivingTank = bufferSize < tank.getFill() ? null : tank;
-        inputPortSubscriptions.refreshReceiver(level, worldPosition, inputPort(), activeReceivingTank, this);
+        inputPortSubscriptions.refreshReceiverNoReport(level, worldPosition, inputPort(), activeReceivingTank, this);
         // Legacy IFluidStandardSenderMK2#tryProvide added this pump to the
         // opposite Fluid Mk2 net whenever redstone allowed output, before it
         // considered the tank's available amount.  Keeping the empty provider
@@ -337,7 +359,7 @@ public class FluidPumpBlockEntity extends HbmFluidNetworkBlockEntity
         // net update may have consumed the last buffered fluid before this
         // following machine tick re-advertises the endpoint.
         HbmFluidTank activeSendingTank = !redstone ? tank : null;
-        outputPortSubscriptions.refreshProviderIncludingEmpty(
+        outputPortSubscriptions.refreshProviderIncludingEmptyNoReport(
                 level, worldPosition, outputPort(), activeSendingTank, this);
     }
 
@@ -361,11 +383,47 @@ public class FluidPumpBlockEntity extends HbmFluidNetworkBlockEntity
         outputPortSubscriptions.detachAllTracked(level, worldPosition, null, this);
     }
 
+    @Override
+    public void onFluidSettingsPasted() {
+        normalizeInputCapacity();
+        super.onFluidSettingsPasted();
+        notifyFluidNeighbors();
+    }
+
+    private void notifyExternalFace(Direction side) {
+        // Capacity and pressure alter Forge permissions, not the typed topology.
+        // Rebuilding a native duct here would detach the outlet holding the excess.
+        if (level == null || level.isClientSide) {
+            return;
+        }
+        BlockPos neighbor = worldPosition.relative(side);
+        if (HbmRegistryUtil.isBlockLoaded(level, neighbor)
+                && !(level.getBlockState(neighbor).getBlock() instanceof HbmFluidNodeBlock)) {
+            level.neighborChanged(neighbor, getBlockState().getBlock(), worldPosition);
+        }
+    }
+
+    @Override
+    protected void onForgeFluidTransfer() {
+        // When shrinking, preserve the excess but don't allow a same-tick refill
+        // into capacity that was just released by an external drain.
+        normalizeBuffer();
+        onFluidContentsChanged();
+    }
+
+    private void normalizeInputCapacity() {
+        // Changing pressure or type can clear a previously overfilled tank.
+        // A disabled inlet keeps its physical capacity until the next source tick.
+        if (bufferSize > 0) {
+            normalizeBuffer();
+        }
+    }
+
     private boolean normalizeBuffer() {
-        if (bufferSize == tank.getMaxFill()) {
+        int nextBuffer = Math.max(tank.getFill(), bufferSize);
+        if (nextBuffer == tank.getMaxFill()) {
             return false;
         }
-        int nextBuffer = Math.max(tank.getFill(), bufferSize);
         tank.changeTankSize(nextBuffer);
         return true;
     }

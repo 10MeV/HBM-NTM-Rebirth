@@ -65,6 +65,10 @@ public abstract class HbmEnergyNodeBlock extends BaseEntityBlock implements HbmE
     @Override
     public void neighborChanged(BlockState state, Level level, BlockPos pos, Block block, BlockPos neighborPos, boolean movedByPiston) {
         super.neighborChanged(state, level, pos, block, neighborPos, movedByPiston);
+        if (!level.isClientSide && !movedByPiston && level.getBlockEntity(pos) instanceof HbmEnergyNodeHost host) {
+            var node = host.getEnergyNode();
+            if (node != null && node.onExternalInputChanged(level, neighborPos)) return;
+        }
         updateConnectionState(level, pos);
         refreshNode(level, pos);
         refreshNeighborNodes(level, pos);
@@ -139,7 +143,7 @@ public abstract class HbmEnergyNodeBlock extends BaseEntityBlock implements HbmE
         }
     }
 
-    protected void updateNeighborConnectionStates(Level level, BlockPos pos) {
+    public void updateNeighborConnectionStates(Level level, BlockPos pos) {
         if (level.isClientSide) {
             return;
         }

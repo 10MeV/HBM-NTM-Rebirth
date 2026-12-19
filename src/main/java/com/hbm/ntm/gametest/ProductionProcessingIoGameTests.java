@@ -1,8 +1,10 @@
 package com.hbm.ntm.gametest;
 
 import com.hbm.ntm.HbmNtm;
+import com.hbm.ntm.block.PoweredRedCableBlock;
 import com.hbm.ntm.blockentity.*;
 import com.hbm.ntm.energy.HbmEnergyHandler;
+import com.hbm.ntm.energy.HbmEnergyNodespace;
 import com.hbm.ntm.energy.HbmEnergyReceiver;
 import com.hbm.ntm.fluid.*;
 import com.hbm.ntm.network.HbmLegacyLoadedTile;
@@ -20,9 +22,11 @@ import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.PipeBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.fluids.capability.IFluidHandler.FluidAction;
@@ -1700,12 +1704,27 @@ public final class ProductionProcessingIoGameTests {
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "productionCableRoles", timeoutTicks = 300)
     public static void eightCableVariantsKeepSixRealEndpointsAndSourceSwitchDetectorNetworkGates(GameTestHelper helper) {
         var level=helper.getLevel();int index=0;
+        var cables = List.of(ModBlocks.RED_CABLE.get(), ModBlocks.RED_CABLE_CLASSIC.get(),
+                ModBlocks.RED_WIRE_COATED.get(), ModBlocks.RED_CABLE_BOX.get(),
+                ModBlocks.RED_CABLE_PAINTABLE.get(), ModBlocks.RED_CABLE_GAUGE.get());
         for(var block:List.of(ModBlocks.RED_CABLE.get(),ModBlocks.RED_CABLE_CLASSIC.get(),ModBlocks.RED_WIRE_COATED.get(),ModBlocks.RED_CABLE_BOX.get(),ModBlocks.RED_CABLE_PAINTABLE.get(),ModBlocks.RED_CABLE_GAUGE.get(),ModBlocks.CABLE_SWITCH.get(),ModBlocks.CABLE_DETECTOR.get())) {
             var pos=helper.absolutePos(new BlockPos(132000+index++*32,200,123000));level.getChunkAt(pos);level.setBlock(pos,block.defaultBlockState(),Block.UPDATE_ALL);var host=(HbmEnergyNodeBlockEntity)level.getBlockEntity(pos);
             try {
-                for(var face:Direction.values()){level.setBlock(pos.relative(face),ModBlocks.RED_CABLE.get().defaultBlockState(),Block.UPDATE_ALL);check(!host.getCapability(ForgeCapabilities.ITEM_HANDLER,face).isPresent()&&!host.getCapability(ForgeCapabilities.FLUID_HANDLER,face).isPresent()&&!host.getCapability(ForgeCapabilities.ENERGY,face).isPresent(),"source conductor has no cargo/fluid/FE-buffer interface");}
-                boolean powered=block instanceof com.hbm.ntm.block.PoweredRedCableBlock;
-                if(powered){HbmEnergyNodeBlockEntity.serverTick(level,pos,host.getBlockState(),host);check(host.getEnergyNode()==null,"source switch/detector begins nonconducting");
+                boolean powered = block instanceof PoweredRedCableBlock;
+                for (var face : Direction.values()) {
+                    Block peer = powered ? cables.get(face.ordinal()) : ModBlocks.RED_CABLE.get();
+                    level.setBlock(pos.relative(face), peer.defaultBlockState(), Block.UPDATE_ALL);
+                    check(!host.getCapability(ForgeCapabilities.ITEM_HANDLER, face).isPresent()
+                            && !host.getCapability(ForgeCapabilities.FLUID_HANDLER, face).isPresent()
+                            && !host.getCapability(ForgeCapabilities.ENERGY, face).isPresent(),
+                            "source conductor has no cargo/fluid/FE-buffer interface");
+                }
+                if (powered) {
+                    checkOpenCircuit(level, pos, host);
+                    var stale = level.getBlockState(pos.west()).setValue(PipeBlock.EAST, false);
+                    level.setBlock(pos.west(), stale, Block.UPDATE_CLIENTS);
+                    host.onLoad();
+                    check(level.getBlockState(pos.west()).getValue(PipeBlock.EAST), "load repairs saved cable arm");
                     if(block==ModBlocks.CABLE_SWITCH.get()){var player=net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(level);player.setShiftKeyDown(false);block.use(host.getBlockState(),level,pos,player,net.minecraft.world.InteractionHand.MAIN_HAND,new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(pos),Direction.UP,pos,false));}
                     else {level.setBlock(pos.above(2),net.minecraft.world.level.block.Blocks.REDSTONE_BLOCK.defaultBlockState(),Block.UPDATE_ALL);level.setBlock(pos.above(),net.minecraft.world.level.block.Blocks.REDSTONE_BLOCK.defaultBlockState(),Block.UPDATE_ALL);}
                 }
@@ -1715,12 +1734,32 @@ public final class ProductionProcessingIoGameTests {
                 if(host instanceof RedCableGaugeBlockEntity gauge){RedCableGaugeBlockEntity.serverTick(level,pos,host.getBlockState(),gauge);equal(100,gauge.getDeltaTick(),"gauge samples the real native transfer tracker");}
                 if(powered){
                     if(block==ModBlocks.CABLE_SWITCH.get()){var player=net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(level);block.use(host.getBlockState(),level,pos,player,net.minecraft.world.InteractionHand.MAIN_HAND,new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(pos),Direction.UP,pos,false));}
-                    else {level.removeBlock(pos.above(2),false);level.removeBlock(pos.above(),false);}
-                    HbmEnergyNodeBlockEntity.serverTick(level,pos,host.getBlockState(),host);com.hbm.ntm.energy.HbmEnergyNodespace.tick(level);check(host.getEnergyNode()==null,"source disable destroys the actual conductor node");for(var face:Direction.values())check(!((com.hbm.ntm.energy.HbmEnergyConnector)host).canConnectEnergy(face),"source disabled connector refuses all six faces");
+                    else {
+                        level.removeBlock(pos.above(2), false);
+                        level.setBlock(pos.above(), cables.get(Direction.UP.ordinal()).defaultBlockState(), Block.UPDATE_ALL);
+                    }
+                    checkOpenCircuit(level, pos, host);
                 }
             }finally{for(var face:Direction.values())level.removeBlock(pos.relative(face),false);level.removeBlock(pos.above(2),false);level.removeBlock(pos,false);}
         }
         helper.succeed();
+    }
+
+    private static void checkOpenCircuit(ServerLevel level, BlockPos pos, HbmEnergyNodeBlockEntity host) {
+        HbmEnergyNodeBlockEntity.serverTick(level, pos, host.getBlockState(), host);
+        HbmEnergyNodespace.tick(level);
+        check(host.getEnergyNode() == null && HbmEnergyNodespace.getNode(level, pos) == null,
+                "inactive switch has no conductor node");
+        var block = (PoweredRedCableBlock) host.getBlockState().getBlock();
+        for (var face : Direction.values()) {
+            var peer = level.getBlockState(pos.relative(face));
+            check(block.canConnectEnergy(level, pos, face) && host.canConnectEnergy(face)
+                            && peer.getValue(PipeBlock.PROPERTY_BY_DIRECTION.get(face.getOpposite())),
+                    "inactive switch retains cable connection " + face + " " + peer);
+        }
+        var west = HbmEnergyNodespace.getNode(level, pos.west()).getPowerNet();
+        var east = HbmEnergyNodespace.getNode(level, pos.east()).getPowerNet();
+        check(west != null && east != null && west != east, "inactive switch isolates neighboring networks");
     }
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "productionCapacitorBus", timeoutTicks = 300)

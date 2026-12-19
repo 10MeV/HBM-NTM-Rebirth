@@ -78,7 +78,11 @@ public class DroneCrateBlockEntity extends HbmFluidNetworkBlockEntity
 
     public static void tick(Level level, DroneCrateBlockEntity crate) {
         if (level.isClientSide) return;
-        boolean changed = crate.setFluidTankTypeFromIdentifierSlot(crate.items, FLUID_IDENTIFIER_SLOT, crate.tank);
+        if (crate.setFluidTankTypeFromIdentifierSlot(crate.items, FLUID_IDENTIFIER_SLOT, crate.tank)
+                && !crate.itemType) {
+            crate.invalidateFluidHandlers();
+            crate.notifyFluidNeighbors();
+        }
         // TileEntityDroneCrate deliberately is not a normal Fluid MK2 node
         // host.  The 1.7.10 update only touches its six adjacent endpoints on
         // the world-time 20-tick pass: provider-mode crates subscribe as a
@@ -99,7 +103,6 @@ public class DroneCrateBlockEntity extends HbmFluidNetworkBlockEntity
                     crate.nextTarget.getX() - point.getX(), crate.nextTarget.getY() - point.getY(),
                     crate.nextTarget.getZ() - point.getZ(), 0x00FFFF);
         }
-        if (changed) crate.setChangedAndSync();
     }
 
     public ItemStackHandler items() { return items; }
@@ -216,12 +219,26 @@ public class DroneCrateBlockEntity extends HbmFluidNetworkBlockEntity
     @Override protected boolean shouldCreateFluidNode() { return false; }
     @Override protected List<HbmFluidTank> getInputTanks(@Nullable Direction side) { return getReceivingTanks(); }
     @Override protected List<HbmFluidTank> getOutputTanks(@Nullable Direction side) { return getSendingTanks(); }
-    @Override protected HbmFluidSideMode getFluidSideMode(@Nullable Direction side) { return HbmFluidSideMode.BOTH; }
+    @Override protected HbmFluidSideMode getFluidSideMode(@Nullable Direction side) {
+        if (itemType || tank.getTankType() == HbmFluids.NONE) return HbmFluidSideMode.NONE;
+        // A crate loading a drone receives fluid from the network on all six sides.
+        return sendingMode ? HbmFluidSideMode.INPUT : HbmFluidSideMode.OUTPUT;
+    }
+
+    @Override public void onFluidSettingsPasted() {
+        super.onFluidSettingsPasted();
+        notifyFluidNeighbors();
+    }
 
     @Override public void handleLegacyButton(ServerPlayer player, int value, int id) {
+        HbmFluidSideMode previous = getFluidSideMode(null);
         if (id == CONTROL_TOGGLE_TYPE) itemType = !itemType;
         else if (id == CONTROL_TOGGLE_MODE) sendingMode = !sendingMode;
         else return;
+        if (previous != getFluidSideMode(null)) {
+            invalidateFluidHandlers();
+            notifyFluidNeighbors();
+        }
         markTankTypesDirty(); setChangedAndSync();
     }
     @Override public Component getDisplayName() { return Component.translatable("container.droneCrate"); }
@@ -251,7 +268,9 @@ public class DroneCrateBlockEntity extends HbmFluidNetworkBlockEntity
             batchingInventoryChange = false;
         }
         nextTarget = tag.contains("next") ? BlockPos.of(tag.getLong("next")) : null; sendingMode = tag.getBoolean("mode"); itemType = !tag.contains("type") || tag.getBoolean("type");
-        if (tag.contains("t")) tank.readFromNbt(tag, "t"); markTankTypesDirty();
+        if (tag.contains("t")) tank.readFromNbt(tag, "t");
+        invalidateFluidHandlers();
+        markTankTypesDirty();
     }
     @Override public CompoundTag getClientSyncTag() {
         CompoundTag tag = super.getClientSyncTag();
@@ -261,10 +280,12 @@ public class DroneCrateBlockEntity extends HbmFluidNetworkBlockEntity
         return tag;
     }
     @Override public void handleClientSyncTag(CompoundTag tag) {
+        HbmFluidSideMode previous = getFluidSideMode(null);
         super.handleClientSyncTag(tag);
         nextTarget = tag.contains("next") ? BlockPos.of(tag.getLong("next")) : null;
         sendingMode = tag.getBoolean("mode");
         itemType = !tag.contains("type") || tag.getBoolean("type");
+        if (previous != getFluidSideMode(null)) invalidateFluidHandlers();
     }
     @Override public CompoundTag getUpdateTag() { return getClientSyncTag(); }
     @Override public void invalidateCaps() { super.invalidateCaps(); itemHandler.invalidate(); }

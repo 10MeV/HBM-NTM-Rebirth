@@ -69,6 +69,13 @@ public final class HbmFluidPortSubscriptionTracker {
 
     public void refreshReceiverNoReport(Level level, BlockPos origin, FluidPort port,
             HbmFluidTank receivingTank, HbmFluidReceiver receiver) {
+        FluidType type = receivingTank == null ? HbmFluids.NONE : receivingTank.getTankType();
+        if (samePort(receiverPorts, port) && (type == HbmFluids.NONE ? receiverTypes.isEmpty()
+                : receiverTypes.size() == 1 && receiverTypes.contains(type))) {
+            // The snapshot is unchanged, but the duct at this position may have been replaced.
+            refreshReceiverPortForTypesNoReport(level, origin, port, receiverTypes, receiver);
+            return;
+        }
         copyPort(port, scratchReceiverPorts);
         scratchReceiverTypes.clear();
         receiverType(receivingTank, scratchReceiverTypes);
@@ -295,6 +302,21 @@ public final class HbmFluidPortSubscriptionTracker {
         scratchProviderKeys.clear();
         providerKeyIncludingEmpty(sendingTank, scratchProviderKeys);
         return refreshProviderPrepared(level, origin, provider);
+    }
+
+    /** Same empty-tank subscription contract as refreshProviderIncludingEmpty, without a diagnostic report. */
+    public void refreshProviderIncludingEmptyNoReport(Level level, BlockPos origin, FluidPort port,
+            HbmFluidTank sendingTank, HbmFluidProvider provider) {
+        FluidType type = sendingTank == null ? HbmFluids.NONE : sendingTank.getTankType();
+        if (samePort(providerPorts, port) && (type == HbmFluids.NONE ? providerKeys.isEmpty()
+                : providerKeys.size() == 1 && providerKeys.contains(new ProviderKey(type, sendingTank.getPressure())))) {
+            refreshProviderPortForKeysNoReport(level, origin, port, providerKeys, provider);
+            return;
+        }
+        copyPort(port, scratchProviderPorts);
+        scratchProviderKeys.clear();
+        providerKeyIncludingEmpty(sendingTank, scratchProviderKeys);
+        refreshProviderNoReportPrepared(level, origin, provider);
     }
 
     public TrackedPortRefreshDetailReport refreshProviderDetailed(Level level, BlockPos origin, Iterable<FluidPort> ports,
@@ -727,6 +749,10 @@ public final class HbmFluidPortSubscriptionTracker {
         if (port != null) {
             target.add(immutablePort(port));
         }
+    }
+
+    private static boolean samePort(List<FluidPort> tracked, FluidPort port) {
+        return port == null ? tracked.isEmpty() : tracked.size() == 1 && tracked.get(0).equals(port);
     }
 
     private static boolean samePorts(List<FluidPort> tracked, Iterable<FluidPort> current) {

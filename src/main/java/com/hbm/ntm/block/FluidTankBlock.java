@@ -125,7 +125,8 @@ public class FluidTankBlock extends LegacyVisibleMultiblockMachineBlock implemen
             return null;
         }
         return level.isClientSide
-                ? null
+                ? (tickLevel, tickPos, tickState, blockEntity) ->
+                ((FluidTankBlockEntity) blockEntity).markPlayersOnFauxLadder(tickLevel, tickPos, tickState)
                 : (tickLevel, tickPos, tickState, blockEntity) ->
                 FluidTankBlockEntity.serverTick(tickLevel, tickPos, tickState, (FluidTankBlockEntity) blockEntity);
     }

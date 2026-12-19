@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "B": {
+      "tag": "forge:heavy_barrels/weaponsteel"
+    },
+    "M": {
+      "tag": "forge:gun_mechanisms/weaponsteel"
+    },
+    "R": {
+      "tag": "forge:heavy_receivers/weaponsteel"
+    },
+    "W": {
+      "item": "hbm_ntm_rebirth:jetpack_part_wings"
+    }
+  },
+  "pattern": [
+    "B B",
+    "RWR",
+    "M M"
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:jetpack_part_wings_hmg"
+  },
+  "show_notification": true
+}

@@ -32,7 +32,8 @@ public class ForgeEnergyAdapter implements IEnergyStorage {
 
     @Override
     public int extractEnergy(int maxExtract, boolean simulate) {
-        if (!isLoaded() || !canExtract || !(handler instanceof HbmEnergyProvider provider) || maxExtract <= 0) {
+        if (!isLoaded() || !canExtract || !(handler instanceof HbmEnergyProvider provider) || maxExtract <= 0
+                || HbmEnergyPendingOutputs.containsPending(provider)) {
             return 0;
         }
         long allowed = Math.min((long) maxExtract, provider.getProviderSpeed());

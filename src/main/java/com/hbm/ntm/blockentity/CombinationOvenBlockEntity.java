@@ -5,6 +5,7 @@ import com.hbm.ntm.block.HorizontalMachineBlock;
 import com.hbm.ntm.fluid.HbmFluidSideMode;
 import com.hbm.ntm.fluid.HbmFluidStack;
 import com.hbm.ntm.fluid.HbmFluidTank;
+import com.hbm.ntm.fluid.HbmFluidUtil;
 import com.hbm.ntm.fluid.HbmFluidUtil.FluidPort;
 import com.hbm.ntm.fluid.HbmFluids;
 import com.hbm.ntm.fluid.LegacyFluidTankPacket;
@@ -59,6 +60,7 @@ public class CombinationOvenBlockEntity extends HbmFluidBlockEntity
     public static final double DIFFUSION = 0.25D;
     public static final int TANK_CAPACITY = 24_000;
 
+    private static final List<FluidPort> FLUID_PORTS = fluidPorts();
     private static final String TAG_INVENTORY = "Inventory";
     private static final String TAG_PROGRESS = "prog";
     private static final String TAG_HEAT = "heat";
@@ -181,7 +183,7 @@ public class CombinationOvenBlockEntity extends HbmFluidBlockEntity
 
     @Override
     protected Iterable<FluidPort> getFluidPorts() {
-        return fluidPorts(getBlockState());
+        return FLUID_PORTS;
     }
 
     @Override
@@ -290,7 +292,7 @@ public class CombinationOvenBlockEntity extends HbmFluidBlockEntity
         // TileEntityFurnaceCombination#updateEntity dispatches both fluid and
         // smoke only during its twenty-tick connection pass.
         if (level.getGameTime() % 20L == 0L) {
-            sendOutputsToPorts(level, pos, state);
+            sendOutputsToPorts(level, pos);
         }
         boolean changed = processFluidItemUnloadTransfer(items, SLOT_TANK_INPUT, SLOT_TANK_OUTPUT, tank);
 
@@ -347,34 +349,17 @@ public class CombinationOvenBlockEntity extends HbmFluidBlockEntity
         heat = Math.max(heat - Math.max(heat / 1000, 1), 0);
     }
 
-    private void sendOutputsToPorts(Level level, BlockPos pos, BlockState state) {
-        for (Direction direction : Direction.Plane.HORIZONTAL) {
-            Direction rotation = direction.getClockWise();
-            for (int y = 0; y <= 1; y++) {
-                for (int offset = -1; offset <= 1; offset++) {
-                    BlockPos port = pos.offset(direction.getStepX() * 2 + rotation.getStepX() * offset, y,
-                            direction.getStepZ() * 2 + rotation.getStepZ() * offset);
-                    sendAtPort(level, port, direction);
-                }
+    private void sendOutputsToPorts(Level level, BlockPos pos) {
+        // Each source port sends the product once, followed by its smoke. Retain
+        // network subscriptions for the remainder without a second direct pass.
+        for (FluidPort port : FLUID_PORTS) {
+            if (tank.getFill() > 0) {
+                HbmFluidUtil.tryProvideDirectlyToPort(level, pos, port, tank.getTankType(), tank.getPressure(), this);
             }
+            BlockPos target = port.connectorPos(pos);
+            pollution.sendSmoke(level, target.getX(), target.getY(), target.getZ(), port.direction());
         }
-        for (int x = -1; x <= 1; x++) {
-            for (int z = -1; z <= 1; z++) {
-                sendAtPort(level, pos.offset(x, 2, z), Direction.UP);
-            }
-        }
-        refreshTrackedProviderFluidPorts(tank, this);
-        if (tank.getFill() > 0) {
-            tryProvideFluidToPorts(tank.getTankType(), tank.getPressure(), this);
-        }
-    }
-
-    private void sendAtPort(Level level, BlockPos port, Direction direction) {
-        if (tank.getFill() > 0) {
-            tryProvideFluidToForgeHandlerReport(level.getBlockEntity(port), direction.getOpposite(),
-                    tank.getTankType(), tank.getPressure(), this);
-        }
-        pollution.sendSmoke(level, port.getX(), port.getY(), port.getZ(), direction);
+        refreshTrackedProviderAfterDirectTransfer(FLUID_PORTS, tank, this);
     }
 
     @Nullable
@@ -463,7 +448,7 @@ public class CombinationOvenBlockEntity extends HbmFluidBlockEntity
         }
     }
 
-    private static List<FluidPort> fluidPorts(BlockState state) {
+    private static List<FluidPort> fluidPorts() {
         List<FluidPort> ports = new ArrayList<>();
         for (Direction direction : Direction.Plane.HORIZONTAL) {
             Direction rotation = direction.getClockWise();
@@ -479,7 +464,7 @@ public class CombinationOvenBlockEntity extends HbmFluidBlockEntity
                 ports.add(FluidPort.of(x, 2, z, Direction.UP));
             }
         }
-        return ports;
+        return List.copyOf(ports);
     }
 
     private static Direction legacyFacing(BlockState state) {

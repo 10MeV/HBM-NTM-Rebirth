@@ -1,0 +1,11 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="CC-BY-NC-SA-4.0"
+
+[[mods]]
+modId="waterfall_plumes"
+version="${file.jarVersion}"
+displayName="Waterfall Plumes"
+displayTest="IGNORE_ALL_VERSION"
+authors="Waterfall contributors, text and Waterfall Plumes contributors"
+description="Client-side nozzle and exhaust rendering library for Forge."

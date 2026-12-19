@@ -14,7 +14,6 @@ import com.hbm.ntm.energy.HbmEnergyStorage;
 import com.hbm.ntm.energy.HbmEnergyUtil;
 import com.hbm.ntm.energy.HbmEnergyUtil.EnergyPort;
 import com.hbm.ntm.fluid.FluidType;
-import com.hbm.ntm.fluid.ForgeRecipeFluidHandlerAdapter;
 import com.hbm.ntm.fluid.HbmFluidItemTransfer;
 import com.hbm.ntm.fluid.HbmFluidPortSubscriptionTracker;
 import com.hbm.ntm.fluid.HbmFluidUtil.FluidPort;
@@ -39,6 +38,7 @@ import com.hbm.ntm.item.ItemMachineUpgrade.UpgradeType;
 import com.hbm.ntm.registry.ModItems;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
+import com.hbm.ntm.util.MachineFluidCapability;
 import com.hbm.ntm.util.BufferUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -63,7 +63,6 @@ import net.minecraftforge.common.capabilities.Capability;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.common.util.LazyOptional;
 import net.minecraftforge.energy.IEnergyStorage;
-import net.minecraftforge.fluids.capability.IFluidHandler;
 import net.minecraftforge.items.IItemHandler;
 import net.minecraftforge.items.ItemStackHandler;
 import org.jetbrains.annotations.NotNull;
@@ -184,10 +183,8 @@ public class ChemicalPlantBlockEntity extends BlockEntity implements MenuProvide
     private final LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> items);
     private final LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> new ChemicalPlantAccessibleItemHandler());
     private final LazyOptional<IEnergyStorage> energyHandler = LazyOptional.of(() -> new ForgeEnergyAdapter(energy, true, false));
-    private final LazyOptional<IFluidHandler> fluidHandler = LazyOptional.of(() ->
-            ForgeRecipeFluidHandlerAdapter.create(inputTankList, outputTankList, 0, this::onFluidContentsChanged, this::isLoaded));
-    private final LazyOptional<IFluidHandler> allFluidHandler = LazyOptional.of(() ->
-            ForgeRecipeFluidHandlerAdapter.create(inputTankList, outputTankList, 0, this::onFluidContentsChanged, this::isLoaded));
+    private final MachineFluidCapability fluidHandler = MachineFluidCapability.recipe(
+            inputTankList, outputTankList, this::onFluidContentsChanged, this::isLoaded);
 
     private boolean didProcess;
     private int prevAnim;
@@ -625,13 +622,18 @@ public class ChemicalPlantBlockEntity extends BlockEntity implements MenuProvide
     }
 
     @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        fluidHandler.revive();
+    }
+
+    @Override
     public void invalidateCaps() {
         super.invalidateCaps();
         internalItemHandler.invalidate();
         itemHandler.invalidate();
         energyHandler.invalidate();
         fluidHandler.invalidate();
-        allFluidHandler.invalidate();
     }
 
     @Override
@@ -648,7 +650,7 @@ public class ChemicalPlantBlockEntity extends BlockEntity implements MenuProvide
             return energyHandler.cast();
         }
         if (capability == ForgeCapabilities.FLUID_HANDLER) {
-            return side == null ? allFluidHandler.cast() : fluidHandler.cast();
+            return fluidHandler.view().cast();
         }
         return super.getCapability(capability, side);
     }

@@ -58,21 +58,6 @@ public final class GeneralConfig {
     public static int coltanRate = 2;
     public static int oreColtanFrequency = 2;
     public static int bedrockColtanFrequency = 50;
-    public static boolean enableLBSM = false;
-    public static boolean enableLBSMFullSchrab = false;
-    public static boolean enableLBSMShorterDecay = false;
-    public static boolean enableLBSMSimpleArmorRecipes = false;
-    public static boolean enableLBSMSimpleToolRecipes = false;
-    public static boolean enableLBSMSimpleAlloy = false;
-    public static boolean enableLBSMSimpleChemsitry = false;
-    public static boolean enableLBSMSimpleCentrifuge = false;
-    public static boolean enableLBSMUnlockAnvil = false;
-    public static boolean enableLBSMSimpleCrafting = false;
-    public static boolean enableLBSMSimpleMedicineRecipes = false;
-    public static boolean enableLBSMSafeCrates = false;
-    public static boolean enableLBSMSafeMEDrives = false;
-    public static boolean enableLBSMIGen = false;
-    public static int schrabRate = 20;
     public static String[] preferredOutputMod = new String[] { HbmNtm.MOD_ID };
 
     static {
@@ -222,10 +207,6 @@ public final class GeneralConfig {
     }
 
     public static boolean true528() {
-        return false;
-    }
-
-    public static boolean enableLBSM() {
         return false;
     }
 

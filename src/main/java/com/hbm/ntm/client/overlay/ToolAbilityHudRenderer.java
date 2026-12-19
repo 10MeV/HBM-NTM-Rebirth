@@ -3,8 +3,10 @@ package com.hbm.ntm.client.overlay;
 import com.hbm.ntm.ability.ToolAbilityConfiguration;
 import com.hbm.ntm.ability.ToolAreaAbilities;
 import com.hbm.ntm.ability.ToolPreset;
+import com.hbm.ntm.client.HudLayout;
 import com.hbm.ntm.client.screen.ToolAbilityScreen;
 import com.hbm.ntm.config.HbmClientConfig;
+import com.hbm.ntm.config.HudPanel;
 import com.hbm.ntm.item.HbmAbilityToolItem;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -42,9 +44,21 @@ public final class ToolAbilityHudRenderer {
             return;
         }
 
-        int x = event.getWindow().getGuiScaledWidth() / 2 - ICON_SIZE - 8 + HbmClientConfig.toolHudIndicatorX();
-        int y = event.getWindow().getGuiScaledHeight() / 2 + 8 + HbmClientConfig.toolHudIndicatorY();
-        GuiGraphics graphics = event.getGuiGraphics();
+        draw(event.getGuiGraphics(), event.getWindow().getGuiScaledWidth(), event.getWindow().getGuiScaledHeight(), uv);
+    }
+
+    static HudLayout.Box bounds(int width, int height) {
+        return HudLayout.place(HudPanel.TOOL, width, height,
+                width / 2 - ICON_SIZE - 8 + HbmClientConfig.toolHudIndicatorX(),
+                height / 2 + 8 + HbmClientConfig.toolHudIndicatorY(), ICON_SIZE, ICON_SIZE);
+    }
+
+    public static void preview(GuiGraphics graphics, int width, int height) {
+        draw(graphics, width, height, AREA_ICON_UV.get(ToolAreaAbilities.HAMMER));
+    }
+
+    private static void draw(GuiGraphics graphics, int width, int height, Uv uv) {
+        HudLayout.Box box = bounds(width, height);
 
         RenderSystem.enableBlend();
         RenderSystem.blendFuncSeparate(
@@ -52,7 +66,7 @@ public final class ToolAbilityHudRenderer {
                 GlStateManager.DestFactor.ONE_MINUS_SRC_COLOR,
                 GlStateManager.SourceFactor.ONE,
                 GlStateManager.DestFactor.ZERO);
-        graphics.blit(ToolAbilityScreen.TEXTURE, x, y, uv.u(), uv.v(), ICON_SIZE, ICON_SIZE, 256, 256);
+        graphics.blit(ToolAbilityScreen.TEXTURE, box.x(), box.y(), uv.u(), uv.v(), ICON_SIZE, ICON_SIZE, 256, 256);
         RenderSystem.defaultBlendFunc();
         RenderSystem.disableBlend();
     }

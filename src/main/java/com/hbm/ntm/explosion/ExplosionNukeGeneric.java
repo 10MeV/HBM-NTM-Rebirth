@@ -365,7 +365,7 @@ public final class ExplosionNukeGeneric {
     }
 
     private static int schrabOreChance() {
-        // LBSM schrab ore rate is intentionally not modernized; datapacks own gameplay reshaping.
+        // Preserve the standard 1.7.10 uranium-ore conversion chance.
         return STANDARD_SCHRAB_ORE_CHANCE;
     }
 

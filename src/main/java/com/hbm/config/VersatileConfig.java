@@ -9,9 +9,8 @@ import net.minecraftforge.registries.RegistryObject;
 /**
  * Legacy package facade for small cross-config helpers.
  *
- * <p>528/LBSM recipe-changing branches are intentionally not restored in the
- * modern port; methods that depended only on those global modes return their
- * standard 1.7.10 value.</p>
+ * <p>Gameplay helpers return standard 1.7.10 values or delegate to the modern
+ * configuration for their domain.</p>
  */
 @Deprecated(forRemoval = false)
 public final class VersatileConfig {

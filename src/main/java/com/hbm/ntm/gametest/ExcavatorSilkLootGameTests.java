@@ -33,7 +33,8 @@ public final class ExcavatorSilkLootGameTests {
     private static final Set<String> EMPTY = Set.of("acid_block", "corium_block", "mud_block", "rad_lava_block",
             "schrabidic_block", "sulfuric_acid_block", "toxic_block", "volcanic_lava_block", "dummy_block_blast",
             "floodlight_beam", "spotlight_beam", "ore_bedrock", "ore_bedrock_coltan", "ore_bedrock_oil", "seal_hatch",
-            "rail_dummy", "rail_narrow_dummy");
+            // TileEntityMachineExcavator#breakSingleBlock clears the barricade result even under forced silk.
+            "rail_dummy", "rail_narrow_dummy", "barricade");
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "excavatorForcedSilk", timeoutTicks = 1200)
     public static void everyHbmForcedSilkTableKeepsSourceSelfOverridesAndModernVariants(GameTestHelper helper) {

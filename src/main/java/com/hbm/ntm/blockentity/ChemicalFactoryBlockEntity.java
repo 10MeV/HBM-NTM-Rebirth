@@ -13,8 +13,6 @@ import com.hbm.ntm.energy.HbmEnergyStorage;
 import com.hbm.ntm.energy.HbmEnergyUtil;
 import com.hbm.ntm.energy.HbmEnergyUtil.EnergyPort;
 import com.hbm.ntm.fluid.FluidType;
-import com.hbm.ntm.fluid.ForgeFluidHandlerAdapter;
-import com.hbm.ntm.fluid.ForgeRecipeFluidHandlerAdapter;
 import com.hbm.ntm.fluid.HbmFluidPortSubscriptionTracker;
 import com.hbm.ntm.fluid.HbmFluidTank;
 import com.hbm.ntm.fluid.HbmFluidUtil.FluidPort;
@@ -41,6 +39,7 @@ import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.sound.LegacyMachineAudioBridge;
 import com.hbm.ntm.util.BufferUtil;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
+import com.hbm.ntm.util.MachineFluidCapability;
 import com.hbm.ntm.util.MappedExternalItemHandler;
 import com.hbm.ntm.util.MachineCapabilityDelegate;
 import com.hbm.ntm.fluid.NotifyingFluidTankView;
@@ -68,7 +67,6 @@ import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.common.capabilities.ICapabilityProvider;
 import net.minecraftforge.common.util.LazyOptional;
 import net.minecraftforge.energy.IEnergyStorage;
-import net.minecraftforge.fluids.capability.IFluidHandler;
 import net.minecraftforge.items.IItemHandler;
 import net.minecraftforge.items.ItemStackHandler;
 import org.jetbrains.annotations.NotNull;
@@ -176,7 +174,8 @@ public class ChemicalFactoryBlockEntity extends BlockEntity implements MenuProvi
     /** Legacy ISidedInventory view for pipes and other external automation. */
     private final LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> new MappedExternalItemHandler(items, allExternalSlots(), this::canExtractExternalSlot, this::isLoaded));
     private final LazyOptional<IEnergyStorage> energyHandler = LazyOptional.of(() -> new ForgeEnergyAdapter(energy, true, false));
-    private final LazyOptional<IFluidHandler> fluidHandler;
+    private final MachineFluidCapability fluidHandler;
+    private final MachineFluidCapability coolingFluidHandler;
     private final MachineCapabilityDelegate coolingDelegate;
     private final MachineCapabilityDelegate[] moduleDelegates = new MachineCapabilityDelegate[MODULES];
     private final double[] progress = new double[MODULES];
@@ -218,17 +217,14 @@ public class ChemicalFactoryBlockEntity extends BlockEntity implements MenuProvi
         receivingTankList = inputTankList;
         sendingTankList = outputTankList;
         allTankList = join(join(inputTankList, outputTankList), coolingAllTankList);
-        IFluidHandler recipeFluidHandler = ForgeRecipeFluidHandlerAdapter.create(receivingTankList, sendingTankList, 0,
+        fluidHandler = MachineFluidCapability.recipe(receivingTankList, sendingTankList,
                 this::onFluidContentsChanged, this::isLoaded);
-        fluidHandler = LazyOptional.of(() -> recipeFluidHandler);
-        coolingDelegate = new MachineCapabilityDelegate(this, coolingFluidNetwork, energyHandler, null, new ForgeFluidHandlerAdapter(coolingReceivingTankList, coolingSendingTankList, 0,
-                true, true, this::onFluidContentsChanged) {
-            @Override protected boolean canFillNow() { return isLoaded() && super.canFillNow(); }
-            @Override protected boolean canDrainNow() { return isLoaded() && super.canDrainNow(); }
-        });
+        coolingFluidHandler = MachineFluidCapability.standard(coolingReceivingTankList, coolingSendingTankList,
+                this::onFluidContentsChanged, this::isLoaded);
+        coolingDelegate = new MachineCapabilityDelegate(this, coolingFluidNetwork, energyHandler, null, coolingFluidHandler);
         for (int i = 0; i < MODULES; i++) {
             moduleDelegates[i] = new MachineCapabilityDelegate(this, this, energyHandler, new MappedExternalItemHandler(items, moduleExternalSlots(i), this::canExtractExternalSlot, this::isLoaded),
-                    recipeFluidHandler);
+                    fluidHandler);
         }
     }
 
@@ -701,6 +697,13 @@ public class ChemicalFactoryBlockEntity extends BlockEntity implements MenuProvi
     }
 
     @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        fluidHandler.revive();
+        coolingFluidHandler.revive();
+    }
+
+    @Override
     public void invalidateCaps() {
         super.invalidateCaps();
         internalItemHandler.invalidate();
@@ -722,7 +725,7 @@ public class ChemicalFactoryBlockEntity extends BlockEntity implements MenuProvi
             return energyHandler.cast();
         }
         if (capability == ForgeCapabilities.FLUID_HANDLER) {
-            return fluidHandler.cast();
+            return fluidHandler.view().cast();
         }
         return super.getCapability(capability, side);
     }

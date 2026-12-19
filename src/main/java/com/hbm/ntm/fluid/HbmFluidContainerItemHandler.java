@@ -27,7 +27,7 @@ public class HbmFluidContainerItemHandler implements IFluidHandlerItem {
 
     @Override
     public @NotNull FluidStack getFluidInTank(int tank) {
-        if (tank != 0 || container.getCount() != 1) {
+        if (tank != 0 || !container.is(item) || container.getCount() != 1) {
             return FluidStack.EMPTY;
         }
         if (!HbmForgeFluidInterop.canExposeItemToForge(item, container)) {
@@ -47,7 +47,7 @@ public class HbmFluidContainerItemHandler implements IFluidHandlerItem {
         if (tank != 0 || container.getCount() != 1 || stack.isEmpty()) {
             return false;
         }
-        if (!HbmForgeFluidInterop.canExposeItemToForge(item, container)) {
+        if (!canFill()) {
             return false;
         }
         FluidType type = HbmFluidForgeMappings.fromForge(stack);
@@ -59,17 +59,20 @@ public class HbmFluidContainerItemHandler implements IFluidHandlerItem {
         if (container.getCount() != 1 || resource.isEmpty()) {
             return 0;
         }
-        if (!HbmForgeFluidInterop.canExposeItemToForge(item, container)) {
+        if (!canFill()) {
             return 0;
         }
         FluidType type = HbmFluidForgeMappings.fromForge(resource);
         if (type == HbmFluids.NONE || !item.acceptsFluid(type, container)) {
             return 0;
         }
-        ItemStack target = action.execute() ? container : container.copy();
+        if (action.simulate()) {
+            return Math.min(resource.getAmount(), item.getCapacity() - item.getFill(container));
+        }
+        ItemStack target = container.is(item) ? container : switchShell(new ItemStack(item));
         int remainder = item.tryFill(type, resource.getAmount(), target);
         int filled = Math.max(0, resource.getAmount() - Math.max(0, remainder));
-        if (action.execute() && filled > 0) {
+        if (filled > 0) {
             container = target;
         }
         return filled;
@@ -77,7 +80,7 @@ public class HbmFluidContainerItemHandler implements IFluidHandlerItem {
 
     @Override
     public @NotNull FluidStack drain(FluidStack resource, FluidAction action) {
-        if (container.getCount() != 1 || resource.isEmpty()) {
+        if (!container.is(item) || container.getCount() != 1 || resource.isEmpty()) {
             return FluidStack.EMPTY;
         }
         if (!HbmForgeFluidInterop.canExposeItemToForge(item, container)) {
@@ -92,7 +95,7 @@ public class HbmFluidContainerItemHandler implements IFluidHandlerItem {
 
     @Override
     public @NotNull FluidStack drain(int maxDrain, FluidAction action) {
-        if (container.getCount() != 1 || maxDrain <= 0) {
+        if (!container.is(item) || container.getCount() != 1 || maxDrain <= 0) {
             return FluidStack.EMPTY;
         }
         if (!HbmForgeFluidInterop.canExposeItemToForge(item, container)) {
@@ -102,14 +105,27 @@ public class HbmFluidContainerItemHandler implements IFluidHandlerItem {
         if (type == HbmFluids.NONE || !HbmFluidForgeMappings.canExport(type) || !item.providesFluid(type, container)) {
             return FluidStack.EMPTY;
         }
-        ItemStack target = action.execute() ? container : container.copy();
-        int drained = item.tryEmpty(type, maxDrain, target);
-        if (drained <= 0) {
-            return FluidStack.EMPTY;
-        }
+        int drained = Math.min(maxDrain, item.getFill(container));
         if (action.execute()) {
-            container = item.getFill(target) <= 0 ? HbmFluidContainerRegistry.getEmptyContainer(target) : target;
+            drained = item.tryEmpty(type, drained, container);
+            if (item.getFill(container) == 0) {
+                // tryEmpty has already cleared the fluid identity. Resolve by shell kind,
+                // otherwise callers replacing the input with getContainer() lose the item.
+                container = switchShell(HbmFluidContainerRegistry.emptyContainer(item.getContainerKind()));
+            }
         }
         return HbmFluidForgeMappings.toForge(type, drained);
+    }
+
+    private boolean canFill() {
+        return HbmForgeFluidInterop.canExposeItemToForge(item, container)
+                && (container.is(item) || item.getFill(container) == 0);
+    }
+
+    private ItemStack switchShell(ItemStack result) {
+        if (container.hasTag()) {
+            result.setTag(container.getTag().copy());
+        }
+        return result;
     }
 }

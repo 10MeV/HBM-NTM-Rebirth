@@ -4,6 +4,9 @@ import com.hbm.ntm.HbmNtm;
 import com.hbm.ntm.api.block.Toolable;
 import com.hbm.ntm.artillery.LegacyArtilleryAmmoCatalog;
 import com.hbm.ntm.armor.ArmorModItems;
+import com.hbm.ntm.armor.jetpack.JetpackPart;
+import com.hbm.ntm.armor.jetpack.JetpackPartItem;
+import com.hbm.ntm.armor.jetpack.ModularJetpackItem;
 import com.hbm.ntm.ability.ToolAreaAbilities;
 import com.hbm.ntm.ability.ToolHarvestAbilities;
 import com.hbm.ntm.ability.WeaponAbilities;
@@ -82,6 +85,7 @@ import com.hbm.ntm.item.HbmAbilityToolItem;
 import com.hbm.ntm.item.HazmatMaskArmorItem;
 import com.hbm.ntm.item.HbmArmorMaterials;
 import com.hbm.ntm.item.HbmFueledAbilityToolItem;
+import com.hbm.ntm.item.HbmEmptyFluidContainerItem;
 import com.hbm.ntm.item.HbmFluidContainerItem;
 import com.hbm.ntm.item.DisperserCanisterItem;
 import com.hbm.ntm.item.CrucibleWeaponItem;
@@ -514,7 +518,7 @@ public final class ModItems {
     public static final RegistryObject<Item> UPGRADE_CENTRIFUGE = machineUpgrade("upgrade_centrifuge", UpgradeType.CENTRIFUGE, 1);
     public static final RegistryObject<Item> UPGRADE_GC_SPEED = machineUpgrade("upgrade_gc_speed", UpgradeType.GAS_CENTRIFUGE, 1);
     public static final RegistryObject<Item> UPGRADE_CRYSTALLIZER = machineUpgrade("upgrade_crystallizer", UpgradeType.CRYSTALLIZER, 1);
-    public static final RegistryObject<Item> UPGRADE_SCREM = simpleStackOneItem("upgrade_screm");
+    public static final RegistryObject<Item> UPGRADE_SCREM = machineUpgrade("upgrade_screm", UpgradeType.SCREM, 1);
     public static final RegistryObject<Item> UPGRADE_RADIUS = simpleStackSizeItem("upgrade_radius", 16);
     public static final RegistryObject<Item> UPGRADE_HEALTH = simpleStackSizeItem("upgrade_health", 16);
     public static final RegistryObject<Item> TEMPLATE_FOLDER = registerLegacy("template_folder",
@@ -1691,6 +1695,9 @@ public final class ModItems {
             ItemModWD40::new);
     public static final RegistryObject<Item> BOTTLED_CLOUD = registerLegacy("bottled_cloud",
             ItemModCloud::new);
+    public static final RegistryObject<Item> JETPACK_MODULAR = registerLegacy("jetpack_modular", ModularJetpackItem::new);
+    public static final List<RegistryObject<Item>> JETPACK_PARTS = Stream.of(JetpackPart.values())
+            .map(part -> registerLegacy(part.id(), () -> new JetpackPartItem(part))).toList();
     public static final RegistryObject<Item> JETPACK_FLY = registerLegacy("jetpack_fly",
             () -> new ArmorModItems.Jetpack(new Item.Properties(), ArmorModItems.Jetpack.Type.REGULAR,
                     HbmFluids.KEROSENE, 12_000));
@@ -2093,25 +2100,25 @@ public final class ModItems {
                     .addAbility(WeaponAbilities.BEHEADER, 0)
                     .setShears());
     public static final RegistryObject<Item> CANISTER_EMPTY = registerLegacy("canister_empty",
-            () -> new Item(new Item.Properties()));
+            () -> new HbmEmptyFluidContainerItem(HbmFluidContainerRules.ContainerKind.CANISTER));
     public static final RegistryObject<Item> CANISTER_FULL = registerLegacy("canister_full",
             () -> new HbmFluidContainerItem(new Item.Properties().craftRemainder(CANISTER_EMPTY.get()), HbmFluidContainerRules.ContainerKind.CANISTER));
     public static final RegistryObject<Item> CANISTER_NAPALM = registerLegacy("canister_napalm",
             () -> new Item(new Item.Properties().craftRemainder(CANISTER_EMPTY.get())));
     public static final RegistryObject<Item> GAS_EMPTY = registerLegacy("gas_empty",
-            () -> new Item(new Item.Properties()));
+            () -> new HbmEmptyFluidContainerItem(HbmFluidContainerRules.ContainerKind.GAS_TANK));
     public static final RegistryObject<Item> GAS_FULL = registerLegacy("gas_full",
             () -> new HbmFluidContainerItem(new Item.Properties().craftRemainder(GAS_EMPTY.get()), HbmFluidContainerRules.ContainerKind.GAS_TANK));
     public static final RegistryObject<Item> FLUID_TANK_EMPTY = registerLegacy("fluid_tank_empty",
-            () -> new Item(new Item.Properties()));
+            () -> new HbmEmptyFluidContainerItem(HbmFluidContainerRules.ContainerKind.FLUID_TANK));
     public static final RegistryObject<Item> FLUID_TANK_FULL = registerLegacy("fluid_tank_full",
             () -> new HbmFluidContainerItem(new Item.Properties().craftRemainder(FLUID_TANK_EMPTY.get()), HbmFluidContainerRules.ContainerKind.FLUID_TANK));
     public static final RegistryObject<Item> FLUID_TANK_LEAD_EMPTY = registerLegacy("fluid_tank_lead_empty",
-            () -> new Item(new Item.Properties()));
+            () -> new HbmEmptyFluidContainerItem(HbmFluidContainerRules.ContainerKind.LEAD_FLUID_TANK));
     public static final RegistryObject<Item> FLUID_TANK_LEAD_FULL = registerLegacy("fluid_tank_lead_full",
             () -> new HbmFluidContainerItem(new Item.Properties().craftRemainder(FLUID_TANK_LEAD_EMPTY.get()), HbmFluidContainerRules.ContainerKind.LEAD_FLUID_TANK));
     public static final RegistryObject<Item> FLUID_BARREL_EMPTY = registerLegacy("fluid_barrel_empty",
-            () -> new Item(new Item.Properties()));
+            () -> new HbmEmptyFluidContainerItem(HbmFluidContainerRules.ContainerKind.FLUID_BARREL));
     public static final RegistryObject<Item> FLUID_BARREL_FULL = registerLegacy("fluid_barrel_full",
             () -> new HbmFluidContainerItem(new Item.Properties().craftRemainder(FLUID_BARREL_EMPTY.get()), HbmFluidContainerRules.ContainerKind.FLUID_BARREL, HbmFluidContainerRules.BARREL_CAPACITY));
     public static final RegistryObject<Item> FLUID_BARREL_INFINITE = registerLegacy("fluid_barrel_infinite",
@@ -2153,11 +2160,11 @@ public final class ModItems {
     public static final RegistryObject<Item> CBT_DEVICE = registerLegacy("cbt_device",
             () -> new CbtDeviceItem(new Item.Properties()));
     public static final RegistryObject<Item> DISPERSER_CANISTER_EMPTY = registerLegacy("disperser_canister_empty",
-            () -> new Item(new Item.Properties()));
+            () -> new HbmEmptyFluidContainerItem(HbmFluidContainerRules.ContainerKind.DISPERSER_CANISTER));
     public static final RegistryObject<Item> DISPERSER_CANISTER = registerLegacy("disperser_canister",
             () -> new DisperserCanisterItem(new Item.Properties().craftRemainder(DISPERSER_CANISTER_EMPTY.get())));
     public static final RegistryObject<Item> GLYPHID_GLAND_EMPTY = registerLegacy("glyphid_gland_empty",
-            () -> new Item(new Item.Properties()));
+            () -> new HbmEmptyFluidContainerItem(HbmFluidContainerRules.ContainerKind.GLYPHID_GLAND));
     public static final RegistryObject<Item> GLYPHID_GLAND = registerLegacy("glyphid_gland",
             () -> new HbmFluidContainerItem(new Item.Properties().craftRemainder(GLYPHID_GLAND_EMPTY.get()), HbmFluidContainerRules.ContainerKind.GLYPHID_GLAND, HbmFluidContainerRules.GLYPHID_GLAND_CAPACITY));
     public static final RegistryObject<Item> INF_WATER = registerLegacy("inf_water",
@@ -3761,6 +3768,15 @@ public final class ModItems {
             DRILLBIT_FERRO_DIAMOND
     );
 
+    /** The four variants that occupied legacy ItemPistons metadata 0..3. */
+    public static final List<RegistryObject<Item>> PISTON_SET_VARIANTS = List.of(
+            PISTON_SET_STEEL,
+            PISTON_SET_DURA,
+            PISTON_SET_DESH,
+            PISTON_SET_STARMETAL
+    );
+
+    /** Creative-tab order also exposes the unrelated selenium piston first. */
     public static final List<RegistryObject<Item>> PISTON_SET_ITEMS = List.of(
             PISTON_SELENIUM,
             PISTON_SET_STEEL,
@@ -4224,8 +4240,9 @@ public final class ModItems {
             HOT_SMITHING_ITEMS.stream()))).toList();
 
     // These legacy ItemSword subclasses inherited vanilla's combat tab.
-    public static final List<RegistryObject<Item>> VANILLA_COMBAT_ITEMS = List.of(
-            STOPSIGN, SOPSIGN, CHERNOBYLSIGN, REER_GRAAR, WRENCH_FLIPPED);
+    public static final List<RegistryObject<Item>> VANILLA_COMBAT_ITEMS = Stream.concat(Stream.of(
+            STOPSIGN, SOPSIGN, CHERNOBYLSIGN, REER_GRAAR, WRENCH_FLIPPED, JETPACK_MODULAR),
+            JETPACK_PARTS.stream()).toList();
 
     public static final List<RegistryObject<Item>> WEAPON_TAB_ITEMS = Stream.concat(Stream.of(
             BIG_SWORD,

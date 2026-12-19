@@ -1,8 +1,13 @@
 package com.hbm.ntm.gametest;
 
 import com.hbm.ntm.HbmNtm;
+import com.hbm.ntm.block.HorizontalMachineBlock;
+import com.hbm.ntm.blockentity.BedrockOreDepositBlockEntity;
 import com.hbm.ntm.blockentity.ExcavatorBlockEntity;
 import com.hbm.ntm.blockentity.MiningLaserBlockEntity;
+import com.hbm.ntm.entity.item.MovingItemEntity;
+import com.hbm.ntm.fluid.HbmFluidStack;
+import com.hbm.ntm.fluid.HbmFluids;
 import com.hbm.ntm.item.LegacyStateBlockItem;
 import com.hbm.ntm.recipe.HbmIngredient;
 import com.hbm.ntm.recipe.HbmItemOutput;
@@ -10,23 +15,437 @@ import com.hbm.ntm.recipe.ItemProcessingRecipe;
 import com.hbm.ntm.recipe.ItemProcessingRecipeRuntime;
 import com.hbm.ntm.registry.ModBlocks;
 import com.hbm.ntm.registry.ModItems;
+import com.hbm.ntm.registry.ModSounds;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Container;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ServerLevelData;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.PlayLevelSoundEvent;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
 /** Source machine-specific getDrops contracts; deliberately separate from player harvest abilities. */
 @PrefixGameTestTemplate(false)
 public final class AutomaticMiningDropGameTests {
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "minerPickupAndConveyor")
+    public static void excavatorPublishesPartialPickupAndEjectsTaggedBufferOntoConveyor(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var time = (ServerLevelData) level.getLevelData();
+        long oldTime = level.getGameTime();
+        var pos = helper.absolutePos(new BlockPos(3, 200, 3));
+        var target = pos.below(4);
+        var state = ModBlocks.MACHINE_EXCAVATOR.get().defaultBlockState();
+        var out = pos.relative(state.getValue(HorizontalMachineBlock.FACING), 4).below(3);
+        level.setBlock(pos, state, 2);
+        level.setBlock(out, Blocks.CHEST.defaultBlockState(), 2);
+        var drill = (ExcavatorBlockEntity) level.getBlockEntity(pos);
+        var chest = (Container) level.getBlockEntity(out);
+        var stack = new ItemStack(Items.DIAMOND, 9);
+        stack.getOrCreateTag().putInt("sample", 81);
+        var drop = new ItemEntity(level, target.getX() + .5, target.getY() + .5, target.getZ() + .5, stack.copy());
+        level.addFreshEntity(drop);
+        try {
+            time.setGameTime(19);
+            for (int i = 0; i < chest.getContainerSize(); i++) chest.setItem(i, stack.copyWithCount(64));
+            chest.setItem(0, stack.copyWithCount(61));
+            for (int i = 5; i <= 13; i++) drill.getItems().setStackInSlot(i, new ItemStack(Items.STONE, 64));
+            drill.getItems().setStackInSlot(4, new ItemStack(ModItems.DRILLBIT_STEEL.get()));
+            var on = new CompoundTag();
+            on.putBoolean("drill", true);
+            drill.receiveControl(on);
+            drill.setPower(10000);
+            drop.getEntityData().packDirty();
+            ExcavatorBlockEntity.serverTick(level, pos, state, drill);
+            helper.assertTrue(chest.getItem(0).getCount() == 64 && drop.isAlive()
+                    && ItemStack.matches(drop.getItem(), stack.copyWithCount(6)) && drop.getEntityData().isDirty(),
+                    "A partial direct delivery must sync the remaining tagged stack when the buffer is full");
+            chest.clearContent();
+            level.setBlock(out, ModBlocks.CONVEYOR.get().defaultBlockState(), 2);
+            drill.getDrops();
+            drill.getItems().setStackInSlot(13, drop.getItem().copy());
+            drop.discard();
+            ExcavatorBlockEntity.serverTick(level, pos, state, drill);
+            helper.assertTrue(!drill.getItems().getStackInSlot(13).isEmpty(), "The conveyor waits for tick 20");
+            time.setGameTime(20);
+            ExcavatorBlockEntity.serverTick(level, pos, state, drill);
+            var onBelt = level.getEntitiesOfClass(MovingItemEntity.class, new AABB(out).inflate(1));
+            helper.assertTrue(onBelt.size() == 1 && ItemStack.matches(onBelt.get(0).getItemStack(), stack.copyWithCount(6))
+                    && drill.getItems().getStackInSlot(13).isEmpty() && drill.getChuteTimer() > 0,
+                    "One tagged stack moves to the conveyor, with no duplicate in the drill");
+        } finally {
+            time.setGameTime(oldTime);
+            drop.discard();
+            drill.getDrops();
+            chest.clearContent();
+            level.removeBlock(out, false);
+            level.removeBlock(pos, false);
+            level.getEntitiesOfClass(MovingItemEntity.class, new AABB(out).inflate(1)).forEach(MovingItemEntity::discard);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "minerModdedOres")
+    public static void excavatorFindsTaggedVeinsAndOuterOresWithoutMiningGas(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(3, 200, 3));
+        var target = pos.below(4);
+        var ore = ModBlocks.legacyBlock("ore_uranium").get();
+        var outer = ModBlocks.legacyBlock("deepslate_ore_titanium").get();
+        var state = ModBlocks.MACHINE_EXCAVATOR.get().defaultBlockState();
+        level.setBlock(pos, state, 2);
+        var drill = (ExcavatorBlockEntity) level.getBlockEntity(pos);
+        try {
+            level.setBlock(target, ore.defaultBlockState(), 2);
+            level.setBlock(target.below(), ore.defaultBlockState(), 2);
+            level.setBlock(target.east(2), outer.defaultBlockState(), 2);
+            level.setBlock(target.west(), ModBlocks.GAS_RADON.get().defaultBlockState(), 2);
+            var config = new CompoundTag();
+            for (String key : List.of("drill", "silktouch", "veinminer")) config.putBoolean(key, true);
+            drill.receiveControl(config);
+            drill.getItems().setStackInSlot(4, new ItemStack(ModItems.DRILLBIT_HSS_DIAMOND.get()));
+            drill.setPower(1_000_000);
+            for (int i = 0; i < 30 && level.getBlockState(target).is(ore); i++) {
+                ExcavatorBlockEntity.serverTick(level, pos, state, drill);
+            }
+            helper.assertTrue(!level.getBlockState(target.below()).is(ore) && !level.getBlockState(target.east(2)).is(outer),
+                    "Material ore subtags qualify both for vein recursion and the outer ring");
+            helper.assertTrue(level.getBlockState(target.west()).is(ModBlocks.GAS_RADON.get()), "Gas is never a drill target");
+            var outputs = drill.getDrops();
+            helper.assertTrue(outputs.stream().filter(s -> s.is(ore.asItem())).mapToInt(ItemStack::getCount).sum() == 2
+                    && outputs.stream().anyMatch(s -> s.is(outer.asItem())), "Both ore families reach the silk buffer");
+            var crusher = new CompoundTag();
+            crusher.putBoolean("crusher", true);
+            drill.receiveControl(crusher);
+            drill.getItems().setStackInSlot(4, new ItemStack(ModItems.DRILLBIT_HSS_DIAMOND.get()));
+            level.setBlock(target, Blocks.IRON_ORE.defaultBlockState(), 2);
+            for (int tick = 0; tick < 3; tick++) ExcavatorBlockEntity.serverTick(level, pos, state, drill);
+            helper.assertTrue(level.isEmptyBlock(target) && ItemStack.matches(drill.getItems().getStackInSlot(5),
+                    new ItemStack(ModItems.IRON_POWDER.get(), 2)), "The crusher sees the silk ore, before any raw-iron conversion");
+        } finally {
+            drill.getDrops();
+            for (var p : List.of(target, target.below(), target.west(), target.east(2), pos)) level.removeBlock(p, false);
+            level.getEntitiesOfClass(ItemEntity.class, new AABB(target).inflate(4)).forEach(ItemEntity::discard);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "minerBedrockOverflow")
+    public static void excavatorPartialBedrockDeliverySurvivesReloadAndDismantling(GameTestHelper helper) throws Exception {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(3, 12, 3));
+        var target = pos.below(4);
+        var state = ModBlocks.MACHINE_EXCAVATOR.get().defaultBlockState();
+        level.setBlock(pos, state, 2);
+        level.setBlock(target, ModBlocks.ORE_BEDROCK_COLTAN.get().defaultBlockState(), 2);
+        var drill = (ExcavatorBlockEntity) level.getBlockEntity(pos);
+        var deposit = (BedrockOreDepositBlockEntity) level.getBlockEntity(target);
+        var stack = new ItemStack(Items.DIAMOND, 7);
+        stack.getOrCreateTag().putInt("deposit", 17);
+        deposit.configure(stack, HbmFluids.WATER, 1000, 1, 0, 0);
+        try {
+            drill.getItems().setStackInSlot(4, new ItemStack(ModItems.DRILLBIT_STEEL.get()));
+            for (int slot = 5; slot <= 13; slot++) drill.getItems().setStackInSlot(slot, stack.copyWithCount(64));
+            drill.getTank().setTankType(HbmFluids.WATER);
+            drill.getTank().setFill(2000);
+            var collect = ExcavatorBlockEntity.class.getDeclaredMethod("collectBedrock", ServerLevel.class, BlockPos.class);
+            collect.setAccessible(true);
+            collect.invoke(drill, level, target);
+            helper.assertTrue(drill.getTank().getFill() == 2000, "Full output must not consume fluid");
+            drill.getItems().extractItem(13, 2, false);
+            collect.invoke(drill, level, target);
+            var saved = drill.saveWithoutMetadata();
+            helper.assertTrue(drill.getTank().getFill() == 1000 && ItemStack.matches(
+                    ItemStack.of(saved.getCompound("pendingBedrock")), stack.copyWithCount(5)), "Only the five undelivered items remain pending");
+            drill.load(saved);
+            collect.invoke(drill, level, target);
+            helper.assertTrue(drill.getTank().getFill() == 1000, "Pending output cannot trigger another fluid debit");
+            var time = (ServerLevelData) level.getLevelData();
+            long oldTime = time.getGameTime();
+            try {
+                drill.getItems().extractItem(13, 3, false);
+                time.setGameTime(20);
+                ExcavatorBlockEntity.serverTick(level, pos, state, drill);
+                helper.assertTrue(drill.getTank().getFill() == 1000 && drill.getItems().getStackInSlot(13).getCount() == 64
+                        && ItemStack.matches(ItemStack.of(drill.saveWithoutMetadata().getCompound("pendingBedrock")),
+                                stack.copyWithCount(2)), "An idle retry delivers three items without another fluid debit");
+            } finally {
+                time.setGameTime(oldTime);
+            }
+            level.destroyBlock(pos, true);
+            int total = level.getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(1)).stream()
+                    .map(ItemEntity::getItem).filter(s -> ItemStack.isSameItemSameTags(s, stack)).mapToInt(ItemStack::getCount).sum();
+            helper.assertTrue(total == 9 * 64 + 2 && drill.getDrops().isEmpty()
+                    && !drill.saveWithoutMetadata().contains("pendingBedrock"), "Dismantling releases paid output exactly once, total " + total);
+        } finally {
+            drill.getDrops();
+            level.removeBlock(target, false);
+            level.removeBlock(pos, false);
+            level.getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(1)).forEach(ItemEntity::discard);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "minerSuction")
+    public static void miningLaserSuctionUsesTargetCenterAndFiltersBeforeStorage(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(3, 200, 3));
+        var target = pos.below(2);
+        var center = Vec3.atCenterOf(target);
+        var state = ModBlocks.MACHINE_MINING_LASER.get().defaultBlockState();
+        level.setBlock(pos, state, 2);
+        var laser = (MiningLaserBlockEntity) level.getBlockEntity(pos);
+        var inside = new ArmorStand(level, center.x + .8, center.y, center.z);
+        var outside = new ArmorStand(level, center.x + 1.5, center.y, center.z);
+        try {
+            for (var p : BlockPos.betweenClosed(target.offset(-1, 0, -1), target.offset(1, 0, 1))) {
+                level.removeBlock(p, false);
+            }
+            var far = new ItemEntity(level, center.x + 3.4, center.y, center.z, new ItemStack(Items.DIAMOND));
+            var high = new ItemEntity(level, center.x, center.y + 1.25, center.z, new ItemStack(Items.EMERALD));
+            var near = new ItemEntity(level, center.x + 2.9, center.y, center.z, new ItemStack(Items.GOLD_INGOT));
+            var trash = new ItemEntity(level, center.x, center.y, center.z, new ItemStack(Items.COBBLED_DEEPSLATE));
+            var oil = new ItemEntity(level, center.x, center.y, center.z, new ItemStack(ModBlocks.legacyBlock("ore_oil").get()));
+            for (var entity : List.of(far, high, near, trash, oil)) level.addFreshEntity(entity);
+            level.addFreshEntity(inside);
+            level.addFreshEntity(outside);
+            laser.getItems().setStackInSlot(8, new ItemStack(ModItems.UPGRADE_NULLIFIER.get()));
+            var tag = laser.saveWithoutMetadata();
+            tag.putBoolean("isOn", true);
+            tag.putDouble("breakProgress", 1.0);
+            laser.load(tag);
+            laser.setPower(10000);
+            level.setBlock(target, Blocks.STONE.defaultBlockState(), 2);
+            MiningLaserBlockEntity.serverTick(level, pos, state, laser);
+            helper.assertTrue(far.isAlive() && high.isAlive() && !near.isAlive(), "Suction from the center of " + target
+                    + " far/high/near alive=" + far.isAlive() + "/" + high.isAlive() + "/" + near.isAlive()
+                    + " laser at " + new BlockPos(laser.getTargetX(), laser.getTargetY(), laser.getTargetZ())
+                    + " target state " + level.getBlockState(target) + " oil=" + laser.getOilTank().getFill());
+            helper.assertTrue(!trash.isAlive() && !oil.isAlive() && laser.getOilTank().getFill() == 500,
+                    "Oil and deep stone are handled before storage");
+            helper.assertTrue(inside.getRemainingFireTicks() == 100 && !outside.isOnFire(),
+                    "Only entities in the smaller two-block box burn for five seconds");
+            var drops = laser.getDrops();
+            helper.assertTrue(drops.size() == 2 && drops.stream().anyMatch(stack -> stack.is(Items.GOLD_INGOT)),
+                    "Only the upgrade and the in-range valuable drop remain");
+            laser.load(tag);
+            laser.setPower(10000);
+            laser.getOilTank().setFill(63900);
+            for (int slot = 9; slot <= 29; slot++) laser.getItems().setStackInSlot(slot, new ItemStack(Items.GOLD_INGOT, 64));
+            laser.getItems().setStackInSlot(29, new ItemStack(Items.GOLD_INGOT, 63));
+            var coins = new ItemEntity(level, center.x, center.y, center.z, new ItemStack(Items.GOLD_INGOT, 3));
+            var moreOil = new ItemEntity(level, center.x, center.y, center.z, new ItemStack(ModBlocks.legacyBlock("ore_oil").get()));
+            level.addFreshEntity(coins);
+            level.addFreshEntity(moreOil);
+            level.setBlock(target, Blocks.STONE.defaultBlockState(), 2);
+            MiningLaserBlockEntity.serverTick(level, pos, state, laser);
+            helper.assertTrue(coins.isAlive() && coins.getItem().getCount() == 2 && !moreOil.isAlive()
+                    && laser.getItems().getStackInSlot(29).getCount() == 64 && laser.getOilTank().getFill() == 64000,
+                    "Full storage leaves the excess in the world and oil is capped independently");
+        } finally {
+            inside.discard();
+            outside.discard();
+            laser.getDrops();
+            level.removeBlock(pos, false);
+            level.removeBlock(target, false);
+            level.getEntitiesOfClass(ItemEntity.class, new AABB(target).inflate(4)).forEach(ItemEntity::discard);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "minerLaserBottom")
+    public static void miningLaserDamsAllSixNeighborsAndWrapsAtTheDimensionBottom(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var bottom = helper.absolutePos(new BlockPos(3, 0, 3)).atY(level.getMinBuildHeight());
+        var pos = bottom.above(5);
+        var top = pos.below(2);
+        var pool = top.below();
+        var state = ModBlocks.MACHINE_MINING_LASER.get().defaultBlockState();
+        var before = new java.util.LinkedHashMap<BlockPos, BlockState>();
+        for (var p : BlockPos.betweenClosed(bottom.offset(-1, 0, -1), top.offset(1, 0, 1))) {
+            before.put(p.immutable(), level.getBlockState(p));
+            level.removeBlock(p, false);
+        }
+        before.put(pos, level.getBlockState(pos));
+        level.setBlock(pos, state, 2);
+        var laser = (MiningLaserBlockEntity) level.getBlockEntity(pos);
+        try {
+            level.setBlock(pool, Blocks.WATER.defaultBlockState(), 2);
+            for (var side : Direction.values()) level.setBlock(pool.relative(side), Blocks.WATER.defaultBlockState(), 2);
+            level.setBlock(top.east(), Blocks.WATER.defaultBlockState(), 2);
+            var initial = laser.saveWithoutMetadata();
+            initial.putBoolean("isOn", true);
+            laser.load(initial);
+            laser.setPower(40000);
+            MiningLaserBlockEntity.serverTick(level, pos, state, laser);
+            helper.assertTrue(!laser.hasBeam() && laser.getTargetY() == pool.getY()
+                    && level.isEmptyBlock(pool) && level.getBlockState(top.east()).is(Blocks.WATER),
+                    "An empty scan drains the new endpoint, leaving unrelated liquid alone");
+            for (var side : Direction.values()) {
+                var dam = pool.relative(side);
+                helper.assertTrue(level.getBlockState(dam).is(ModBlocks.BARRICADE.get()), "Missing dam at " + side);
+                level.removeBlock(dam, false);
+            }
+            level.setBlock(bottom, Blocks.WATER.defaultBlockState(), 2);
+            level.setBlock(bottom.above(), Blocks.BEDROCK.defaultBlockState(), 2);
+            level.setBlock(bottom.above().east(), Blocks.BARRIER.defaultBlockState(), 2);
+            for (int i = 0; i < 2; i++) MiningLaserBlockEntity.serverTick(level, pos, state, laser);
+            helper.assertTrue(laser.getTargetY() == bottom.getY() && !laser.hasBeam() && level.getBlockState(bottom).is(Blocks.WATER)
+                    && level.getBlockState(bottom.above()).is(Blocks.BEDROCK) && level.getBlockState(bottom.above().east()).is(Blocks.BARRIER),
+                    "Negative-height scans skip unbreakable blocks and never drain the reserved bottom");
+            level.setBlock(top, Blocks.OAK_LOG.defaultBlockState(), 2);
+            MiningLaserBlockEntity.serverTick(level, pos, state, laser);
+            helper.assertTrue(laser.getPower() == 0 && laser.getTargetY() == top.getY() && laser.hasBeam()
+                    && Math.abs(laser.getBreakProgress() - 1.0 / 30) < 1E-6, "The next paid scan wraps to the top");
+        } finally {
+            laser.getDrops();
+            before.forEach((p, original) -> level.setBlock(p, original, 2));
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "minerRealProcessing")
+    public static void miningLaserProcessesRealOresInPriorityOrderAndPlaysInstalledScremOnly(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(3, 200, 3));
+        var target = pos.below(2);
+        level.setBlock(pos, ModBlocks.MACHINE_MINING_LASER.get().defaultBlockState(), 2);
+        var laser = (MiningLaserBlockEntity) level.getBlockEntity(pos);
+        var slots = laser.getItems();
+        var sounds = new ArrayList<PlayLevelSoundEvent.AtPosition>();
+        java.util.function.Consumer<PlayLevelSoundEvent.AtPosition> listener = event -> {
+            if (event.getLevel() == level && event.getSound() != null && event.getSound().value() == ModSounds.BLOCK_SCREM.get()) {
+                sounds.add(event);
+            }
+        };
+        MinecraftForge.EVENT_BUS.addListener(listener);
+        try {
+            slots.setStackInSlot(1, new ItemStack(ModItems.UPGRADE_SMELTER.get()));
+            slots.setStackInSlot(2, new ItemStack(ModItems.UPGRADE_SHREDDER.get()));
+            slots.setStackInSlot(3, new ItemStack(ModItems.UPGRADE_CENTRIFUGE.get()));
+            slots.setStackInSlot(4, new ItemStack(ModItems.UPGRADE_CRYSTALLIZER.get()));
+            slots.setStackInSlot(5, new ItemStack(ModItems.UPGRADE_FORTUNE_3.get()));
+            slots.setStackInSlot(8, new ItemStack(ModItems.UPGRADE_SCREM.get()));
+            var tag = laser.saveWithoutMetadata();
+            tag.putBoolean("isOn", true);
+            laser.load(tag);
+            var powder = ModItems.IRON_POWDER.get();
+            var iron = Blocks.IRON_ORE;
+            checkLaserOutput(helper, laser, iron, new ItemStack(ModItems.legacyItem("crystal_iron").get()));
+            checkLaserOutput(helper, laser, ModBlocks.legacyBlock("ore_uranium").get(),
+                    new ItemStack(ModItems.legacyItem("crystal_uranium").get()));
+            helper.assertTrue(sounds.size() == 2 && sounds.stream().allMatch(sound ->
+                    sound.getPosition().equals(Vec3.atCenterOf(target)) && sound.getNewVolume() == 2000.0F
+                            && sound.getNewPitch() == 1.0F), "One SCREM sound at each successfully broken block");
+            slots.setStackInSlot(8, ItemStack.EMPTY);
+            slots.setStackInSlot(4, ItemStack.EMPTY);
+            checkLaserOutput(helper, laser, iron, new ItemStack(powder, 3), new ItemStack(Items.GRAVEL));
+            slots.setStackInSlot(7, new ItemStack(ModItems.UPGRADE_NULLIFIER.get()));
+            checkLaserOutput(helper, laser, iron, new ItemStack(powder, 3));
+            slots.setStackInSlot(3, ItemStack.EMPTY);
+            checkLaserOutput(helper, laser, iron, new ItemStack(powder, 2));
+            slots.setStackInSlot(2, ItemStack.EMPTY);
+            checkLaserOutput(helper, laser, iron, new ItemStack(Items.IRON_INGOT));
+            slots.setStackInSlot(1, ItemStack.EMPTY);
+            slots.setStackInSlot(7, ItemStack.EMPTY);
+            checkLaserOutput(helper, laser, Blocks.GRAVEL, new ItemStack(Items.FLINT));
+            helper.assertTrue(sounds.size() == 2, "Removing SCREM stops the sound on the next break");
+        } finally {
+            MinecraftForge.EVENT_BUS.unregister(listener);
+            laser.getDrops();
+            level.removeBlock(target, false);
+            level.removeBlock(pos, false);
+            level.getEntitiesOfClass(ItemEntity.class, new AABB(target).inflate(3)).forEach(ItemEntity::discard);
+        }
+        helper.succeed();
+    }
+
+    private static void checkLaserOutput(GameTestHelper helper, MiningLaserBlockEntity laser, Block block, ItemStack... expected) {
+        var level = helper.getLevel();
+        var pos = laser.getBlockPos();
+        var target = pos.below(2);
+        level.setBlock(target, block.defaultBlockState(), 2);
+        laser.setPower(2_000_000);
+        for (int i = 0; i < 200 && level.getBlockState(target).is(block); i++) {
+            MiningLaserBlockEntity.serverTick(level, pos, laser.getBlockState(), laser);
+        }
+        var results = new ArrayList<ItemStack>();
+        for (int i = MiningLaserBlockEntity.SLOT_OUTPUT_START; i <= MiningLaserBlockEntity.SLOT_OUTPUT_END; i++) {
+            ItemStack stack = laser.getItems().extractItem(i, 64, false);
+            if (!stack.isEmpty()) results.add(stack);
+        }
+        // The order of the item entities in the pickup box is not significant.
+        var message = "Mined " + block + " expected=" + List.of(expected) + " actual=" + results;
+        helper.assertTrue(level.isEmptyBlock(target) && results.size() == expected.length, message);
+        for (ItemStack wanted : expected) {
+            var match = results.stream().filter(stack -> ItemStack.matches(stack, wanted)).findFirst();
+            helper.assertTrue(match.isPresent(), message);
+            results.remove(match.orElseThrow());
+        }
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "minerSingleInput")
+    public static void miningLaserHonorsSingleBlockRecipeCountsAndOrdinaryLootFallback(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var manager = level.getRecipeManager();
+        var original = List.copyOf(manager.getRecipes());
+        var pos = helper.absolutePos(new BlockPos(3, 200, 3));
+        level.setBlock(pos, ModBlocks.MACHINE_MINING_LASER.get().defaultBlockState(), 2);
+        var laser = (MiningLaserBlockEntity) level.getBlockEntity(pos);
+        try {
+            var recipes = new ArrayList<Recipe<?>>(original);
+            var tag = laser.saveWithoutMetadata();
+            tag.putBoolean("isOn", true);
+            laser.load(tag);
+            var upgrades = List.of(ModItems.UPGRADE_SHREDDER, ModItems.UPGRADE_CENTRIFUGE, ModItems.UPGRADE_CRYSTALLIZER);
+            var machines = List.of(ItemProcessingRecipe.Machine.SHREDDER, ItemProcessingRecipe.Machine.CENTRIFUGE,
+                    ItemProcessingRecipe.Machine.CRYSTALLIZER);
+            for (var machine : machines) {
+                var fluid = machine == ItemProcessingRecipe.Machine.CRYSTALLIZER
+                        ? Optional.of(new HbmFluidStack(HbmFluids.PEROXIDE, 500)) : Optional.<HbmFluidStack>empty();
+                recipes.add(new ItemProcessingRecipe(new ResourceLocation(HbmNtm.MOD_ID, "audit_two_logs_" + machine.ordinal()),
+                        machine, HbmIngredient.of(Blocks.OAK_LOG, 2), List.of(HbmItemOutput.of(new ItemStack(Items.DIAMOND))),
+                        fluid, 1, 0, -1000));
+                var zero = machine == ItemProcessingRecipe.Machine.SHREDDER ? HbmItemOutput.of(new ItemStack(ModItems.SCRAP.get()))
+                        : HbmItemOutput.chance(new ItemStack(Items.DIAMOND), 0);
+                recipes.add(new ItemProcessingRecipe(new ResourceLocation(HbmNtm.MOD_ID, "audit_empty_log_" + machine.ordinal()),
+                        machine, HbmIngredient.of(Blocks.BIRCH_LOG, 1), List.of(zero), fluid, 1, 0, -1000));
+            }
+            manager.replaceRecipes(recipes);
+            laser.getItems().setStackInSlot(1, new ItemStack(ModItems.UPGRADE_SMELTER.get()));
+            for (var upgrade : upgrades) {
+                laser.getItems().setStackInSlot(8, new ItemStack(upgrade.get()));
+                // The built-in logs tag is a valid one-input shredder alternative.
+                checkLaserOutput(helper, laser, Blocks.OAK_LOG, upgrade == ModItems.UPGRADE_SHREDDER
+                        ? new ItemStack(ModItems.legacyItem("powder_sawdust").get(), 4) : new ItemStack(Items.OAK_LOG));
+                checkLaserOutput(helper, laser, Blocks.BIRCH_LOG, new ItemStack(Items.BIRCH_LOG));
+            }
+        } finally {
+            manager.replaceRecipes(original);
+            laser.getDrops();
+            level.removeBlock(pos.below(2), false);
+            level.removeBlock(pos, false);
+        }
+        helper.succeed();
+    }
+
     @SuppressWarnings("unchecked")
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "automaticMiningVariants")
     public static void miningLaserProcessingUsesSourceBlockMetadata(GameTestHelper helper) throws Exception {
@@ -79,6 +498,9 @@ public final class AutomaticMiningDropGameTests {
                 List.of(new ItemStack(Items.RAW_IRON), new ItemStack(Items.RAW_COPPER, 5)));
         helper.assertTrue(same(raw, List.of(new ItemStack(Items.RAW_IRON), new ItemStack(ModItems.COPPER_POWDER.get(), 6),
                 new ItemStack(Items.RAW_COPPER))), "Crusher processes only complete pairs and keeps leftover raw metals");
+        var bulk = (List<ItemStack>) crush.invoke(excavator, level, List.of(new ItemStack(Items.RAW_COPPER, 64)));
+        helper.assertTrue(same(bulk, List.of(new ItemStack(ModItems.COPPER_POWDER.get(), 64),
+                new ItemStack(ModItems.COPPER_POWDER.get(), 32))), "Large batches split before entity and inventory delivery");
         try {
             var recipes = new ArrayList<Recipe<?>>(before);
             recipes.add(new ItemProcessingRecipe(new ResourceLocation(HbmNtm.MOD_ID, "audit_excavator_dust"),

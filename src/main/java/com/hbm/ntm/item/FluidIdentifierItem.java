@@ -7,6 +7,8 @@ import com.hbm.ntm.fluid.HbmFluids;
 import com.hbm.ntm.network.HbmItemControlReceiver;
 import com.hbm.ntm.network.ModMessages;
 import java.util.List;
+import java.util.stream.Stream;
+import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
@@ -32,6 +34,8 @@ public class FluidIdentifierItem extends Item implements IFluidIdentifierItem, H
     private static final String TAG_SECONDARY = "fluid2";
     private static final String TAG_PRIMARY_NAME = "fluid1_name";
     private static final String TAG_SECONDARY_NAME = "fluid2_name";
+    private static final String TAG_PREVIEW = "hbmIdentifierPreview";
+    private static final long PREVIEW_INTERVAL_MS = 500L;
 
     public FluidIdentifierItem(Properties properties) {
         super(properties);
@@ -101,34 +105,77 @@ public class FluidIdentifierItem extends Item implements IFluidIdentifierItem, H
     }
 
     @Override
+    public Component getName(ItemStack stack) {
+        return isPreview(stack) ? Component.translatable(getDescriptionId() + ".marked") : super.getName(stack);
+    }
+
+    @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
         tooltip.add(Component.translatable("item.hbm_ntm_rebirth.fluid_identifier_multi.info"));
-        tooltip.add(Component.literal("   ").append(getType(stack, true).getDisplayName()));
+        tooltip.add(Component.literal("   ").append(displayType(stack).getDisplayName()));
         tooltip.add(Component.translatable("item.hbm_ntm_rebirth.fluid_identifier_multi.info2"));
         tooltip.add(Component.literal("   ").append(getType(stack, false).getDisplayName()));
     }
 
+    private static Stream<FluidType> selectableTypes() {
+        return HbmFluids.niceOrder().stream().filter(type -> type != HbmFluids.NONE && !type.hasNoId());
+    }
+
     public void addCreativeStacks(CreativeModeTab.Output output) {
-        for (FluidType type : HbmFluids.niceOrder()) {
-            if (type == HbmFluids.NONE || type.hasNoId()) {
-                continue;
-            }
+        selectableTypes().forEach(type -> {
             ItemStack stack = new ItemStack(this);
             setType(stack, type, true);
             output.accept(stack);
+        });
+    }
+
+    public static ItemStack makePreview(Item item) {
+        int[] ids = selectableTypes().mapToInt(FluidType::getId).toArray();
+        if (ids.length == 0) {
+            return ItemStack.EMPTY;
         }
+        ItemStack preview = new ItemStack(item);
+        // Only the overlay and tooltip cycle. The lookup key must stay fixed across frames.
+        setType(preview, HbmFluids.fromId(ids[0]), true);
+        preview.getOrCreateTag().putIntArray(TAG_PREVIEW, ids);
+        return preview;
+    }
+
+    public static boolean isPreview(ItemStack stack) {
+        return stack.hasTag() && stack.getTag().contains(TAG_PREVIEW, Tag.TAG_INT_ARRAY);
+    }
+
+    @Override
+    public void readShareTag(ItemStack stack, @Nullable CompoundTag tag) {
+        // JEI also calls setTag when rendering. Strip the preview only on inventory sync.
+        if (tag != null && tag.contains(TAG_PREVIEW, Tag.TAG_INT_ARRAY)) {
+            tag = tag.copy();
+            tag.remove(TAG_PREVIEW);
+        }
+        super.readShareTag(stack, tag);
+    }
+
+    private static FluidType displayType(ItemStack stack) {
+        if (isPreview(stack)) {
+            int[] ids = stack.getTag().getIntArray(TAG_PREVIEW);
+            if (ids.length > 0) {
+                return HbmFluids.fromId(ids[Math.floorMod(Util.getMillis() / PREVIEW_INTERVAL_MS, ids.length)]);
+            }
+        }
+        return getType(stack, true);
     }
 
     public int getTintColor(ItemStack stack, int tintIndex) {
         if (tintIndex != 1) {
             return 0xFFFFFF;
         }
-        int color = getType(stack, true).getColor();
+        int color = displayType(stack).getColor();
         return color < 0 ? 0xFFFFFF : color;
     }
 
     public static void setType(ItemStack stack, FluidType type, boolean primary) {
         CompoundTag tag = stack.getOrCreateTag();
+        tag.remove(TAG_PREVIEW);
         FluidType next = type == null ? HbmFluids.NONE : type;
         tag.putInt(primary ? TAG_PRIMARY : TAG_SECONDARY, next.getId());
         tag.putString(primary ? TAG_PRIMARY_NAME : TAG_SECONDARY_NAME, next.getName());

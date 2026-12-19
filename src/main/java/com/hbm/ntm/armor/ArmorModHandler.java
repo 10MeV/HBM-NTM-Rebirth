@@ -2,6 +2,8 @@ package com.hbm.ntm.armor;
 
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ItemStack;
 
@@ -84,6 +86,36 @@ public final class ArmorModHandler {
         }
         CompoundTag mods = armor.getTagElement(MOD_COMPOUND_KEY);
         return mods != null && !mods.isEmpty();
+    }
+
+    /** Called on the successful break branch of ItemStack.hurtAndBreak, just before shrink. */
+    public static void returnModsOnBreak(ItemStack armor, LivingEntity wearer) {
+        if (!(armor.getItem() instanceof ArmorItem) || wearer.level().isClientSide || !hasMods(armor)) {
+            return;
+        }
+
+        // Detach before delivery so inventory/drop callbacks cannot recover a slot twice.
+        ItemStack[] recovered = pryMods(armor);
+        for (int i = 0; i < recovered.length; i++) {
+            ItemStack stack = recovered[i];
+            if (!(stack.getItem() instanceof ArmorModItem mod) || mod.slot().legacyIndex() != i
+                    || stack.getCount() != 1 || !isApplicable(armor, stack)
+                    || (stack.getMaxDamage() > 0 && stack.getDamageValue() >= stack.getMaxDamage())) {
+                recovered[i] = ItemStack.EMPTY;
+                continue;
+            }
+            removeMod(armor, i);
+        }
+        for (ItemStack stack : recovered) {
+            if (stack.isEmpty()) {
+                continue;
+            }
+            if (wearer instanceof Player player) {
+                player.getInventory().placeItemBackInInventory(stack);
+            } else {
+                wearer.spawnAtLocation(stack);
+            }
+        }
     }
 
     public static ItemStack[] pryMods(ItemStack armor) {

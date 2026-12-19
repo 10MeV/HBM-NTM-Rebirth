@@ -38,6 +38,9 @@ public class BigAssTankBlockEntity extends LegacyBigTankBlockEntity {
     private int tiltBlocksChecked;
     private int tiltBlocksValid;
 
+    private Direction cachedFluidPortFacing;
+    private List<FluidPort> cachedFluidPorts;
+
     public BigAssTankBlockEntity(BlockPos pos, BlockState state) {
         super(pos, state, ModBlockEntities.BIG_ASS_TANK.get(), new HbmFluidTank(HbmFluids.NONE, TANK_CAPACITY));
     }
@@ -79,9 +82,14 @@ public class BigAssTankBlockEntity extends LegacyBigTankBlockEntity {
         Direction facing = getBlockState().hasProperty(HorizontalMachineBlock.FACING)
                 ? getBlockState().getValue(HorizontalMachineBlock.FACING)
                 : Direction.SOUTH;
-        return List.of(
+        if (cachedFluidPortFacing == facing) {
+            return cachedFluidPorts;
+        }
+        cachedFluidPortFacing = facing;
+        cachedFluidPorts = List.of(
                 FluidPort.of(facing.getStepX() * 7, 0, facing.getStepZ() * 7, facing),
                 FluidPort.of(-facing.getStepX() * 7, 0, -facing.getStepZ() * 7, facing.getOpposite()));
+        return cachedFluidPorts;
     }
 
     @Override

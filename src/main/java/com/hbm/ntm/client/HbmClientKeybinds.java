@@ -1,6 +1,8 @@
 package com.hbm.ntm.client;
 
 import com.hbm.ntm.HbmNtm;
+import com.hbm.ntm.armor.jetpack.ModularJetpackItem;
+import net.minecraft.network.chat.Component;
 import com.hbm.ntm.item.SednaGunItem;
 import com.hbm.ntm.network.HbmKeybind;
 import com.hbm.ntm.network.ModMessages;
@@ -21,11 +23,17 @@ import java.util.Map;
 @Mod.EventBusSubscriber(modid = HbmNtm.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
 public final class HbmClientKeybinds {
     private static final String CATEGORY = "key.categories." + HbmNtm.MOD_ID;
+    private static final KeyMapping EDIT_HUD = new KeyMapping("key." + HbmNtm.MOD_ID + ".edit_hud",
+            KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_H, CATEGORY);
     private static final Map<HbmKeybind, KeyMapping> MAPPINGS = new EnumMap<>(HbmKeybind.class);
     private static final Map<HbmKeybind, Boolean> STATES = new EnumMap<>(HbmKeybind.class);
 
     static {
         key(HbmKeybind.TOGGLE_JETPACK, "toggle_jetpack", GLFW.GLFW_KEY_C);
+        key(HbmKeybind.CYCLE_JETPACK, "cycle_jetpack", GLFW.GLFW_KEY_F);
+        key(HbmKeybind.THROTTLE_UP_JETPACK, "throttle_up_jetpack", GLFW.GLFW_KEY_UP);
+        key(HbmKeybind.THROTTLE_DOWN_JETPACK, "throttle_down_jetpack", GLFW.GLFW_KEY_DOWN);
+        mouse(HbmKeybind.GUN_JETPACK, "fire_jetpack", GLFW.GLFW_MOUSE_BUTTON_LEFT);
         key(HbmKeybind.TOGGLE_MAGNET, "toggle_magnet", GLFW.GLFW_KEY_Z);
         key(HbmKeybind.TOGGLE_HEAD, "toggle_head", GLFW.GLFW_KEY_V);
         key(HbmKeybind.DASH, "dash", GLFW.GLFW_KEY_LEFT_SHIFT);
@@ -47,12 +55,28 @@ public final class HbmClientKeybinds {
 
     public static void register(RegisterKeyMappingsEvent event) {
         MAPPINGS.values().forEach(event::register);
+        event.register(EDIT_HUD);
+    }
+
+    public static Component label(HbmKeybind key) {
+        KeyMapping mapping = key == HbmKeybind.JETPACK ? Minecraft.getInstance().options.keyJump : MAPPINGS.get(key);
+        return mapping.getTranslatedKeyMessage();
     }
 
     public static void tick() {
         Minecraft minecraft = Minecraft.getInstance();
+        // This binding is local. Drain queued repeats even when focus or the screen has changed.
+        boolean edit = EDIT_HUD.consumeClick();
+        if (edit) {
+            while (EDIT_HUD.consumeClick()) { }
+        }
         if (!acceptsGameplayInput(minecraft)) {
             clearPressedStates();
+            return;
+        }
+        if (edit) {
+            clearPressedStates();
+            minecraft.setScreen(new HudLayoutScreen());
             return;
         }
 
@@ -63,6 +87,9 @@ public final class HbmClientKeybinds {
         for (Map.Entry<HbmKeybind, KeyMapping> entry : MAPPINGS.entrySet()) {
             HbmKeybind keybind = entry.getKey();
             boolean pressed = entry.getValue().isDown();
+            if (pressed && isJetpackControl(keybind)) {
+                pressed = ModularJetpackItem.equipped(minecraft.player);
+            }
             updateState(keybind, pressed);
         }
     }
@@ -77,23 +104,38 @@ public final class HbmClientKeybinds {
         handleGunInput(InputConstants.getKey(event.getKey(), event.getScanCode()), event.getAction());
     }
 
+    private static boolean isJetpackControl(HbmKeybind key) {
+        return key == HbmKeybind.CYCLE_JETPACK || key == HbmKeybind.THROTTLE_UP_JETPACK
+                || key == HbmKeybind.THROTTLE_DOWN_JETPACK || key == HbmKeybind.GUN_JETPACK;
+    }
+
     private static void handleGunInput(InputConstants.Key input, int action) {
-        if (action != GLFW.GLFW_PRESS && action != GLFW.GLFW_RELEASE) {
-            return;
-        }
-        if (!acceptsGameplayInput(Minecraft.getInstance())) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!acceptsGameplayInput(mc)) {
             clearPressedStates();
             return;
         }
+        // Forge queues vanilla clicks on PRESS and REPEAT. Only consume a real overlap,
+        // after the key lookup has resolved modifiers and the active conflict context.
+        if ((action == GLFW.GLFW_PRESS || action == GLFW.GLFW_REPEAT)
+                && MAPPINGS.get(HbmKeybind.CYCLE_JETPACK).isDown()
+                && MAPPINGS.get(HbmKeybind.CYCLE_JETPACK).getKey().equals(input)
+                && mc.options.keySwapOffhand.isDown() && mc.options.keySwapOffhand.getKey().equals(input)
+                && ModularJetpackItem.equipped(mc.player)) {
+            while (mc.options.keySwapOffhand.consumeClick()) { }
+        }
+        if (action != GLFW.GLFW_PRESS && action != GLFW.GLFW_RELEASE) return;
         for (Map.Entry<HbmKeybind, KeyMapping> entry : MAPPINGS.entrySet()) {
             KeyMapping mapping = entry.getValue();
-            if (isGunKey(entry.getKey()) && mapping.getKey().equals(input)) {
-                // Preserve both edges even when press and release occur between client ticks.
-                boolean pressed = action == GLFW.GLFW_PRESS && mapping.isActiveAndMatches(input);
-                // As in handleOverlap, update every matching binding as well as the transmitted edge.
-                // Otherwise the next tick can resurrect an overlapping mapping's stale pressed flag.
-                mapping.setDown(pressed);
-                updateState(entry.getKey(), pressed);
+            HbmKeybind key = entry.getKey();
+            if ((isGunKey(key) || isJetpackControl(key) || key == HbmKeybind.TOGGLE_JETPACK)
+                    && mapping.getKey().equals(input)) {
+                // A GUI may have closed during this very click. Only dispatch edges
+                // accepted by the game's key mapping, including overlapping bindings.
+                boolean pressed = action == GLFW.GLFW_PRESS && mapping.isDown();
+                if (pressed && isJetpackControl(key)) pressed = ModularJetpackItem.equipped(mc.player);
+                if (action == GLFW.GLFW_RELEASE) mapping.setDown(false);
+                updateState(key, pressed);
             }
         }
     }
@@ -124,7 +166,7 @@ public final class HbmClientKeybinds {
 
     private static boolean acceptsGameplayInput(Minecraft minecraft) {
         return minecraft.player != null && minecraft.level != null && minecraft.screen == null
-                && minecraft.isWindowActive();
+                && minecraft.getOverlay() == null && minecraft.isWindowActive();
     }
 
     private static void updateState(HbmKeybind keybind, boolean pressed) {
@@ -137,14 +179,18 @@ public final class HbmClientKeybinds {
         }
     }
 
+    static void resetInput() {
+        STATES.clear();
+        com.hbm.ntm.player.HbmPlayerProperties.clearClientKeyStates();
+    }
+
     private static void clearPressedStates() {
         for (Map.Entry<HbmKeybind, Boolean> entry : STATES.entrySet()) {
             if (entry.getValue() && Minecraft.getInstance().getConnection() != null) {
                 ModMessages.sendKeybind(entry.getKey(), false);
             }
         }
-        STATES.clear();
-        com.hbm.ntm.player.HbmPlayerProperties.clearClientKeyStates();
+        resetInput();
         // A release can be swallowed by a screen or focus change; do not resurrect it on close.
         MAPPINGS.values().forEach(mapping -> mapping.setDown(false));
     }

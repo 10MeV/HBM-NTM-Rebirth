@@ -49,7 +49,8 @@ public final class HbmEnergyUtil {
     }
 
     public static long movePower(HbmEnergyProvider provider, HbmEnergyReceiver receiver, long maxTransfer) {
-        if (provider == null || receiver == null || provider == receiver || maxTransfer <= 0L) {
+        if (provider == null || receiver == null || provider == receiver || maxTransfer <= 0L
+                || HbmEnergyPendingOutputs.containsPending(provider)) {
             return 0L;
         }
         long toTransfer = Math.min(maxTransfer, Math.min(provider.getPower(), provider.getProviderSpeed()));
@@ -62,7 +63,8 @@ public final class HbmEnergyUtil {
     }
 
     public static long chargeItemFromStorage(ItemStack stack, HbmEnergyProvider provider, long maxTransfer) {
-        if (stack.isEmpty() || provider == null || maxTransfer <= 0L || provider.getPower() <= 0L) {
+        if (stack.isEmpty() || provider == null || maxTransfer <= 0L || provider.getPower() <= 0L
+                || HbmEnergyPendingOutputs.containsPending(provider)) {
             return 0L;
         }
         if (stack.getItem() instanceof HbmChargeableItem) {
@@ -159,9 +161,8 @@ public final class HbmEnergyUtil {
             return 0L;
         }
         Direction neighborSide = side.getOpposite();
-        return neighbor.getCapability(ForgeCapabilities.ENERGY, neighborSide)
-                .map(neighborEnergy -> insertFromProvider(provider, neighborEnergy, maxTransfer))
-                .orElse(0L);
+        return ForgeEnergyReceiver.insert(neighbor, neighbor.getCapability(ForgeCapabilities.ENERGY, neighborSide),
+                provider, Math.min(maxTransfer, Math.min(provider.getPower(), provider.getProviderSpeed())), true);
     }
 
     public static boolean subscribeProviderToNeighborNetwork(Level level, BlockPos pos, Direction side, HbmEnergyProvider provider) {
@@ -528,9 +529,8 @@ public final class HbmEnergyUtil {
         if (target == null) {
             return 0L;
         }
-        long transferred = target.getCapability(ForgeCapabilities.ENERGY, port.conductorSide())
-                .map(targetEnergy -> insertFromProvider(provider, targetEnergy, maxTransfer))
-                .orElse(0L);
+        long transferred = ForgeEnergyReceiver.insert(target, target.getCapability(ForgeCapabilities.ENERGY, port.conductorSide()),
+                provider, Math.min(maxTransfer, Math.min(provider.getPower(), provider.getProviderSpeed())), true);
         HbmEnergyDebug.spawnRemoteProviderSubscription(level, targetPos, port.direction(), transferred > 0L);
         return transferred;
     }
@@ -741,7 +741,7 @@ public final class HbmEnergyUtil {
         if (offer <= 0L || target == null || target.getLevel() == null || target.getLevel().isClientSide) {
             return 0L;
         }
-        return ForgeEnergyReceiver.insert(ForgeEnergyReceiver.input(target, side).orElse(null), offer);
+        return ForgeEnergyReceiver.insert(target, ForgeEnergyReceiver.input(target, side), offer);
     }
 
     private record Provision(boolean connected, long transferred) {
@@ -751,7 +751,7 @@ public final class HbmEnergyUtil {
 
     /** Resolve each output once. Native membership and direct HE delivery are independent. */
     private static Provision offerPower(Level level, BlockPos pos, Direction output, HbmEnergyProvider provider) {
-        if (!(level instanceof ServerLevel server)) {
+        if (!(level instanceof ServerLevel server) || HbmEnergyPendingOutputs.containsPending(provider)) {
             return Provision.NONE;
         }
         LoadedTileAccessCache.Entry entry = LoadedTileAccessCache.lookupEnergyTarget(server, pos);
@@ -773,12 +773,9 @@ public final class HbmEnergyUtil {
             }
         } else if (target != null && !(target.getBlockState().getBlock() instanceof HbmEnergyConnectorBlock)) {
             long available = provider.getPower();
-            IEnergyStorage input = available > 0L ? entry.energyView(side) : null;
-            if (input != null) {
-                sent = ForgeEnergyReceiver.insert(input, Math.min(available, provider.getProviderSpeed()));
-                if (sent > 0L) {
-                    provider.usePower(sent);
-                }
+            if (available > 0L) {
+                sent = ForgeEnergyReceiver.insert(target, entry.energyCapability(side), provider,
+                        Math.min(available, provider.getProviderSpeed()));
             }
         }
         HbmEnergyDebug.spawnRemoteProviderSubscription(level, pos, output, subscribed || sent > 0L);
@@ -820,19 +817,6 @@ public final class HbmEnergyUtil {
         long accepted = extracted - receiver.transferPower(extracted);
         if (accepted > 0L) {
             itemEnergy.extractEnergy(toForgeInt(accepted), false);
-        }
-        return accepted;
-    }
-
-    private static long insertFromProvider(HbmEnergyProvider provider, IEnergyStorage target, long maxTransfer) {
-        long transfer = Math.min(maxTransfer, Math.min(provider.getPower(), provider.getProviderSpeed()));
-        int offer = toForgeInt(transfer);
-        if (offer == 0) {
-            return 0L;
-        }
-        int accepted = Math.max(0, Math.min(offer, target.receiveEnergy(offer, false)));
-        if (accepted > 0) {
-            provider.usePower(accepted);
         }
         return accepted;
     }

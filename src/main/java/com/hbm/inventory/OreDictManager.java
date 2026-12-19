@@ -235,6 +235,81 @@ public class OreDictManager {
         compensateMojangSpaghettiBullshit();
     }
 
+    /** Register the 1.7.10 DictFrame rows in source order. Item membership belongs to datapacks. */
+    public static void registerMaterialHazards() {
+        var nugget = new HazardForm(MaterialShapes.NUGGET, HazardRegistry.nugget);
+        var billet = new HazardForm(MaterialShapes.BILLET, HazardRegistry.billet);
+        var ingot = new HazardForm(MaterialShapes.INGOT, HazardRegistry.ingot);
+        var dust = new HazardForm(MaterialShapes.DUST, HazardRegistry.powder);
+        var dustSmall = new HazardForm(MaterialShapes.DUSTTINY, HazardRegistry.powder_tiny);
+        var plate = new HazardForm(MaterialShapes.PLATE, HazardRegistry.plate);
+        var plateCast = new HazardForm(MaterialShapes.CASTPLATE, HazardRegistry.plateCast);
+        var block = new HazardForm(MaterialShapes.BLOCK, HazardRegistry.block);
+        var ore = new HazardForm(MaterialShapes.ORE, HazardRegistry.ore);
+        var oreNether = new HazardForm(MaterialShapes.ORENETHER, HazardRegistry.ore);
+
+        registerForms(hazardsFor(U).rad(HazardRegistry.u), nugget, billet, ingot, dust, block, ore, oreNether);
+        registerForms(hazardsFor(U233).rad(HazardRegistry.u233), nugget, billet, ingot, block);
+        registerForms(hazardsFor(U235).rad(HazardRegistry.u235), nugget, billet, ingot, block);
+        registerForms(hazardsFor(U238).rad(HazardRegistry.u238), nugget, billet, ingot, block);
+        registerForms(hazardsFor(TH232).rad(HazardRegistry.th232), nugget, billet, ingot, dust, block, ore);
+        registerForms(hazardsFor(PU).rad(HazardRegistry.pu), nugget, billet, ingot, dust, block, ore, oreNether);
+        registerForms(hazardsFor(PURG).rad(HazardRegistry.purg), nugget, billet, ingot, block);
+        registerForms(hazardsFor(PU238).rad(HazardRegistry.pu238).hot(3F), nugget, billet, ingot, block);
+        registerForms(hazardsFor(PU239).rad(HazardRegistry.pu239), nugget, billet, ingot, block);
+        registerForms(hazardsFor(PU240).rad(HazardRegistry.pu240), nugget, billet, ingot, block);
+        registerForms(hazardsFor(PU241).rad(HazardRegistry.pu241), nugget, billet, ingot);
+        registerForms(hazardsFor(AM241).rad(HazardRegistry.am241), nugget, billet, ingot);
+        registerForms(hazardsFor(AM242).rad(HazardRegistry.am242), nugget, billet, ingot);
+        registerForms(hazardsFor(AMRG).rad(HazardRegistry.amrg), nugget, billet, ingot);
+        registerForms(hazardsFor(NP237).rad(HazardRegistry.np237), nugget, billet, ingot, dust, block);
+        registerForms(hazardsFor(PO210).rad(HazardRegistry.po210).hot(3), nugget, billet, ingot, dust, block);
+        registerForms(hazardsFor(TC99).rad(HazardRegistry.tc99), nugget, billet, ingot);
+        registerForms(hazardsFor(RA226).rad(HazardRegistry.ra226), nugget, billet, ingot, dust, block);
+        registerForms(hazardsFor(AC227).rad(HazardRegistry.ac227), nugget, billet, ingot, dust, block, dustSmall);
+        registerForms(hazardsFor(CO60).rad(HazardRegistry.co60).hot(1), nugget, billet, ingot, dust);
+        registerForms(hazardsFor(AU198).rad(HazardRegistry.au198).hot(5), nugget, billet, ingot, dust);
+        registerForms(hazardsFor(PB209).rad(HazardRegistry.pb209).blinding(50F).hot(7), nugget, billet, ingot);
+        registerForms(hazardsFor(SA326).rad(HazardRegistry.sa326).blinding(50F), nugget, billet, ingot, dust,
+                plate, plateCast, block, ore, oreNether);
+        registerForms(hazardsFor(SA327).rad(HazardRegistry.sa327).blinding(50F), nugget, billet, ingot, block);
+        registerForms(hazardsFor(SBD).rad(HazardRegistry.sb).blinding(50F), ingot, dust, block);
+        registerForms(hazardsFor(SRN).rad(HazardRegistry.sr).blinding(50F), ingot, block);
+        registerForms(hazardsFor(GH336).rad(HazardRegistry.gh336), nugget, billet, ingot);
+        registerForms(hazardsFor(MUD, "Watzmud").rad(HazardRegistry.mud), ingot);
+
+        registerForms(hazardsFor(ASBESTOS).asbestos(1F), ingot, dust, block, ore);
+        // x5896 adds the two reactive nuggets with the source nugget multiplier.
+        registerForms(hazardsFor(LI).hydro(1F), nugget, ingot, dustSmall, dust, block, ore);
+        registerForms(hazardsFor(NA).hydro(1F).hazIngot(), nugget, dust);
+        registerForms(hazardsFor(P_WHITE, "Whitephosphorus").hot(5), ingot, block);
+
+        registerForms(hazardsFor(SR).hot(1F).hydro(1F).hazIngot(), dust);
+        registerForms(hazardsFor(SR90).rad(HazardRegistry.sr90).hot(1F).hydro(1F), dustSmall, dust, ingot, billet, nugget);
+        registerForms(hazardsFor(I131).rad(HazardRegistry.i131).hot(1F), dustSmall, dust);
+        registerForms(hazardsFor(XE135).rad(HazardRegistry.xe135).hot(10F), dustSmall, dust);
+        registerForms(hazardsFor(CS137).rad(HazardRegistry.cs137).hot(3F).hydro(3F), dustSmall, dust);
+        registerForms(hazardsFor(AT209).rad(HazardRegistry.at209).hot(20F), dust);
+    }
+
+    // Keep the public frames free of mutable setup state across registerDefaults calls.
+    // Earlier releases also published the compact Whitephosphorus and Watzmud tags.
+    private static DictFrame hazardsFor(DictFrame source, String... publishedAliases) {
+        String[] names = java.util.Arrays.copyOf(source.mats, source.mats.length + publishedAliases.length);
+        System.arraycopy(publishedAliases, 0, names, source.mats.length, publishedAliases.length);
+        return new DictFrame(names);
+    }
+
+    private record HazardForm(MaterialShapes shape, float multiplier) {}
+
+    private static void registerForms(DictFrame frame, HazardForm... forms) {
+        for (HazardForm form : forms) {
+            // Only the primary prefix is used here. Nether ores are explicit rows,
+            // and the modern nugget tag mirrors both nugget and tiny automatically.
+            frame.registerForm(form.shape(), form.multiplier());
+        }
+    }
+
     public static void registerGroups() {
         ANY_RUBBER.addPrefix(MaterialShapes.INGOT, true);
         ANY_PLASTIC.addPrefix(MaterialShapes.INGOT, true)
@@ -603,10 +678,7 @@ public class OreDictManager {
         }
 
         public DictFrame autoRegHazard(MaterialShapes shape) {
-            String tag = shape.name();
-            for (String mat : mats) {
-                registerHazards(hazards, hazMult, tag + mat);
-            }
+            registerPrefix(shape.name(), hazMult);
             return this;
         }
 
@@ -621,11 +693,20 @@ public class OreDictManager {
         }
 
         public void registerStack(String tag, ItemStack stack) {
-            for (String mat : mats) {
-                registerHazards(hazards, hazMult, tag + mat);
-            }
+            registerPrefix(tag, hazMult);
             if ("ingot".equals(tag)) {
                 registerStack("", stack);
+            }
+        }
+
+        private void registerForm(MaterialShapes shape, float multiplier) {
+            registerPrefix(shape.name(), multiplier);
+            if (shape == MaterialShapes.INGOT) registerPrefix("", multiplier);
+        }
+
+        private void registerPrefix(String tag, float multiplier) {
+            for (String mat : mats) {
+                registerHazards(hazards, multiplier, tag + mat);
             }
         }
     }

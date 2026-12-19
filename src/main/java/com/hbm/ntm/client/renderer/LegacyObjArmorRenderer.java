@@ -428,6 +428,31 @@ public final class LegacyObjArmorRenderer {
         }
     }
 
+    static void applyLegacyItemBaseTransform(ItemDisplayContext displayContext, PoseStack poseStack) {
+        if (displayContext == ItemDisplayContext.GUI) {
+            // T(0,1,.5) S(1/16,-1/16,1/16) bridges modern item units to GUI pixels.
+            // Composed with ItemRenderBase's T(8,10,0) Rx(-30) Ry(45) S(-1):
+            // only Y changes direction; reflecting Z would display the armor's back.
+            poseStack.translate(0.5D, 0.375D, 0.5D);
+            LegacyPoseRotations.rotateXDegrees(poseStack, 30.0F);
+            LegacyPoseRotations.rotateYDegrees(poseStack, 45.0F);
+            poseStack.scale(-0.0625F, 0.0625F, -0.0625F);
+            return;
+        }
+
+        if (displayContext == ItemDisplayContext.GROUND) {
+            poseStack.translate(0.5D, 0.5D, 0.5D);
+            poseStack.scale(1.5F, 1.5F, 1.5F);
+        } else {
+            poseStack.translate(0.5D, 0.25D, 0.0D);
+        }
+        poseStack.scale(0.25F, 0.25F, 0.25F);
+        if (displayContext != ItemDisplayContext.THIRD_PERSON_RIGHT_HAND
+                && displayContext != ItemDisplayContext.THIRD_PERSON_LEFT_HAND) {
+            LegacyPoseRotations.rotateYDegrees(poseStack, 90.0F);
+        }
+    }
+
     private static final class LegacyObjArmorItemRenderer extends BlockEntityWithoutLevelRenderer {
         private LegacyObjArmorItemRenderer(BlockEntityRenderDispatcher dispatcher, EntityModelSet modelSet) {
             super(dispatcher, modelSet);
@@ -448,31 +473,6 @@ public final class LegacyObjArmorRenderer {
             applyLegacyArmorCommonItemTransform(stack, slot, poseStack);
             renderLegacyItemSlot(spec, stack, slot, poseStack, buffer, packedLight, packedOverlay);
             poseStack.popPose();
-        }
-
-        private static void applyLegacyItemBaseTransform(ItemDisplayContext displayContext, PoseStack poseStack) {
-            if (displayContext == ItemDisplayContext.GUI) {
-                // T(0,1,.5) S(1/16,-1/16,1/16) bridges modern item units to GUI pixels.
-                // Composed with ItemRenderBase's T(8,10,0) Rx(-30) Ry(45) S(-1):
-                // only Y changes direction; reflecting Z would display the armor's back.
-                poseStack.translate(0.5D, 0.375D, 0.5D);
-                LegacyPoseRotations.rotateXDegrees(poseStack, 30.0F);
-                LegacyPoseRotations.rotateYDegrees(poseStack, 45.0F);
-                poseStack.scale(-0.0625F, 0.0625F, -0.0625F);
-                return;
-            }
-
-            if (displayContext == ItemDisplayContext.GROUND) {
-                poseStack.translate(0.5D, 0.5D, 0.5D);
-                poseStack.scale(1.5F, 1.5F, 1.5F);
-            } else {
-                poseStack.translate(0.5D, 0.25D, 0.0D);
-            }
-            poseStack.scale(0.25F, 0.25F, 0.25F);
-            if (displayContext != ItemDisplayContext.THIRD_PERSON_RIGHT_HAND
-                    && displayContext != ItemDisplayContext.THIRD_PERSON_LEFT_HAND) {
-                LegacyPoseRotations.rotateYDegrees(poseStack, 90.0F);
-            }
         }
 
         private static void applyLegacyArmorInventoryTransform(ItemStack stack, EquipmentSlot slot,

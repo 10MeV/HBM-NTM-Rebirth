@@ -47,9 +47,7 @@ public class HbmItemTagsProvider extends ItemTagsProvider {
         copy(HbmBlockTagsProvider.forgeBlockTag("ores/diamond"), forgeItemTag("ores/diamond"));
         copy(HbmBlockTagsProvider.forgeBlockTag("ores/emerald"), forgeItemTag("ores/emerald"));
         copy(HbmBlockTagsProvider.forgeBlockTag("ores/uranium"), forgeItemTag("ores/uranium"));
-        copy(HbmBlockTagsProvider.forgeBlockTag("ores/thorium"), forgeItemTag("ores/thorium"));
-        copy(HbmBlockTagsProvider.forgeBlockTag("ores/thorium232"), forgeItemTag("ores/thorium232"));
-        copy(HbmBlockTagsProvider.forgeBlockTag("ores/th232"), forgeItemTag("ores/th232"));
+        // The reviewed item catalogue already supplies all three thorium ore aliases.
         copy(HbmBlockTagsProvider.forgeBlockTag("ores/plutonium"), forgeItemTag("ores/plutonium"));
         copy(HbmBlockTagsProvider.forgeBlockTag("ores/nether/plutonium"), forgeItemTag("ores/nether/plutonium"));
         copy(HbmBlockTagsProvider.forgeBlockTag("ores/lithium"), forgeItemTag("ores/lithium"));
@@ -87,7 +85,6 @@ public class HbmItemTagsProvider extends ItemTagsProvider {
         addLegacyForgeTag("crystals/cryolite", "chunk_ore_cryolite");
         addLegacyForgeTag("storage_blocks/saltpeter", ModBlocks.legacyBlock("block_niter").get().asItem());
         addLegacyForgeTag("gems/latex", "ball_resin");
-        addLegacyForgeTag("ingots/watz_mud", "ingot_mud");
         addLegacyForgeTag("ores/nether/sulfur", ModBlocks.legacyBlock("ore_nether_sulfur").get().asItem());
         addLegacyForgeTag("ores/nether/uranium", ModBlocks.legacyBlock("ore_nether_uranium").get().asItem(),
                 ModBlocks.legacyBlock("ore_nether_uranium_scorched").get().asItem());
@@ -403,10 +400,14 @@ public class HbmItemTagsProvider extends ItemTagsProvider {
         addLegacyBareIngotAliases("ingot_schraranium", "Schraranium");
         addLegacyMaterialAliases("ingot", "ingots", "ingot_solinium", "Solinium");
         addLegacyBareIngotAliases("ingot_solinium", "Solinium");
-        addLegacyMaterialAliases("ingot", "ingots", "ingot_mud", "WatzMud");
+        // Waste bricks have precise hazard tags but are not general-purpose ingots.
+        addLegacyForgeTag(LegacyOreDictionaryMappings.itemTagPath("ingotWatzMud"), "ingot_mud");
         addLegacyBareIngotAliases("ingot_mud", "WatzMud");
-        addLegacyMaterialAliases("ingot", "ingots", "ingot_phosphorus", "WhitePhosphorus");
+        addLegacyForgeTag("ingots/watzmud", "ingot_mud");
+        addLegacyForgeTag("watzmud", "ingot_mud");
+        // Both shaped spellings for the ingot and block come from the reviewed catalogue.
         addLegacyBareIngotAliases("ingot_phosphorus", "WhitePhosphorus");
+        addLegacyForgeTag("whitephosphorus", "ingot_phosphorus");
 
         addLegacyMaterialAliases("ingot", "ingots", "ingot_titanium", "Titanium");
         addLegacyMaterialAliases("ingot", "ingots", "ingot_red_copper", "Mingrade");
@@ -814,40 +815,10 @@ public class HbmItemTagsProvider extends ItemTagsProvider {
         addLegacyForgeTag("plates/welded_zirconium", "plate_welded_zirconium");
         addLegacyForgeTag("ingots/chainsteel", "ingot_chainsteel");
         tag(forgeItemTag("storage_blocks/fiberglass")).add(ModBlocks.legacyBlock("block_fiberglass").get().asItem());
-        tag(forgeItemTag("storage_blocks/asbestos")).add(ModBlocks.legacyBlock("block_asbestos").get().asItem());
-        tag(forgeItemTag("storage_blocks/whitephosphorus")).add(ModBlocks.legacyBlock("block_white_phosphorus").get().asItem());
-        tag(forgeItemTag("storage_blocks/uranium")).add(ModBlocks.legacyBlock("block_uranium").get().asItem());
-        tag(forgeItemTag("storage_blocks/uranium233")).add(ModBlocks.legacyBlock("block_u233").get().asItem());
-        tag(forgeItemTag("storage_blocks/u233")).add(ModBlocks.legacyBlock("block_u233").get().asItem());
-        tag(forgeItemTag("storage_blocks/uranium235")).add(ModBlocks.legacyBlock("block_u235").get().asItem());
-        tag(forgeItemTag("storage_blocks/u235")).add(ModBlocks.legacyBlock("block_u235").get().asItem());
-        tag(forgeItemTag("storage_blocks/uranium238")).add(ModBlocks.legacyBlock("block_u238").get().asItem());
-        tag(forgeItemTag("storage_blocks/u238")).add(ModBlocks.legacyBlock("block_u238").get().asItem());
-        tag(forgeItemTag("storage_blocks/thorium232")).add(ModBlocks.legacyBlock("block_thorium").get().asItem());
-        tag(forgeItemTag("storage_blocks/th232")).add(ModBlocks.legacyBlock("block_thorium").get().asItem());
-        tag(forgeItemTag("storage_blocks/thorium")).add(ModBlocks.legacyBlock("block_thorium").get().asItem());
-        tag(forgeItemTag("storage_blocks/plutonium")).add(ModBlocks.legacyBlock("block_plutonium").get().asItem());
-        tag(forgeItemTag("storage_blocks/plutonium238")).add(ModBlocks.legacyBlock("block_pu238").get().asItem());
-        tag(forgeItemTag("storage_blocks/pu238")).add(ModBlocks.legacyBlock("block_pu238").get().asItem());
-        tag(forgeItemTag("storage_blocks/plutonium239")).add(ModBlocks.legacyBlock("block_pu239").get().asItem());
-        tag(forgeItemTag("storage_blocks/pu239")).add(ModBlocks.legacyBlock("block_pu239").get().asItem());
-        tag(forgeItemTag("storage_blocks/plutonium240")).add(ModBlocks.legacyBlock("block_pu240").get().asItem());
-        tag(forgeItemTag("storage_blocks/pu240")).add(ModBlocks.legacyBlock("block_pu240").get().asItem());
-        tag(forgeItemTag("storage_blocks/plutonium_rg")).add(ModBlocks.legacyBlock("block_pu_mix").get().asItem());
-        tag(forgeItemTag("storage_blocks/neptunium237")).add(ModBlocks.legacyBlock("block_neptunium").get().asItem());
-        tag(forgeItemTag("storage_blocks/np237")).add(ModBlocks.legacyBlock("block_neptunium").get().asItem());
-        tag(forgeItemTag("storage_blocks/neptunium")).add(ModBlocks.legacyBlock("block_neptunium").get().asItem());
-        tag(forgeItemTag("storage_blocks/polonium210")).add(ModBlocks.legacyBlock("block_polonium").get().asItem());
-        tag(forgeItemTag("storage_blocks/po210")).add(ModBlocks.legacyBlock("block_polonium").get().asItem());
-        tag(forgeItemTag("storage_blocks/polonium")).add(ModBlocks.legacyBlock("block_polonium").get().asItem());
-        tag(forgeItemTag("storage_blocks/radium226")).add(ModBlocks.legacyBlock("block_ra226").get().asItem());
-        tag(forgeItemTag("storage_blocks/ra226")).add(ModBlocks.legacyBlock("block_ra226").get().asItem());
-        tag(forgeItemTag("storage_blocks/actinium227")).add(ModBlocks.legacyBlock("block_actinium").get().asItem());
-        tag(forgeItemTag("storage_blocks/ac227")).add(ModBlocks.legacyBlock("block_actinium").get().asItem());
-        tag(forgeItemTag("storage_blocks/solinium")).add(ModBlocks.legacyBlock("block_solinium").get().asItem());
-        tag(forgeItemTag("storage_blocks/schrabidium")).add(ModBlocks.legacyBlock("block_schrabidium").get().asItem());
-        tag(forgeItemTag("storage_blocks/schrabidate")).add(ModBlocks.legacyBlock("block_schrabidate").get().asItem());
-        tag(forgeItemTag("storage_blocks/schraranium")).add(ModBlocks.legacyBlock("block_schraranium").get().asItem());
+        // The material catalogue owns the isotope block tags. Keep the two additional
+        // bare element aliases from the source DictFrames for hazard lookup.
+        addLegacyForgeTag("storage_blocks/neptunium", ModBlocks.legacyBlock("block_neptunium").get().asItem());
+        addLegacyForgeTag("storage_blocks/polonium", ModBlocks.legacyBlock("block_polonium").get().asItem());
         // OreDictManager.ANY_CONCRETE: five base concretes plus all metadata
         // of the two colored families. Cobblestone was never a member.
         for (String blockName : List.of("concrete", "concrete_smooth", "concrete_asbestos", "ducrete",

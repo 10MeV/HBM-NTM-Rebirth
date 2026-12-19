@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "B": {
+      "tag": "forge:light_barrels/saturnite"
+    },
+    "M": {
+      "tag": "forge:gun_mechanisms/saturnite"
+    },
+    "R": {
+      "item": "hbm_ntm_rebirth:crystal_redstone"
+    },
+    "W": {
+      "item": "hbm_ntm_rebirth:jetpack_part_wings"
+    }
+  },
+  "pattern": [
+    "B B",
+    "RWR",
+    "M M"
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:jetpack_part_wings_laser"
+  },
+  "show_notification": true
+}

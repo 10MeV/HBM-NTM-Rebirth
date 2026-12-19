@@ -1,6 +1,7 @@
 package com.hbm.ntm.config;
 
 import com.hbm.ntm.util.HbmModelRenderDistances;
+import java.util.Map;
 import net.minecraftforge.common.ForgeConfigSpec;
 
 public final class HbmClientConfig {
@@ -13,6 +14,11 @@ public final class HbmClientConfig {
     public static final ForgeConfigSpec.IntValue INFO_POSITION;
     public static final ForgeConfigSpec.IntValue TOOL_HUD_INDICATOR_X;
     public static final ForgeConfigSpec.IntValue TOOL_HUD_INDICATOR_Y;
+    public static final ForgeConfigSpec.IntValue JETPACK_HUD_OFFSET_HORIZONTAL;
+    public static final ForgeConfigSpec.IntValue JETPACK_HUD_OFFSET_VERTICAL;
+    public static final ForgeConfigSpec.BooleanValue JETPACK_HUD_MIRROR_HORIZONTALLY;
+    public static final ForgeConfigSpec.BooleanValue JETPACK_HUD_MIRROR_VERTICALLY;
+    public static final ForgeConfigSpec.DoubleValue JETPACK_HUD_SCALE;
     public static final ForgeConfigSpec.BooleanValue NUKE_HUD_FLASH;
     public static final ForgeConfigSpec.BooleanValue NUKE_HUD_SHAKE;
     public static final ForgeConfigSpec.BooleanValue ENABLE_CROSSHAIRS;
@@ -78,6 +84,21 @@ public final class HbmClientConfig {
         TOOL_HUD_INDICATOR_Y = builder
                 .comment("Legacy ClientConfig.TOOL_HUD_INDICATOR_Y: shifts the active tool area ability HUD icon vertically.")
                 .defineInRange("toolHudIndicatorY", 0, -10000, 10000);
+        JETPACK_HUD_OFFSET_HORIZONTAL = builder
+                .comment("Modular jetpack HUD distance from the horizontal anchor, in scaled pixels.")
+                .defineInRange("jetpackHudOffsetHorizontal", 5, -10000, 10000);
+        JETPACK_HUD_OFFSET_VERTICAL = builder
+                .comment("Modular jetpack HUD distance from the vertical anchor, in scaled pixels.")
+                .defineInRange("jetpackHudOffsetVertical", 5, -10000, 10000);
+        JETPACK_HUD_MIRROR_HORIZONTALLY = builder
+                .comment("Anchor the modular jetpack HUD to the right edge.")
+                .define("jetpackHudMirrorHorizontally", true);
+        JETPACK_HUD_MIRROR_VERTICALLY = builder
+                .comment("Anchor the modular jetpack HUD to the bottom edge.")
+                .define("jetpackHudMirrorVertically", true);
+        JETPACK_HUD_SCALE = builder
+                .comment("Modular jetpack HUD scale.")
+                .defineInRange("jetpackHudScale", 0.75D, 0.01D, 10.0D);
         NUKE_HUD_FLASH = builder
                 .comment("Legacy ClientConfig.NUKE_HUD_FLASH: enables the white nuclear explosion HUD flash.")
                 .define("nukeHudFlash", true);
@@ -93,6 +114,7 @@ public final class HbmClientConfig {
         SHOW_BLOCK_STATE_OVERLAY = builder
                 .comment("Modernized ClientConfig.SHOW_BLOCK_META_OVERLAY: shows registry id and BlockState properties for the block under the crosshair.")
                 .define("showBlockStateOverlay", false);
+        HudPanel.define(builder);
         builder.pop();
 
         builder.push("animations");
@@ -213,6 +235,15 @@ public final class HbmClientConfig {
         builder.pop();
 
         SPEC = builder.build();
+    }
+
+    public static void saveHudPositions(Map<HudPanel, HudPosition> changes) {
+        if (!SPEC.isLoaded()) return;
+        boolean changed = false;
+        for (var change : changes.entrySet()) {
+            changed |= change.getKey().set(change.getValue());
+        }
+        if (changed) SPEC.save();
     }
 
     public static double legacyGunAnimationTimeMultiplier() {

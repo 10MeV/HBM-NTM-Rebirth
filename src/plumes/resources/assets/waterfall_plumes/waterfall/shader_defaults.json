@@ -1,0 +1,436 @@
+{
+  "Waterfall/Additive Cones (Volumetric)": {
+    "_MainTex": "gray",
+    "_StartTint": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "_EndTint": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "_TintFalloff": 0.0,
+    "_TintFresnel": 0.0,
+    "_Falloff": 0.0,
+    "_FalloffStart": 0.0,
+    "_Fresnel": 0.0,
+    "_FresnelInvert": 0.0,
+    "_Brightness": 1.0,
+    "_LengthBrightness": 1.0,
+    "_ClipBrightness": 50.0,
+    "_Noise": 0.0,
+    "_NoiseFresnel": 0.0,
+    "_FadeIn": 0.0,
+    "_FadeOut": 0.0,
+    "_ConeLength": 0.5,
+    "_Stretch": 0.0,
+    "_ExitLength": 1.0,
+    "_ExitStart": 0.5,
+    "_ConeExpansion": 0.0,
+    "_ConeFade": 0.0,
+    "_ConeFadeStart": 0.0,
+    "_Smoothness": 0.1,
+    "_Asymmetry": 0.0,
+    "_Seed": 1.0,
+    "_SpeedX": 0.0,
+    "_SpeedY": 1.0,
+    "_TileX": 1.0,
+    "_TileY": 1.0
+  },
+  "Waterfall/Additive Directional": {
+    "_MainTex": "gray",
+    "_StartTint": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "_EndTint": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "_TintFalloff": 0.0,
+    "_Falloff": 0.0,
+    "_Fresnel": 0.0,
+    "_FresnelInvert": 0.0,
+    "_DirAdjust": 0.0,
+    "_PlumeDir": [
+      0.0,
+      0.0,
+      1.0,
+      0.0
+    ],
+    "_Noise": 0.0,
+    "_Brightness": 1.0,
+    "_SpeedX": 0.0,
+    "_SpeedY": 1.0,
+    "_Seed": 1.0,
+    "_TileX": 1.0,
+    "_TileY": 1.0
+  },
+  "Waterfall/Additive (Dynamic)": {
+    "_MainTex": "gray",
+    "_StartTint": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "_EndTint": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "_TintFalloff": 0.0,
+    "_Falloff": 0.0,
+    "_Fresnel": 0.0,
+    "_FresnelInvert": 0.0,
+    "_dirAdjust": 1.0,
+    "_PlumeDir": [
+      0.0,
+      1.0,
+      0.0,
+      0.0
+    ],
+    "_Noise": 0.0,
+    "_Brightness": 1.0,
+    "_ClipBrightness": 50.0,
+    "_FadeIn": 0.0,
+    "_FadeOut": 0.0,
+    "_ExpandOffset": 0.0,
+    "_ExpandLinear": 0.0,
+    "_ExpandSquare": 0.0,
+    "_ExpandBounded": 0.0,
+    "_FalloffStart": 0.0,
+    "_Symmetry": 0.0,
+    "_SymmetryStrength": 1.0,
+    "_Seed": 1.0,
+    "_SpeedX": 0.0,
+    "_SpeedY": 1.0,
+    "_TileX": 1.0,
+    "_TileY": 1.0,
+    "_SrcMode": 1.0,
+    "_DestMode": 6.0
+  },
+  "Waterfall/Additive Echo (Dynamic)": {
+    "_MainTex": "gray",
+    "_StartTint": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "_EndTint": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "_TintFalloff": 0.0,
+    "_Falloff": 0.0,
+    "_FalloffStart": 0.0,
+    "_Fresnel": 0.0,
+    "_FresnelInvert": 0.0,
+    "_Noise": 0.0,
+    "_Brightness": 1.0,
+    "_ClipBrightness": 50.0,
+    "_FadeIn": 0.0,
+    "_FadeOut": 0.0,
+    "_ExpandLinear": 0.0,
+    "_ExpandSquare": 0.0,
+    "_ExpandBounded": 0.0,
+    "_ExpandLength": 1.0,
+    "_Seed": 1.0,
+    "_SpeedX": 0.0,
+    "_SpeedY": 1.0,
+    "_TileX": 1.0,
+    "_TileY": 1.0,
+    "_Echos": 1.0,
+    "_EchoLength": 2.0,
+    "_Stretch": 0.0,
+    "_EchoFalloff": 0.0,
+    "_Dimming": 0.0
+  },
+  "Waterfall/Additive (Volumetric)": {
+    "_MainTex": "gray",
+    "_StartTint": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "_EndTint": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "_TintFalloff": 0.0,
+    "_TintFresnel": 0.0,
+    "_Falloff": 0.0,
+    "_FalloffStart": 0.0,
+    "_Fresnel": 0.0,
+    "_FresnelFadeIn": 0.0,
+    "_FresnelInvert": 0.0,
+    "_Brightness": 1.0,
+    "_LengthBrightness": 1.0,
+    "_ClipBrightness": 50.0,
+    "_Noise": 0.0,
+    "_NoiseFresnel": 0.0,
+    "_FadeIn": 0.0,
+    "_FadeOut": 0.0,
+    "_ExpandLinear": 0.0,
+    "_ExpandSquare": 0.0,
+    "_Seed": 1.0,
+    "_SpeedX": 0.0,
+    "_SpeedY": 1.0,
+    "_TileX": 1.0,
+    "_TileY": 1.0
+  },
+  "Waterfall/Additive": {
+    "_MainTex": "gray",
+    "_StartTint": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "_EndTint": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "_TintFalloff": 0.0,
+    "_Falloff": 0.0,
+    "_Fresnel": 0.0,
+    "_FresnelInvert": 0.0,
+    "_Noise": 0.0,
+    "_Brightness": 1.0,
+    "_Seed": 1.0,
+    "_SpeedX": 0.0,
+    "_SpeedY": 1.0,
+    "_TileX": 1.0,
+    "_TileY": 1.0
+  },
+  "Waterfall/Alpha Directional": {
+    "_MainTex": "gray",
+    "_StartTint": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "_EndTint": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "_TintFalloff": 0.0,
+    "_Falloff": 0.0,
+    "_Fresnel": 0.0,
+    "_FresnelInvert": 0.0,
+    "_DirAdjust": 0.0,
+    "_PlumeDir": [
+      0.0,
+      0.0,
+      1.0,
+      0.0
+    ],
+    "_Noise": 0.0,
+    "_Intensity": 1.0,
+    "_SpeedX": 0.0,
+    "_SpeedY": 1.0,
+    "_Seed": 1.0,
+    "_TileX": 1.0,
+    "_TileY": 1.0
+  },
+  "Waterfall/Alpha (Dynamic)": {
+    "_MainTex": "gray",
+    "_StartTint": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "_EndTint": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "_TintFalloff": 0.0,
+    "_Falloff": 0.0,
+    "_Fresnel": 0.0,
+    "_FresnelInvert": 0.0,
+    "_dirAdjust": 1.0,
+    "_PlumeDir": [
+      0.0,
+      1.0,
+      0.0,
+      0.0
+    ],
+    "_Noise": 0.0,
+    "_Intensity": 1.0,
+    "_FadeIn": 0.0,
+    "_FadeOut": 0.0,
+    "_ExpandOffset": 0.0,
+    "_ExpandLinear": 0.0,
+    "_ExpandSquare": 0.0,
+    "_ExpandBounded": 0.0,
+    "_FalloffStart": 0.0,
+    "_Symmetry": 0.0,
+    "_SymmetryStrength": 1.0,
+    "_Seed": 1.0,
+    "_SpeedX": 0.0,
+    "_SpeedY": 1.0,
+    "_TileX": 1.0,
+    "_TileY": 1.0
+  },
+  "Waterfall/Billboard (Additive)": {
+    "_MainTex": "white",
+    "_StartTint": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  "Waterfall/Billboard (Additive Directional)": {
+    "_MainTex": "white",
+    "_Direction": [
+      0.0,
+      0.0,
+      1.0,
+      0.0
+    ],
+    "_Brightness": 2.0,
+    "_DirectionScale": 0.0,
+    "_StartTint": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  "Waterfall/Distortion (Dynamic)": {
+    "_DistortionTex": "gray",
+    "_Falloff": 0.0,
+    "_Fresnel": 0.0,
+    "_FresnelInvert": 0.0,
+    "_dirAdjust": 1.0,
+    "_PlumeDir": [
+      0.0,
+      1.0,
+      0.0,
+      0.0
+    ],
+    "_Strength": 1.0,
+    "_Highlight": 0.0,
+    "_Blur": 1.0,
+    "_Swirl": 1.0,
+    "_FadeIn": 0.0,
+    "_FadeOut": 0.0,
+    "_ExpandOffset": 0.0,
+    "_ExpandLinear": 0.0,
+    "_ExpandSquare": 0.0,
+    "_ExpandBounded": 0.0,
+    "_FalloffStart": 0.0,
+    "_SpeedX": 0.0,
+    "_SpeedY": 1.0,
+    "_TileX": 1.0,
+    "_TileY": 1.0
+  },
+  "Waterfall/Procedural Particles (Additive)": {
+    "_StartTint": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "_EndTint": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "_Brightness": 1.0,
+    "_PlumeDir": [
+      0.0,
+      1.0,
+      0.0,
+      0.0
+    ],
+    "_Scale": 1.0,
+    "_Expand": 0.0,
+    "_FadeIn": 0.4,
+    "_FadeOut": 1.0,
+    "_Edge": 0.0,
+    "_Resolution": 1.0,
+    "_Stretch": 0.0,
+    "_DetailScale": 2.0,
+    "_DetailBrightness": 0.5,
+    "_Turbulence": 1.0,
+    "_Speed": 1.0,
+    "_Exponent": 1.0,
+    "_Seed": 1.0
+  },
+  "Waterfall/Additive Detail (Dynamic)": {
+    "_MainTex": "gray",
+    "_DetailTex": "gray",
+    "_StartTint": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "_EndTint": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "_TintFalloff": 0.0,
+    "_Falloff": 0.0,
+    "_Fresnel": 0.0,
+    "_FresnelInvert": 0.0,
+    "_dirAdjust": 1.0,
+    "_PlumeDir": [
+      0.0,
+      1.0,
+      0.0,
+      0.0
+    ],
+    "_Noise": 0.0,
+    "_Brightness": 1.0,
+    "_FadeIn": 0.0,
+    "_FadeOut": 0.0,
+    "_ExpandOffset": 0.0,
+    "_ExpandLinear": 0.0,
+    "_ExpandSquare": 0.0,
+    "_ExpandBounded": 0.0,
+    "_FalloffStart": 0.0,
+    "_Symmetry": 0.0,
+    "_SymmetryStrength": 1.0,
+    "_DetailStrength": 0.0,
+    "_Seed": 1.0,
+    "_SpeedX": 0.0,
+    "_SpeedY": 1.0,
+    "_DetailSpeedX": 0.0,
+    "_DetailSpeedY": 0.0,
+    "_TileX": 1.0,
+    "_TileY": 1.0,
+    "_DetailTileX": 1.0,
+    "_DetailTileY": 1.0,
+    "_SrcMode": 1.0,
+    "_DestMode": 6.0
+  }
+}

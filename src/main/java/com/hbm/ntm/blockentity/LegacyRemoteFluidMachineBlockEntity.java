@@ -45,6 +45,7 @@ import org.jetbrains.annotations.Nullable;
  */
 public abstract class LegacyRemoteFluidMachineBlockEntity extends HbmEnergyAndFluidBlockEntity
         implements MenuProvider, HbmStandardFluidTransceiver, HbmPersistentBlockState {
+    protected static final List<FluidPort> CORNER_FLUID_PORTS = HbmFluidPortLayouts.fluidTank();
     private static final String TAG_INVENTORY = "items";
     private static final String TAG_MODERN_INVENTORY_FALLBACK = "Inventory";
     private static final String TAG_CUSTOM_NAME = "name";
@@ -95,8 +96,8 @@ public abstract class LegacyRemoteFluidMachineBlockEntity extends HbmEnergyAndFl
         }
         HbmEnergyAndFluidBlockEntity.serverTick(level, pos, state, blockEntity);
         boolean changed = blockEntity.tickLegacyMachine(level, pos, state);
+        // The tracked provider refresh also sends directly at each machine's output cadence.
         blockEntity.refreshFluidPorts();
-        changed |= blockEntity.provideSendingTanksToPorts(level);
         int networkRange = blockEntity.legacyNetworkPackRange();
         if (networkRange > 0) {
             blockEntity.networkPackNT(networkRange);
@@ -109,23 +110,6 @@ public abstract class LegacyRemoteFluidMachineBlockEntity extends HbmEnergyAndFl
 
     protected boolean tickLegacyMachine(Level level, BlockPos pos, BlockState state) {
         return false;
-    }
-
-    protected boolean shouldProvideSendingTanksToPorts(Level level) {
-        return true;
-    }
-
-    protected boolean provideSendingTanksToPorts(Level level) {
-        if (!shouldProvideSendingTanksToPorts(level)) {
-            return false;
-        }
-        boolean touched = false;
-        for (HbmFluidTank tank : sendingTanks) {
-            if (tank.getFill() > 0 && tryProvideFluidToPorts(tank.getTankType(), tank.getPressure(), this) > 0) {
-                touched = true;
-            }
-        }
-        return touched;
     }
 
     protected int legacyNetworkPackRange() {
@@ -287,7 +271,7 @@ public abstract class LegacyRemoteFluidMachineBlockEntity extends HbmEnergyAndFl
         if (level != null) {
             refreshFluidPorts();
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
-            level.updateNeighborsAt(worldPosition, getBlockState().getBlock());
+            notifyFluidNeighbors();
         }
     }
 

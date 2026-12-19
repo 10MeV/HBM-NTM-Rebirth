@@ -1,0 +1,47 @@
+// A reusable, separately licensed client renderer. No Waterfall classes or assets enter the HBM jar.
+sourceSets {
+    plumes {
+        compileClasspath = configurations.compileClasspath
+    }
+    main {
+        compileClasspath += sourceSets.plumes.output.classesDirs
+    }
+}
+
+def plumeArchive = tasks.register('plumesJar', Jar) {
+    archiveBaseName.set('waterfall_plumes')
+    manifest.attributes('Implementation-Version': project.version.toString())
+    from(sourceSets.plumes.output)
+    from('src/plumes/java') {
+        into 'META-INF/sources'
+    }
+    from('src/plumes/waterfall') {
+        into 'META-INF/third_party/waterfall'
+    }
+}
+
+reobf {
+    plumesJar {
+        libraries.from(sourceSets.plumes.compileClasspath)
+    }
+}
+
+def publishedPlumes = layout.buildDirectory.file("release/waterfall_plumes-${project.version}.jar")
+def publishPlumesJar = tasks.register('publishPlumesJar') {
+    dependsOn 'reobfPlumesJar'
+    inputs.file(plumeArchive.flatMap { it.archiveFile })
+    outputs.file(publishedPlumes)
+    doLast {
+        project.copy {
+            from plumeArchive.get().archiveFile
+            into publishedPlumes.get().asFile.parentFile
+        }
+    }
+}
+
+tasks.matching { it.name == 'runClient' }.configureEach {
+    dependsOn 'plumesClasses'
+}
+tasks.named('build').configure {
+    dependsOn publishPlumesJar
+}

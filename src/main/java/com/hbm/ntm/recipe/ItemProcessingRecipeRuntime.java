@@ -44,12 +44,15 @@ public final class ItemProcessingRecipeRuntime {
                 .orElse(null);
     }
 
-    /** Match a real production slot without changing recipe lookups for tools and automated mining. */
+    /** Match a batch that fits the production slot or the amount supplied by a miner. */
     @Nullable
     public static ItemProcessingRecipe findForSlot(Level level, ItemProcessingRecipe.Machine machine,
             ItemStack stack, @Nullable FluidType fluidType, int capacity) {
         if (stack.isEmpty()) return null;
-        return recipes(level, machine).stream()
+        // matchOrder already includes source order and ID. Avoid sorting the full
+        // recipe list for every mined drop and keep datapack replacements live.
+        return level.getRecipeManager().getAllRecipesFor(machine.type()).stream()
+                .filter(recipe -> recipe.machine() == machine)
                 .filter(recipe -> recipe.input().count() <= capacity)
                 .filter(recipe -> fluidType == null ? recipe.matches(stack)
                         : recipe.fluidInput().isPresent() && recipe.matches(stack, fluidType))

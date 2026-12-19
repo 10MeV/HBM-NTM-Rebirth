@@ -131,7 +131,7 @@ public final class BulletLaunchUtil {
         return beamLaunchPlan(config, position, yaw, pitch, range);
     }
 
-    private static LaunchPlan beamLaunchPlan(BulletConfig config, Vec3 position, float yaw, float pitch, double range) {
+    public static LaunchPlan beamLaunchPlan(BulletConfig config, Vec3 position, float yaw, float pitch, double range) {
         float yawRadians = yaw / 180.0F * (float) Math.PI;
         float pitchRadians = pitch / 180.0F * (float) Math.PI;
         Vec3 heading = new Vec3(-Mth.sin(yawRadians) * Mth.cos(pitchRadians),

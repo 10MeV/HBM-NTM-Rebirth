@@ -113,6 +113,9 @@ public final class LegacySkyboxRenderer {
             buffer.vertex(matrix, size, distance, -size).uv(0.0F, 1.0F).endVertex();
             buffer.vertex(matrix, size, distance, size).uv(1.0F, 1.0F).endVertex();
             buffer.vertex(matrix, -size, distance, size).uv(1.0F, 0.0F).endVertex();
+            // Oculus can leave the VAO unbound after the sky while BufferUploader still
+            // remembers the sun/moon POSITION_TEX buffer. Rebind for this quad.
+            BufferUploader.invalidate();
             BufferUploader.drawWithShader(buffer.end());
         } finally {
             RenderSystem.setShaderColor(red, green, blue, opacity);

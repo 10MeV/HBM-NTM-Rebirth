@@ -1,6 +1,7 @@
 package com.hbm.ntm.registry;
 
 import com.hbm.ntm.HbmNtm;
+import com.hbm.ntm.block.SulfuricAcidLiquidBlock;
 import com.hbm.ntm.fluid.FluidType;
 import com.hbm.ntm.fluid.HbmFluidForgeMappings;
 import com.hbm.ntm.fluid.HbmFluids;
@@ -154,10 +155,10 @@ public final class ModFluids {
         String name = hbmType.toPath();
         ForgeFlowingFluid.Properties[] properties = new ForgeFlowingFluid.Properties[1];
         RegistryObject<HbmForgeFluidType> forgeType = FLUID_TYPES.register(name, () -> new HbmForgeFluidType(hbmType));
-        RegistryObject<ForgeFlowingFluid.Source> source =
-                FLUIDS.register(name, () -> new ForgeFlowingFluid.Source(properties[0]));
-        RegistryObject<ForgeFlowingFluid.Flowing> flowing =
-                FLUIDS.register(name + "_flowing", () -> new ForgeFlowingFluid.Flowing(properties[0]));
+        RegistryObject<ForgeFlowingFluid.Source> source = FLUIDS.register(name, () -> hbmType == HbmFluids.SULFURIC_ACID
+                ? new SulfuricAcidLiquidBlock.Source(properties[0]) : new ForgeFlowingFluid.Source(properties[0]));
+        RegistryObject<ForgeFlowingFluid.Flowing> flowing = FLUIDS.register(name + "_flowing", () -> hbmType == HbmFluids.SULFURIC_ACID
+                ? new SulfuricAcidLiquidBlock.Flowing(properties[0]) : new ForgeFlowingFluid.Flowing(properties[0]));
         properties[0] = new ForgeFlowingFluid.Properties(forgeType, source, flowing);
         HbmFluidRegistryEntry entry = new HbmFluidRegistryEntry(hbmType, forgeType, source, flowing, properties[0]);
         ENTRIES.put(hbmType, entry);

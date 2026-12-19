@@ -3162,7 +3162,7 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
                 receiver.fireVolume(), receiver.firePitch() * pitchMultiplier);
     }
 
-    private boolean tryReload(ItemStack gunStack, Player player, SednaMagazineConfig magazine) {
+    public static boolean tryReload(ItemStack gunStack, Player player, SednaMagazineConfig magazine) {
         Optional<RuntimeAmmo> ammo = findReloadAmmo(player, gunStack, magazine);
         if (ammo.isEmpty()) {
             return false;
@@ -3196,7 +3196,7 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
         return true;
     }
 
-    private int consumeReloadAmmoItems(Player player, SednaMagazineConfig magazine, BulletConfig config, int amount) {
+    private static int consumeReloadAmmoItems(Player player, SednaMagazineConfig magazine, BulletConfig config, int amount) {
         int consumed = 0;
         while (consumed < amount) {
             Optional<RuntimeAmmo> source = findAmmoSource(player, List.of(config), magazine);
@@ -3213,7 +3213,7 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
         return consumed;
     }
 
-    private Optional<RuntimeAmmo> findReloadAmmo(Player player, ItemStack gunStack, SednaMagazineConfig magazine) {
+    private static Optional<RuntimeAmmo> findReloadAmmo(Player player, ItemStack gunStack, SednaMagazineConfig magazine) {
         List<BulletConfig> accepted = reloadRuntimeConfigs(gunStack, magazine);
         if (accepted.isEmpty()) {
             return Optional.empty();
@@ -3222,6 +3222,11 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
     }
 
     protected Optional<LoadedRound> getLoadedRound(Player player, ItemStack stack, SednaMagazineConfig magazine) {
+        return loadedRound(player, stack, magazine);
+    }
+
+    /** Inventory and stored magazines also feed externally mounted Sedna weapons. */
+    public static Optional<LoadedRound> loadedRound(Player player, ItemStack stack, SednaMagazineConfig magazine) {
         if (magazine.kind() == SednaMagazineConfig.Kind.INFINITE) {
             List<BulletConfig> accepted = acceptedRuntimeConfigs(magazine);
             return accepted.isEmpty()
@@ -3249,12 +3254,12 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
         return accepted.isEmpty() ? Optional.empty() : Optional.of(new LoadedRound(accepted.get(0), count));
     }
 
-    protected int magazineCount(ItemStack stack, SednaMagazineConfig magazine) {
+    protected static int magazineCount(ItemStack stack, SednaMagazineConfig magazine) {
         CompoundTag tag = stack.getTag();
         return tag == null || magazine.nbtCountKey().isEmpty() ? 0 : tag.getInt(magazine.nbtCountKey());
     }
 
-    protected void setMagazineCount(ItemStack stack, SednaMagazineConfig magazine, int count) {
+    protected static void setMagazineCount(ItemStack stack, SednaMagazineConfig magazine, int count) {
         stack.getOrCreateTag().putInt(magazine.nbtCountKey(), Math.max(0, count));
     }
 
@@ -3265,6 +3270,11 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
      * Trenchmaster, ammo-bag and casing-bag rules remain identical.
      */
     protected void consumeRound(Player player, ItemStack gunStack, SednaMagazineConfig magazine, BulletConfig config) {
+        consumeRounds(player, gunStack, magazine, config, 1);
+    }
+
+    public static void consumeRounds(Player player, ItemStack gunStack, SednaMagazineConfig magazine,
+                                     BulletConfig config, int amount) {
         if (magazine.kind() == SednaMagazineConfig.Kind.INFINITE) {
             return;
         }
@@ -3272,20 +3282,21 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
             return;
         }
         if (magazine.kind() == SednaMagazineConfig.Kind.BELT) {
-            if (consumeBeltAmmo(player, magazine, config)) {
+            // One Trenchmaster roll for the entire burst, even if it crosses two inventory slots.
+            for (int i = 0; i < amount && consumeBeltAmmo(player, magazine, config); i++) {
                 handleCasingBag(player, config, 1);
             }
         } else {
-            setMagazineCount(gunStack, magazine, Math.max(0, magazineCount(gunStack, magazine) - 1));
-            handleCasingBag(player, config, 1);
+            setMagazineCount(gunStack, magazine, Math.max(0, magazineCount(gunStack, magazine) - amount));
+            handleCasingBag(player, config, amount);
         }
     }
 
-    protected Optional<RuntimeAmmo> findBeltAmmo(Player player, SednaMagazineConfig magazine) {
+    protected static Optional<RuntimeAmmo> findBeltAmmo(Player player, SednaMagazineConfig magazine) {
         return Optional.ofNullable(findBeltAmmoOrNull(player, magazine));
     }
 
-    private RuntimeAmmo findBeltAmmoOrNull(Player player, SednaMagazineConfig magazine) {
+    private static RuntimeAmmo findBeltAmmoOrNull(Player player, SednaMagazineConfig magazine) {
         List<BulletConfig> accepted = acceptedRuntimeConfigs(magazine);
         if (accepted.isEmpty()) {
             return null;
@@ -3293,11 +3304,11 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
         return findAmmoSourceOrNull(player, accepted, magazine);
     }
 
-    private ItemStack hudIconStack(ItemStack stack, Player player, SednaMagazineConfig magazine) {
+    private static ItemStack hudIconStack(ItemStack stack, Player player, SednaMagazineConfig magazine) {
         return hudIconStack(stack, magazine, hudBulletConfigOrNull(stack, player, magazine));
     }
 
-    private ItemStack hudIconStack(ItemStack stack, SednaMagazineConfig magazine, BulletConfig bulletConfig) {
+    private static ItemStack hudIconStack(ItemStack stack, SednaMagazineConfig magazine, BulletConfig bulletConfig) {
         if (magazine.kind() == SednaMagazineConfig.Kind.FLUID) {
             int fluidId = stack.hasTag() ? stack.getTag().getInt(magazine.nbtTypeKey()) : 0;
             return FluidIconItem.make(HbmFluids.fromId(fluidId), 0);
@@ -3316,14 +3327,26 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
         return item == null ? ItemStack.EMPTY : new ItemStack(item);
     }
 
-    private String hudAmmoText(ItemStack stack, Player player, SednaMagazineConfig magazine) {
+    public record MagazineDisplay(ItemStack icon, int amount, String text) {}
+
+    public static MagazineDisplay magazineDisplay(ItemStack stack, Player player, SednaMagazineConfig magazine) {
+        BulletConfig config = hudBulletConfigOrNull(stack, player, magazine);
+        int count = switch (magazine.kind()) {
+            case BELT -> config == null ? 0 : beltAmmoCount(player, config);
+            case INFINITE -> 9999;
+            default -> magazineCount(stack, magazine);
+        };
+        return new MagazineDisplay(hudIconStack(stack, magazine, config), count, hudAmmoText(magazine, count));
+    }
+
+    private static String hudAmmoText(ItemStack stack, Player player, SednaMagazineConfig magazine) {
         int amount = magazine.kind() == SednaMagazineConfig.Kind.BELT
                 ? hudBulletConfig(stack, player, magazine).map(config -> beltAmmoCount(player, config)).orElse(0)
                 : magazine.kind() == SednaMagazineConfig.Kind.INFINITE ? 9999 : magazineCount(stack, magazine);
         return hudAmmoText(magazine, amount);
     }
 
-    private String hudAmmoText(SednaMagazineConfig magazine, int amount) {
+    private static String hudAmmoText(SednaMagazineConfig magazine, int amount) {
         return switch (magazine.hudStyle()) {
             case ROUNDS_WITH_CAPACITY -> amount + " / " + magazine.capacity();
             case BELT_COUNT -> "x" + amount;
@@ -3352,11 +3375,11 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
         return null;
     }
 
-    private Optional<BulletConfig> hudBulletConfig(ItemStack stack, Player player, SednaMagazineConfig magazine) {
+    private static Optional<BulletConfig> hudBulletConfig(ItemStack stack, Player player, SednaMagazineConfig magazine) {
         return Optional.ofNullable(hudBulletConfigOrNull(stack, player, magazine));
     }
 
-    private BulletConfig hudBulletConfigOrNull(ItemStack stack, Player player, SednaMagazineConfig magazine) {
+    private static BulletConfig hudBulletConfigOrNull(ItemStack stack, Player player, SednaMagazineConfig magazine) {
         if (magazine.kind() == SednaMagazineConfig.Kind.BELT && player != null) {
             RuntimeAmmo ammo = findBeltAmmoOrNull(player, magazine);
             if (ammo != null) {
@@ -3432,7 +3455,7 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
         return rounded + suffix;
     }
 
-    private int beltAmmoCount(Player player, BulletConfig config) {
+    private static int beltAmmoCount(Player player, BulletConfig config) {
         int count = 0;
         for (ItemStack stack : player.getInventory().items) {
             if (matchesAmmo(stack, config)) {
@@ -3452,7 +3475,7 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
         return count;
     }
 
-    private boolean consumeBeltAmmo(Player player, SednaMagazineConfig magazine, BulletConfig config) {
+    private static boolean consumeBeltAmmo(Player player, SednaMagazineConfig magazine, BulletConfig config) {
         Optional<RuntimeAmmo> source = findAmmoSource(player, List.of(config), magazine);
         if (source.isEmpty()) {
             return false;
@@ -3461,7 +3484,7 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
         return true;
     }
 
-    private void handleCasingBag(Player player, BulletConfig config, int shotsFired) {
+    private static void handleCasingBag(Player player, BulletConfig config, int shotsFired) {
         CasingBagItem.collect(player, config, shotsFired);
     }
 
@@ -3686,14 +3709,14 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
         }
     }
 
-    protected List<BulletConfig> acceptedRuntimeConfigs(SednaMagazineConfig magazine) {
+    protected static List<BulletConfig> acceptedRuntimeConfigs(SednaMagazineConfig magazine) {
         return magazine.acceptedBulletConfigNames().stream()
                 .map(LegacySednaRuntimeBulletConfigs::byName)
                 .flatMap(Optional::stream)
                 .toList();
     }
 
-    private List<BulletConfig> reloadRuntimeConfigs(ItemStack gunStack, SednaMagazineConfig magazine) {
+    private static List<BulletConfig> reloadRuntimeConfigs(ItemStack gunStack, SednaMagazineConfig magazine) {
         List<BulletConfig> accepted = acceptedRuntimeConfigs(magazine);
         if (accepted.isEmpty() || magazineCount(gunStack, magazine) <= 0) {
             return accepted;
@@ -3707,12 +3730,12 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
         return List.of(accepted.get(0));
     }
 
-    private Optional<RuntimeAmmo> findAmmoSource(Player player, List<BulletConfig> accepted,
+    private static Optional<RuntimeAmmo> findAmmoSource(Player player, List<BulletConfig> accepted,
             SednaMagazineConfig magazine) {
         return Optional.ofNullable(findAmmoSourceOrNull(player, accepted, magazine));
     }
 
-    private RuntimeAmmo findAmmoSourceOrNull(Player player, List<BulletConfig> accepted,
+    private static RuntimeAmmo findAmmoSourceOrNull(Player player, List<BulletConfig> accepted,
             SednaMagazineConfig magazine) {
         Inventory inventory = player.getInventory();
         for (ItemStack stack : inventory.items) {
@@ -3736,7 +3759,7 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
         return Optional.ofNullable(findAmmoBagSourceOrNull(bagStack, accepted, magazine));
     }
 
-    private RuntimeAmmo findAmmoBagSourceOrNull(ItemStack bagStack, List<BulletConfig> accepted,
+    private static RuntimeAmmo findAmmoBagSourceOrNull(ItemStack bagStack, List<BulletConfig> accepted,
             SednaMagazineConfig magazine) {
         boolean infinite = bagStack.is(ModItems.AMMO_BAG_INFINITE.get());
         boolean regular = bagStack.is(ModItems.AMMO_BAG.get());
@@ -3758,7 +3781,7 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
         return Optional.ofNullable(firstMatchingAmmoOrNull(stack, accepted));
     }
 
-    private BulletConfig firstMatchingAmmoOrNull(ItemStack stack, List<BulletConfig> accepted) {
+    private static BulletConfig firstMatchingAmmoOrNull(ItemStack stack, List<BulletConfig> accepted) {
         if (stack.isEmpty()) {
             return null;
         }
@@ -3770,7 +3793,7 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
         return null;
     }
 
-    private boolean matchesAmmo(ItemStack stack, BulletConfig config) {
+    private static boolean matchesAmmo(ItemStack stack, BulletConfig config) {
         Item item = ForgeRegistries.ITEMS.getValue(config.ammo().itemId());
         return item != null && !stack.isEmpty() && stack.is(item);
     }
@@ -3906,6 +3929,6 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
         }
     }
 
-    protected record LoadedRound(BulletConfig config, int count) {
+    public record LoadedRound(BulletConfig config, int count) {
     }
 }

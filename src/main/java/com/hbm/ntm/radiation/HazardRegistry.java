@@ -1,11 +1,14 @@
 package com.hbm.ntm.radiation;
 
+import com.hbm.inventory.OreDictManager;
+import com.hbm.inventory.material.MaterialShapes;
 import com.hbm.ntm.config.RadiationConfig;
 import com.hbm.ntm.item.DepletedFuelItem;
 import com.hbm.ntm.item.LegacyStateBlockItem;
 import com.hbm.ntm.item.Mk2PileRodItem;
 import com.hbm.ntm.neutron.RBMKFuelRodRegistry;
 import com.hbm.ntm.recipe.LegacyMetaItemMappings;
+import com.hbm.ntm.recipe.LegacyOreDictionaryMappings;
 import com.hbm.ntm.registry.ModBlocks;
 import com.hbm.ntm.registry.ModItems;
 import net.minecraft.core.registries.Registries;
@@ -17,25 +20,33 @@ import net.minecraft.world.level.block.Block;
 import net.minecraftforge.registries.RegistryObject;
 
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 public final class HazardRegistry {
-    private static final int LEGACY_ORE_DICT_MUTEX = 0b1;
-    private static final Map<TagKey<Item>, HazardData> TAG_HAZARDS = new LinkedHashMap<>();
+    private static final Map<TagKey<Item>, TagRule> TAG_HAZARDS = new HashMap<>();
+    private static long nextTagOrder;
+    // The integrated server and client share the item registry. Only cache membership,
+    // never a stack, a resolved level, container contents or the result of a transformer.
+    private static volatile Map<Item, TagMatches> tagMatches = new ConcurrentHashMap<>();
     private static final Map<Item, HazardData> ITEM_HAZARDS = new IdentityHashMap<>();
-    private static final Map<HazardStackKey, HazardData> STACK_HAZARDS = new LinkedHashMap<>();
-    private static final Map<LegacyStateVariantKey, HazardData> LEGACY_STATE_VARIANT_HAZARDS = new LinkedHashMap<>();
+    private static final Map<Item, Map<Integer, HazardData>> STACK_HAZARDS = new IdentityHashMap<>();
+    private static final Map<Item, Map<Integer, HazardData>> LEGACY_STATE_VARIANT_HAZARDS = new IdentityHashMap<>();
     private static final Set<TagKey<Item>> TAG_BLACKLIST = new HashSet<>();
     private static final Set<HazardStackKey> STACK_BLACKLIST = new HashSet<>();
     private static final List<HazardTransformer> TRANSFORMERS = new ArrayList<>();
 
     public static void registerDefaults() {
         TAG_HAZARDS.clear();
+        nextTagOrder = 0;
+        invalidateTagMatches();
         ITEM_HAZARDS.clear();
         STACK_HAZARDS.clear();
         LEGACY_STATE_VARIANT_HAZARDS.clear();
@@ -106,7 +117,7 @@ public final class HazardRegistry {
         TRANSFORMERS.clear();
         com.hbm.hazard.HazardSystem.trafos.clear();
         com.hbm.hazard.HazardSystem.trafos.add(new com.hbm.hazard.transformer.HazardTransformerRadiationNBT());
-        // LBSM hazard bypasses are intentionally not modernized; keep legacy standard-mode behavior.
+        // Containers retain the standard carried-radiation behavior.
         com.hbm.hazard.HazardSystem.trafos.add(new com.hbm.hazard.transformer.HazardTransformerRadiationContainer());
         // User-authorized ME carried-cell radiation slice; no world/chunk emission.
         com.hbm.hazard.HazardSystem.trafos.add(new com.hbm.hazard.transformer.HazardTransformerRadiationME());
@@ -127,435 +138,15 @@ public final class HazardRegistry {
         registerForgeTag("tiny_dusts/coal", HazardType.COAL, RadiationConstants.NUGGET * RadiationConstants.POWDER_MULTIPLIER);
         registerForgeTag("dusts/lignite", HazardType.COAL, RadiationConstants.POWDER_MULTIPLIER);
         registerForgeTag("tiny_dusts/lignite", HazardType.COAL, RadiationConstants.NUGGET * RadiationConstants.POWDER_MULTIPLIER);
-        registerForgeTag("lithium", legacyOreDictData(
-                new HazardEntry(HazardType.HYDROACTIVE, RadiationConstants.INGOT)));
-        registerForgeTag("ingots/lithium", legacyOreDictData(
-                new HazardEntry(HazardType.HYDROACTIVE, RadiationConstants.INGOT)));
-        // x5896 OreDictManager LI/NA.hydro(1F).hazNugget(): preserve the 1/9 ingot amount.
-        registerForgeTag("nuggets/lithium", legacyOreDictData(
-                new HazardEntry(HazardType.HYDROACTIVE, RadiationConstants.NUGGET)));
-        registerForgeTag("nuggets/sodium", legacyOreDictData(
-                new HazardEntry(HazardType.HYDROACTIVE, RadiationConstants.NUGGET)));
-        registerForgeTag("dusts/lithium", legacyOreDictData(
-                new HazardEntry(HazardType.HYDROACTIVE, RadiationConstants.POWDER_MULTIPLIER)));
-        registerForgeTag("tiny_dusts/lithium", legacyOreDictData(
-                new HazardEntry(HazardType.HYDROACTIVE, RadiationConstants.NUGGET * RadiationConstants.POWDER_MULTIPLIER)));
-        registerForgeTag("storage_blocks/lithium", legacyOreDictData(
-                new HazardEntry(HazardType.HYDROACTIVE, RadiationConstants.BLOCK)));
-        registerForgeTag("ores/lithium", legacyOreDictData(
-                new HazardEntry(HazardType.HYDROACTIVE, RadiationConstants.INGOT)));
-        registerForgeTag("asbestos", legacyOreDictData(
-                new HazardEntry(HazardType.ASBESTOS, RadiationConstants.INGOT)));
-        registerForgeTag("ores/asbestos", legacyOreDictData(
-                new HazardEntry(HazardType.ASBESTOS, RadiationConstants.INGOT)));
-        registerForgeTag("ingots/asbestos", legacyOreDictData(
-                new HazardEntry(HazardType.ASBESTOS, RadiationConstants.INGOT)));
-        registerForgeTag("dusts/asbestos", legacyOreDictData(
-                new HazardEntry(HazardType.ASBESTOS, RadiationConstants.POWDER_MULTIPLIER)));
-        registerForgeTag("storage_blocks/asbestos", legacyOreDictData(
-                new HazardEntry(HazardType.ASBESTOS, RadiationConstants.BLOCK)));
-        registerForgeTag("ingots/sodium", legacyOreDictData(
-                new HazardEntry(HazardType.HYDROACTIVE, RadiationConstants.INGOT)));
-        registerForgeTag("ingots/strontium", legacyOreDictData(
-                new HazardEntry(HazardType.HOT, RadiationConstants.INGOT),
-                new HazardEntry(HazardType.HYDROACTIVE, RadiationConstants.INGOT)));
-        registerForgeTag("dusts/sodium", legacyOreDictData(
-                new HazardEntry(HazardType.HYDROACTIVE, RadiationConstants.POWDER_MULTIPLIER)));
-        registerForgeTag("dusts/strontium", legacyOreDictData(
-                new HazardEntry(HazardType.HOT, RadiationConstants.POWDER_MULTIPLIER),
-                new HazardEntry(HazardType.HYDROACTIVE, RadiationConstants.POWDER_MULTIPLIER)));
-        registerLegacyUraniumTagHazards();
-        registerLegacyEnrichedUraniumTagHazards();
-        registerLegacyTh232TagHazards();
-        registerLegacyPuPurgPu238TagHazards();
-        registerLegacyPu239Pu240Pu241TagHazards();
-        registerLegacyAmNpPoTcTagHazards();
-        registerLegacyRa226Ac227TagHazards();
-        registerLegacySr90TagHazards();
-        registerLegacyRadiationHotTagHazards("cobalt60", "co60", RadiationConstants.CO60, 1.0F);
-        registerLegacyRadiationHotTagHazards("gold198", "au198", RadiationConstants.AU198, 5.0F);
-        registerLegacyBareIngotRadiationHotTagHazards(RadiationConstants.CO60, 1.0F, "cobalt60", "co60");
-        registerLegacyBareIngotRadiationHotTagHazards(RadiationConstants.AU198, 5.0F, "gold198", "au198");
-        registerLegacyPb209TagHazards();
-        registerLegacySchrabidiumFamilyTagHazards();
-        registerLegacySa327Gh336TagHazards();
-        registerLegacyWatzMudTagHazards();
-        registerLegacyFissionFragmentTagHazards();
-        registerLegacyWhitePhosphorusTagHazards();
-    }
-
-    private static void registerLegacyUraniumTagHazards() {
-        registerLegacyRadiationTagHazard("uranium", RadiationConstants.INGOT, RadiationConstants.U);
-        registerLegacyRadiationTagHazard("ingots/uranium", RadiationConstants.INGOT, RadiationConstants.U);
-        registerLegacyRadiationTagHazard("nuggets/uranium", RadiationConstants.NUGGET, RadiationConstants.U);
-        registerLegacyRadiationTagHazard("billets/uranium", RadiationConstants.BILLET, RadiationConstants.U);
-        registerLegacyRadiationTagHazard("dusts/uranium", RadiationConstants.POWDER_MULTIPLIER, RadiationConstants.U);
-        registerLegacyRadiationTagHazard("storage_blocks/uranium", RadiationConstants.BLOCK, RadiationConstants.U);
-        registerLegacyRadiationTagHazard("ores/uranium", RadiationConstants.INGOT, RadiationConstants.U);
-
-        registerLegacyRadiationTagHazard("ingots/uranium238", RadiationConstants.INGOT, RadiationConstants.U238);
-        registerLegacyRadiationTagHazard("ingots/u238", RadiationConstants.INGOT, RadiationConstants.U238);
-        registerLegacyRadiationTagHazard("nuggets/uranium238", RadiationConstants.NUGGET, RadiationConstants.U238);
-        registerLegacyRadiationTagHazard("nuggets/u238", RadiationConstants.NUGGET, RadiationConstants.U238);
-        registerLegacyRadiationTagHazard("billets/uranium238", RadiationConstants.BILLET, RadiationConstants.U238);
-        registerLegacyRadiationTagHazard("billets/u238", RadiationConstants.BILLET, RadiationConstants.U238);
-        registerLegacyRadiationTagHazard("storage_blocks/uranium238", RadiationConstants.BLOCK, RadiationConstants.U238);
-        registerLegacyRadiationTagHazard("storage_blocks/u238", RadiationConstants.BLOCK, RadiationConstants.U238);
-        registerLegacyRadiationTagHazard("uranium238", RadiationConstants.INGOT, RadiationConstants.U238);
-        registerLegacyRadiationTagHazard("u238", RadiationConstants.INGOT, RadiationConstants.U238);
-    }
-
-    private static void registerLegacyEnrichedUraniumTagHazards() {
-        registerLegacyMaterialRadiationTagHazards("uranium233", "u233", RadiationConstants.U233);
-        registerLegacyMaterialRadiationTagHazards("uranium235", "u235", RadiationConstants.U235);
-    }
-
-    private static void registerLegacyMaterialRadiationTagHazards(String primaryAlias, String shortAlias, float radiation) {
-        registerLegacyMaterialRadiationAliasTagHazards(primaryAlias, radiation);
-        registerLegacyMaterialRadiationAliasTagHazards(shortAlias, radiation);
-        registerLegacyBareIngotRadiationTagHazards(radiation, primaryAlias, shortAlias);
-    }
-
-    private static void registerLegacyMaterialRadiationAliasTagHazards(String alias, float radiation) {
-        registerLegacyRadiationTagHazard("ingots/" + alias, RadiationConstants.INGOT, radiation);
-        registerLegacyRadiationTagHazard("nuggets/" + alias, RadiationConstants.NUGGET, radiation);
-        registerLegacyRadiationTagHazard("billets/" + alias, RadiationConstants.BILLET, radiation);
-        registerLegacyRadiationTagHazard("storage_blocks/" + alias, RadiationConstants.BLOCK, radiation);
-    }
-
-    private static void registerLegacyTh232TagHazards() {
-        registerLegacyMaterialRadiationTagHazards("thorium232", "th232", RadiationConstants.TH232);
-        registerLegacyMaterialRadiationAliasTagHazards("thorium", RadiationConstants.TH232);
-        registerLegacyBareIngotRadiationTagHazards(RadiationConstants.TH232, "thorium");
-        registerLegacyRadiationTagHazard("dusts/thorium232", RadiationConstants.POWDER_MULTIPLIER, RadiationConstants.TH232);
-        registerLegacyRadiationTagHazard("dusts/th232", RadiationConstants.POWDER_MULTIPLIER, RadiationConstants.TH232);
-        registerLegacyRadiationTagHazard("dusts/thorium", RadiationConstants.POWDER_MULTIPLIER, RadiationConstants.TH232);
-        registerLegacyRadiationTagHazard("ores/thorium232", RadiationConstants.INGOT, RadiationConstants.TH232);
-        registerLegacyRadiationTagHazard("ores/th232", RadiationConstants.INGOT, RadiationConstants.TH232);
-        registerLegacyRadiationTagHazard("ores/thorium", RadiationConstants.INGOT, RadiationConstants.TH232);
-    }
-
-    private static void registerLegacyPuPurgPu238TagHazards() {
-        registerLegacyRadiationTagHazard("plutonium", RadiationConstants.INGOT, RadiationConstants.PU);
-        registerLegacyRadiationTagHazard("ingots/plutonium", RadiationConstants.INGOT, RadiationConstants.PU);
-        registerLegacyRadiationTagHazard("nuggets/plutonium", RadiationConstants.NUGGET, RadiationConstants.PU);
-        registerLegacyRadiationTagHazard("billets/plutonium", RadiationConstants.BILLET, RadiationConstants.PU);
-        registerLegacyRadiationTagHazard("dusts/plutonium", RadiationConstants.POWDER_MULTIPLIER, RadiationConstants.PU);
-        registerLegacyRadiationTagHazard("storage_blocks/plutonium", RadiationConstants.BLOCK, RadiationConstants.PU);
-        registerLegacyRadiationTagHazard("ores/plutonium", RadiationConstants.INGOT, RadiationConstants.PU);
-        registerLegacyRadiationTagHazard("ores/nether/plutonium", RadiationConstants.INGOT, RadiationConstants.PU);
-
-        registerLegacyMaterialRadiationAliasTagHazards("plutonium_rg", RadiationConstants.PU_REACTOR_GRADE);
-        registerLegacyBareIngotRadiationTagHazards(RadiationConstants.PU_REACTOR_GRADE, "plutonium_rg");
-
-        registerLegacyMaterialRadiationHotAliasTagHazards("plutonium238", RadiationConstants.PU238, 3.0F);
-        registerLegacyMaterialRadiationHotAliasTagHazards("pu238", RadiationConstants.PU238, 3.0F);
-        registerLegacyBareIngotRadiationHotTagHazards(RadiationConstants.PU238, 3.0F, "plutonium238", "pu238");
-    }
-
-    private static void registerLegacyPu239Pu240Pu241TagHazards() {
-        registerLegacyMaterialRadiationTagHazards("plutonium239", "pu239", RadiationConstants.PU239);
-        registerLegacyMaterialRadiationTagHazards("plutonium240", "pu240", RadiationConstants.PU240);
-        registerLegacyMaterialRadiationNoBlockTagHazards("plutonium241", "pu241", RadiationConstants.PU241);
-        registerLegacyBareIngotRadiationTagHazards(RadiationConstants.PU241, "plutonium241", "pu241");
-    }
-
-    private static void registerLegacyMaterialRadiationNoBlockTagHazards(String primaryAlias, String shortAlias,
-                                                                         float radiation) {
-        registerLegacyMaterialRadiationNoBlockAliasTagHazards(primaryAlias, radiation);
-        registerLegacyMaterialRadiationNoBlockAliasTagHazards(shortAlias, radiation);
-    }
-
-    private static void registerLegacyMaterialRadiationNoBlockAliasTagHazards(String alias, float radiation) {
-        registerLegacyRadiationTagHazard("ingots/" + alias, RadiationConstants.INGOT, radiation);
-        registerLegacyRadiationTagHazard("nuggets/" + alias, RadiationConstants.NUGGET, radiation);
-        registerLegacyRadiationTagHazard("billets/" + alias, RadiationConstants.BILLET, radiation);
-    }
-
-    private static void registerLegacyAmNpPoTcTagHazards() {
-        registerLegacyMaterialRadiationNoBlockTagHazards("americium241", "am241", RadiationConstants.AM241);
-        registerLegacyBareIngotRadiationTagHazards(RadiationConstants.AM241, "americium241", "am241");
-        registerLegacyMaterialRadiationNoBlockTagHazards("americium242", "am242", RadiationConstants.AM242);
-        registerLegacyBareIngotRadiationTagHazards(RadiationConstants.AM242, "americium242", "am242");
-        registerLegacyMaterialRadiationNoBlockAliasTagHazards("americium_rg", RadiationConstants.AM_MIX);
-        registerLegacyBareIngotRadiationTagHazards(RadiationConstants.AM_MIX, "americium_rg");
-
-        registerLegacyNp237AliasTagHazards("neptunium237");
-        registerLegacyNp237AliasTagHazards("np237");
-        registerLegacyNp237AliasTagHazards("neptunium");
-
-        registerLegacyPo210AliasTagHazards("polonium210");
-        registerLegacyPo210AliasTagHazards("po210");
-        registerLegacyPo210AliasTagHazards("polonium");
-
-        registerLegacyMaterialRadiationNoBlockTagHazards("technetium99", "tc99", RadiationConstants.TC99);
-        registerLegacyBareIngotRadiationTagHazards(RadiationConstants.TC99, "technetium99", "tc99");
-    }
-
-    private static void registerLegacyNp237AliasTagHazards(String alias) {
-        registerLegacyMaterialRadiationAliasTagHazards(alias, RadiationConstants.NP237);
-        registerLegacyRadiationTagHazard(alias, RadiationConstants.INGOT, RadiationConstants.NP237);
-        registerLegacyRadiationTagHazard("dusts/" + alias, RadiationConstants.POWDER_MULTIPLIER, RadiationConstants.NP237);
-    }
-
-    private static void registerLegacyPo210AliasTagHazards(String alias) {
-        registerLegacyMaterialRadiationHotAliasTagHazards(alias, RadiationConstants.PO210, 3.0F);
-        registerLegacyRadiationHotTagHazard(alias, RadiationConstants.INGOT, RadiationConstants.PO210, 3.0F);
-        registerLegacyRadiationHotTagHazard("dusts/" + alias, RadiationConstants.POWDER_MULTIPLIER,
-                RadiationConstants.PO210, 3.0F);
-    }
-
-    private static void registerLegacyBareIngotRadiationTagHazards(float radiation, String... aliases) {
-        for (String alias : aliases) {
-            registerLegacyRadiationTagHazard(alias, RadiationConstants.INGOT, radiation);
-        }
-    }
-
-    private static void registerLegacyMaterialRadiationHotAliasTagHazards(String alias, float radiation, float hot) {
-        registerLegacyRadiationHotTagHazard("ingots/" + alias, RadiationConstants.INGOT, radiation, hot);
-        registerLegacyRadiationHotTagHazard("nuggets/" + alias, RadiationConstants.NUGGET, radiation, hot);
-        registerLegacyRadiationHotTagHazard("billets/" + alias, RadiationConstants.BILLET, radiation, hot);
-        registerLegacyRadiationHotTagHazard("storage_blocks/" + alias, RadiationConstants.BLOCK, radiation, hot);
-    }
-
-    private static void registerLegacyRa226Ac227TagHazards() {
-        registerLegacyRadiationTagHazard("ingots/radium226", RadiationConstants.INGOT, RadiationConstants.RA226);
-        registerLegacyRadiationTagHazard("ingots/ra226", RadiationConstants.INGOT, RadiationConstants.RA226);
-        registerLegacyRadiationTagHazard("nuggets/radium226", RadiationConstants.NUGGET, RadiationConstants.RA226);
-        registerLegacyRadiationTagHazard("nuggets/ra226", RadiationConstants.NUGGET, RadiationConstants.RA226);
-        registerLegacyRadiationTagHazard("billets/radium226", RadiationConstants.BILLET, RadiationConstants.RA226);
-        registerLegacyRadiationTagHazard("billets/ra226", RadiationConstants.BILLET, RadiationConstants.RA226);
-        registerLegacyRadiationTagHazard("dusts/radium226", RadiationConstants.POWDER_MULTIPLIER, RadiationConstants.RA226);
-        registerLegacyRadiationTagHazard("dusts/ra226", RadiationConstants.POWDER_MULTIPLIER, RadiationConstants.RA226);
-        registerLegacyRadiationTagHazard("storage_blocks/radium226", RadiationConstants.BLOCK, RadiationConstants.RA226);
-        registerLegacyRadiationTagHazard("storage_blocks/ra226", RadiationConstants.BLOCK, RadiationConstants.RA226);
-
-        registerLegacyRadiationTagHazard("ingots/actinium227", RadiationConstants.INGOT, RadiationConstants.AC227);
-        registerLegacyRadiationTagHazard("ingots/ac227", RadiationConstants.INGOT, RadiationConstants.AC227);
-        registerLegacyRadiationTagHazard("nuggets/actinium227", RadiationConstants.NUGGET, RadiationConstants.AC227);
-        registerLegacyRadiationTagHazard("nuggets/ac227", RadiationConstants.NUGGET, RadiationConstants.AC227);
-        registerLegacyRadiationTagHazard("billets/actinium227", RadiationConstants.BILLET, RadiationConstants.AC227);
-        registerLegacyRadiationTagHazard("billets/ac227", RadiationConstants.BILLET, RadiationConstants.AC227);
-        registerLegacyRadiationTagHazard("dusts/actinium227", RadiationConstants.POWDER_MULTIPLIER, RadiationConstants.AC227);
-        registerLegacyRadiationTagHazard("dusts/ac227", RadiationConstants.POWDER_MULTIPLIER, RadiationConstants.AC227);
-        registerLegacyRadiationTagHazard("tiny_dusts/actinium227", RadiationConstants.NUGGET * RadiationConstants.POWDER_MULTIPLIER, RadiationConstants.AC227);
-        registerLegacyRadiationTagHazard("tiny_dusts/ac227", RadiationConstants.NUGGET * RadiationConstants.POWDER_MULTIPLIER, RadiationConstants.AC227);
-        registerLegacyRadiationTagHazard("storage_blocks/actinium227", RadiationConstants.BLOCK, RadiationConstants.AC227);
-        registerLegacyRadiationTagHazard("storage_blocks/ac227", RadiationConstants.BLOCK, RadiationConstants.AC227);
-
-        registerLegacyBareIngotRadiationTagHazards(RadiationConstants.RA226, "radium226", "ra226");
-        registerLegacyBareIngotRadiationTagHazards(RadiationConstants.AC227, "actinium227", "ac227");
-    }
-
-    private static void registerLegacyRadiationTagHazard(String path, float multiplier, float radiation) {
-        registerForgeTag(path, legacyOreDictData(
-                new HazardEntry(HazardType.RADIATION, radiation * multiplier)));
-    }
-
-    private static void registerLegacySr90TagHazards() {
-        registerLegacySr90TagHazard("ingots/strontium90", RadiationConstants.INGOT);
-        registerLegacySr90TagHazard("ingots/sr90", RadiationConstants.INGOT);
-        registerLegacySr90TagHazard("strontium90", RadiationConstants.INGOT);
-        registerLegacySr90TagHazard("sr90", RadiationConstants.INGOT);
-        registerLegacySr90TagHazard("nuggets/strontium90", RadiationConstants.NUGGET);
-        registerLegacySr90TagHazard("nuggets/sr90", RadiationConstants.NUGGET);
-        registerLegacySr90TagHazard("billets/strontium90", RadiationConstants.BILLET);
-        registerLegacySr90TagHazard("billets/sr90", RadiationConstants.BILLET);
-        registerLegacySr90TagHazard("dusts/strontium90", RadiationConstants.POWDER_MULTIPLIER);
-        registerLegacySr90TagHazard("dusts/sr90", RadiationConstants.POWDER_MULTIPLIER);
-        registerLegacySr90TagHazard("tiny_dusts/strontium90", RadiationConstants.NUGGET * RadiationConstants.POWDER_MULTIPLIER);
-        registerLegacySr90TagHazard("tiny_dusts/sr90", RadiationConstants.NUGGET * RadiationConstants.POWDER_MULTIPLIER);
-    }
-
-    private static void registerLegacySr90TagHazard(String path, float multiplier) {
-        registerForgeTag(path, legacyOreDictData(
-                new HazardEntry(HazardType.RADIATION, RadiationConstants.SR90 * multiplier),
-                new HazardEntry(HazardType.HOT, multiplier),
-                new HazardEntry(HazardType.HYDROACTIVE, multiplier)));
-    }
-
-    private static void registerLegacyRadiationHotTagHazards(String primaryAlias, String shortAlias,
-                                                             float radiation, float hot) {
-        registerLegacyRadiationHotTagHazard("ingots/" + primaryAlias, RadiationConstants.INGOT, radiation, hot);
-        registerLegacyRadiationHotTagHazard("ingots/" + shortAlias, RadiationConstants.INGOT, radiation, hot);
-        registerLegacyRadiationHotTagHazard("nuggets/" + primaryAlias, RadiationConstants.NUGGET, radiation, hot);
-        registerLegacyRadiationHotTagHazard("nuggets/" + shortAlias, RadiationConstants.NUGGET, radiation, hot);
-        registerLegacyRadiationHotTagHazard("billets/" + primaryAlias, RadiationConstants.BILLET, radiation, hot);
-        registerLegacyRadiationHotTagHazard("billets/" + shortAlias, RadiationConstants.BILLET, radiation, hot);
-        registerLegacyRadiationHotTagHazard("dusts/" + primaryAlias, RadiationConstants.POWDER_MULTIPLIER, radiation, hot);
-        registerLegacyRadiationHotTagHazard("dusts/" + shortAlias, RadiationConstants.POWDER_MULTIPLIER, radiation, hot);
-    }
-
-    private static void registerLegacyBareIngotRadiationHotTagHazards(float radiation, float hot, String... aliases) {
-        for (String alias : aliases) {
-            registerLegacyRadiationHotTagHazard(alias, RadiationConstants.INGOT, radiation, hot);
-        }
-    }
-
-    private static void registerLegacyRadiationHotTagHazard(String path, float multiplier, float radiation, float hot) {
-        registerForgeTag(path, legacyOreDictData(
-                new HazardEntry(HazardType.RADIATION, radiation * multiplier),
-                new HazardEntry(HazardType.HOT, hot * multiplier)));
-    }
-
-    private static void registerLegacyPb209TagHazards() {
-        registerLegacyPb209TagHazard("ingots/lead209", RadiationConstants.INGOT);
-        registerLegacyPb209TagHazard("ingots/pb209", RadiationConstants.INGOT);
-        registerLegacyPb209TagHazard("nuggets/lead209", RadiationConstants.NUGGET);
-        registerLegacyPb209TagHazard("nuggets/pb209", RadiationConstants.NUGGET);
-        registerLegacyPb209TagHazard("billets/lead209", RadiationConstants.BILLET);
-        registerLegacyPb209TagHazard("billets/pb209", RadiationConstants.BILLET);
-        registerLegacyPb209TagHazard("lead209", RadiationConstants.INGOT);
-        registerLegacyPb209TagHazard("pb209", RadiationConstants.INGOT);
-    }
-
-    private static void registerLegacyPb209TagHazard(String path, float multiplier) {
-        registerForgeTag(path, legacyOreDictData(
-                new HazardEntry(HazardType.RADIATION, RadiationConstants.PB209 * multiplier),
-                new HazardEntry(HazardType.BLINDING, 50.0F * multiplier),
-                new HazardEntry(HazardType.HOT, 7.0F * multiplier)));
-    }
-
-    private static void registerLegacySchrabidiumFamilyTagHazards() {
-        registerLegacySchrabidiumAliasTagHazards("schrabidium");
-        registerLegacySchrabidateAliasTagHazards("schrabidate");
-        registerLegacySchraraniumAliasTagHazards("schraranium");
-    }
-
-    private static void registerLegacySchrabidiumAliasTagHazards(String alias) {
-        registerLegacyRadiationBlindingTagHazard("ingots/" + alias, RadiationConstants.INGOT,
-                RadiationConstants.SA326, 50.0F);
-        registerLegacyRadiationBlindingTagHazard("nuggets/" + alias, RadiationConstants.NUGGET,
-                RadiationConstants.SA326, 50.0F);
-        registerLegacyRadiationBlindingTagHazard("billets/" + alias, RadiationConstants.BILLET,
-                RadiationConstants.SA326, 50.0F);
-        registerLegacyRadiationBlindingTagHazard("dusts/" + alias, RadiationConstants.POWDER_MULTIPLIER,
-                RadiationConstants.SA326, 50.0F);
-        registerLegacyRadiationBlindingTagHazard("plates/" + alias, RadiationConstants.INGOT,
-                RadiationConstants.SA326, 50.0F);
-        registerLegacyRadiationBlindingTagHazard("cast_plates/" + alias, RadiationConstants.INGOT * 3.0F,
-                RadiationConstants.SA326, 50.0F);
-        registerLegacyRadiationBlindingTagHazard("storage_blocks/" + alias, RadiationConstants.BLOCK,
-                RadiationConstants.SA326, 50.0F);
-        registerLegacyRadiationBlindingTagHazard("ores/" + alias, RadiationConstants.INGOT,
-                RadiationConstants.SA326, 50.0F);
-        registerLegacyRadiationBlindingTagHazard("ores/nether/" + alias, RadiationConstants.INGOT,
-                RadiationConstants.SA326, 50.0F);
-        registerLegacyRadiationBlindingTagHazard(alias, RadiationConstants.INGOT,
-                RadiationConstants.SA326, 50.0F);
-    }
-
-    private static void registerLegacySchrabidateAliasTagHazards(String alias) {
-        registerLegacyRadiationBlindingTagHazard("ingots/" + alias, RadiationConstants.INGOT,
-                RadiationConstants.SCHRABIDATE, 50.0F);
-        registerLegacyRadiationBlindingTagHazard("dusts/" + alias, RadiationConstants.POWDER_MULTIPLIER,
-                RadiationConstants.SCHRABIDATE, 50.0F);
-        registerLegacyRadiationBlindingTagHazard("storage_blocks/" + alias, RadiationConstants.BLOCK,
-                RadiationConstants.SCHRABIDATE, 50.0F);
-        registerLegacyRadiationBlindingTagHazard(alias, RadiationConstants.INGOT,
-                RadiationConstants.SCHRABIDATE, 50.0F);
-    }
-
-    private static void registerLegacySchraraniumAliasTagHazards(String alias) {
-        registerLegacyRadiationBlindingTagHazard("ingots/" + alias, RadiationConstants.INGOT,
-                RadiationConstants.SCHRARANIUM, 50.0F);
-        registerLegacyRadiationBlindingTagHazard("storage_blocks/" + alias, RadiationConstants.BLOCK,
-                RadiationConstants.SCHRARANIUM, 50.0F);
-        registerLegacyRadiationBlindingTagHazard(alias, RadiationConstants.INGOT,
-                RadiationConstants.SCHRARANIUM, 50.0F);
-    }
-    private static void registerLegacySa327Gh336TagHazards() {
-        registerLegacySa327AliasTagHazards("solinium");
-
-        registerLegacyGh336AliasTagHazards("ghiorsium336");
-        registerLegacyGh336AliasTagHazards("gh336");
-    }
-
-    private static void registerLegacyWatzMudTagHazards() {
-        registerLegacyRadiationTagHazard("ingots/watzmud", RadiationConstants.INGOT, RadiationConstants.MUD);
-        registerLegacyRadiationTagHazard("watzmud", RadiationConstants.INGOT, RadiationConstants.MUD);
-    }
-
-    private static void registerLegacyWhitePhosphorusTagHazards() {
-        registerForgeTag("ingots/whitephosphorus", legacyOreDictData(
-                new HazardEntry(HazardType.HOT, 5.0F * RadiationConstants.INGOT)));
-        registerForgeTag("whitephosphorus", legacyOreDictData(
-                new HazardEntry(HazardType.HOT, 5.0F * RadiationConstants.INGOT)));
-        registerForgeTag("storage_blocks/whitephosphorus", legacyOreDictData(
-                new HazardEntry(HazardType.HOT, 5.0F * RadiationConstants.BLOCK)));
-    }
-
-    private static void registerLegacyFissionFragmentTagHazards() {
-        registerLegacyRadiationHotTagHazard("dusts/iodine131", RadiationConstants.POWDER_MULTIPLIER,
-                RadiationConstants.I131, 1.0F);
-        registerLegacyRadiationHotTagHazard("dusts/i131", RadiationConstants.POWDER_MULTIPLIER,
-                RadiationConstants.I131, 1.0F);
-        registerLegacyRadiationHotTagHazard("tiny_dusts/iodine131",
-                RadiationConstants.NUGGET * RadiationConstants.POWDER_MULTIPLIER, RadiationConstants.I131, 1.0F);
-        registerLegacyRadiationHotTagHazard("tiny_dusts/i131",
-                RadiationConstants.NUGGET * RadiationConstants.POWDER_MULTIPLIER, RadiationConstants.I131, 1.0F);
-
-        registerLegacyRadiationHotTagHazard("dusts/xenon135", RadiationConstants.POWDER_MULTIPLIER,
-                RadiationConstants.XE135, 10.0F);
-        registerLegacyRadiationHotTagHazard("dusts/xe135", RadiationConstants.POWDER_MULTIPLIER,
-                RadiationConstants.XE135, 10.0F);
-        registerLegacyRadiationHotTagHazard("tiny_dusts/xenon135",
-                RadiationConstants.NUGGET * RadiationConstants.POWDER_MULTIPLIER, RadiationConstants.XE135, 10.0F);
-        registerLegacyRadiationHotTagHazard("tiny_dusts/xe135",
-                RadiationConstants.NUGGET * RadiationConstants.POWDER_MULTIPLIER, RadiationConstants.XE135, 10.0F);
-
-        registerLegacyFissionFragmentCesiumTagHazard("dusts/caesium137", RadiationConstants.POWDER_MULTIPLIER);
-        registerLegacyFissionFragmentCesiumTagHazard("dusts/cs137", RadiationConstants.POWDER_MULTIPLIER);
-        registerLegacyFissionFragmentCesiumTagHazard("tiny_dusts/caesium137",
-                RadiationConstants.NUGGET * RadiationConstants.POWDER_MULTIPLIER);
-        registerLegacyFissionFragmentCesiumTagHazard("tiny_dusts/cs137",
-                RadiationConstants.NUGGET * RadiationConstants.POWDER_MULTIPLIER);
-
-        registerLegacyRadiationHotTagHazard("dusts/astatine209", RadiationConstants.POWDER_MULTIPLIER,
-                RadiationConstants.AT209, 20.0F);
-        registerLegacyRadiationHotTagHazard("dusts/at209", RadiationConstants.POWDER_MULTIPLIER,
-                RadiationConstants.AT209, 20.0F);
-    }
-
-    private static void registerLegacyFissionFragmentCesiumTagHazard(String path, float multiplier) {
-        registerForgeTag(path, legacyOreDictData(
-                new HazardEntry(HazardType.RADIATION, RadiationConstants.CS137 * multiplier),
-                new HazardEntry(HazardType.HOT, 3.0F * multiplier),
-                new HazardEntry(HazardType.HYDROACTIVE, 3.0F * multiplier)));
-    }
-
-    private static void registerLegacySa327AliasTagHazards(String alias) {
-        registerLegacyRadiationBlindingTagHazard("ingots/" + alias, RadiationConstants.INGOT,
-                RadiationConstants.SA327, 50.0F);
-        registerLegacyRadiationBlindingTagHazard("nuggets/" + alias, RadiationConstants.NUGGET,
-                RadiationConstants.SA327, 50.0F);
-        registerLegacyRadiationBlindingTagHazard("billets/" + alias, RadiationConstants.BILLET,
-                RadiationConstants.SA327, 50.0F);
-        registerLegacyRadiationBlindingTagHazard("storage_blocks/" + alias, RadiationConstants.BLOCK,
-                RadiationConstants.SA327, 50.0F);
-        registerLegacyRadiationBlindingTagHazard(alias, RadiationConstants.INGOT,
-                RadiationConstants.SA327, 50.0F);
-    }
-
-    private static void registerLegacyGh336AliasTagHazards(String alias) {
-        registerLegacyRadiationTagHazard("ingots/" + alias, RadiationConstants.INGOT, RadiationConstants.GH336);
-        registerLegacyRadiationTagHazard("nuggets/" + alias, RadiationConstants.NUGGET, RadiationConstants.GH336);
-        registerLegacyRadiationTagHazard("billets/" + alias, RadiationConstants.BILLET, RadiationConstants.GH336);
-        registerLegacyRadiationTagHazard(alias, RadiationConstants.INGOT, RadiationConstants.GH336);
-    }
-
-    private static void registerLegacyRadiationBlindingTagHazard(String path, float multiplier, float radiation,
-                                                                 float blinding) {
-        registerForgeTag(path, legacyOreDictData(
-                new HazardEntry(HazardType.RADIATION, radiation * multiplier),
-                new HazardEntry(HazardType.BLINDING, blinding * multiplier)));
+        OreDictManager.registerMaterialHazards();
     }
 
     private static void registerLegacyTagBlacklists() {
-        blacklist(forgeItemTag("ores/thorium232"));
-        blacklist(forgeItemTag("ores/th232"));
-        blacklist(forgeItemTag("ores/thorium"));
-        blacklist(forgeItemTag("ores/uranium"));
+        for (var material : List.of(OreDictManager.TH232, OreDictManager.U)) {
+            for (String name : material.all(MaterialShapes.ORE)) {
+                blacklist(LegacyOreDictionaryMappings.itemTag(name));
+            }
+        }
     }
 
     private static void registerLegacyExplosiveComponentHazards() {
@@ -1101,18 +692,24 @@ public final class HazardRegistry {
     }
 
     public static void registerTag(TagKey<Item> tag, HazardType type, float level) {
-        HazardData data = TAG_HAZARDS.computeIfAbsent(tag, key -> new com.hbm.hazard.HazardData());
-        data.addEntry(type, level);
-        TAG_HAZARDS.put(tag, com.hbm.hazard.HazardSystem.mirrorTag(tag, data));
+        TagRule rule = TAG_HAZARDS.get(tag);
+        HazardData data = rule == null ? new com.hbm.hazard.HazardData() : rule.data();
+        registerTag(tag, data.addEntry(type, level));
     }
 
     public static void registerTag(TagKey<Item> tag, HazardData data) {
-        TAG_HAZARDS.put(tag, com.hbm.hazard.HazardSystem.mirrorTag(tag, data));
+        TagRule previous = TAG_HAZARDS.get(tag);
+        long order = previous == null ? nextTagOrder++ : previous.order();
+        TAG_HAZARDS.put(tag, new TagRule(order, com.hbm.hazard.HazardSystem.mirrorTag(tag, data)));
+        invalidateTagMatches();
     }
 
     public static HazardData removeTag(TagKey<Item> tag) {
         com.hbm.hazard.HazardSystem.unmirrorTag(tag);
-        return TAG_HAZARDS.remove(tag);
+        TagRule removed = TAG_HAZARDS.remove(tag);
+        if (removed == null) return null;
+        invalidateTagMatches();
+        return removed.data();
     }
 
     public static void registerTag(String namespace, String path, HazardType type, float level) {
@@ -1131,33 +728,23 @@ public final class HazardRegistry {
         registerTag("forge", path, data);
     }
 
-    private static HazardData legacyOreDictData(HazardEntry... entries) {
-        HazardData data = new HazardData().setMutex(LEGACY_ORE_DICT_MUTEX);
-        for (HazardEntry entry : entries) {
-            data.addEntry(entry);
-        }
-        return data;
-    }
-
-    private static TagKey<Item> forgeItemTag(String path) {
-        return TagKey.create(Registries.ITEM, new ResourceLocation("forge", path));
-    }
-
     public static void registerStack(ItemStack stack, HazardType type, float level) {
         if (stack.isEmpty()) {
             return;
         }
-        HazardStackKey key = HazardStackKey.of(stack);
-        HazardData data = STACK_HAZARDS.computeIfAbsent(key, ignored -> new com.hbm.hazard.HazardData());
+        var byDamage = STACK_HAZARDS.computeIfAbsent(stack.getItem(), ignored -> new HashMap<>());
+        int damage = stack.getDamageValue();
+        HazardData data = byDamage.computeIfAbsent(damage, ignored -> new com.hbm.hazard.HazardData());
         data.addEntry(type, level);
-        STACK_HAZARDS.put(key, com.hbm.hazard.HazardSystem.mirrorStack(stack, data));
+        byDamage.put(damage, com.hbm.hazard.HazardSystem.mirrorStack(stack, data));
     }
 
     public static void registerStack(ItemStack stack, HazardData data) {
         if (stack.isEmpty()) {
             return;
         }
-        STACK_HAZARDS.put(HazardStackKey.of(stack), com.hbm.hazard.HazardSystem.mirrorStack(stack, data));
+        STACK_HAZARDS.computeIfAbsent(stack.getItem(), ignored -> new HashMap<>())
+                .put(stack.getDamageValue(), com.hbm.hazard.HazardSystem.mirrorStack(stack, data));
     }
 
     public static HazardData removeStack(ItemStack stack) {
@@ -1165,11 +752,16 @@ public final class HazardRegistry {
             return null;
         }
         com.hbm.hazard.HazardSystem.unmirrorStack(stack);
-        return STACK_HAZARDS.remove(HazardStackKey.of(stack));
+        var byDamage = STACK_HAZARDS.get(stack.getItem());
+        if (byDamage == null) return null;
+        HazardData removed = byDamage.remove(stack.getDamageValue());
+        if (byDamage.isEmpty()) STACK_HAZARDS.remove(stack.getItem());
+        return removed;
     }
 
     public static void registerLegacyStateVariant(Item item, int variant, HazardType type, float level) {
-        LEGACY_STATE_VARIANT_HAZARDS.computeIfAbsent(new LegacyStateVariantKey(item, variant), key -> new HazardData())
+        LEGACY_STATE_VARIANT_HAZARDS.computeIfAbsent(item, ignored -> new HashMap<>())
+                .computeIfAbsent(variant, ignored -> new HazardData())
                 .addEntry(type, level);
     }
 
@@ -1342,13 +934,15 @@ public final class HazardRegistry {
     }
 
     public static void blacklist(TagKey<Item> tag) {
-        TAG_BLACKLIST.add(tag);
+        if (TAG_BLACKLIST.add(tag)) invalidateTagMatches();
         com.hbm.hazard.HazardSystem.mirrorTagBlacklist(tag);
     }
 
     public static boolean unblacklist(TagKey<Item> tag) {
         com.hbm.hazard.HazardSystem.unmirrorTagBlacklist(tag);
-        return TAG_BLACKLIST.remove(tag);
+        boolean removed = TAG_BLACKLIST.remove(tag);
+        if (removed) invalidateTagMatches();
+        return removed;
     }
 
     public static void blacklist(ItemStack stack) {
@@ -1385,63 +979,89 @@ public final class HazardRegistry {
     }
 
     public static List<HazardEntry> getHazards(ItemStack stack) {
-        if (stack.isEmpty() || isBlacklisted(stack)) {
+        if (stack.isEmpty()) {
             return List.of();
         }
-        List<HazardData> chronological = new ArrayList<>();
-        collectTagData(stack, chronological);
-        HazardData itemData = ITEM_HAZARDS.get(stack.getItem());
-        if (itemData != null) {
-            chronological.add(itemData);
+        Item item = stack.getItem();
+        TagMatches tags = tagMatches.computeIfAbsent(item, TagMatches::resolve);
+        if (tags.blacklisted() || isStackBlacklisted(stack)) {
+            return List.of();
         }
-        HazardData stackData = STACK_HAZARDS.get(HazardStackKey.of(stack));
-        if (stackData != null) {
-            chronological.add(stackData);
-        }
-        HazardData legacyVariantData = LEGACY_STATE_VARIANT_HAZARDS.get(LegacyStateVariantKey.of(stack));
-        if (legacyVariantData != null) {
-            chronological.add(legacyVariantData);
-        }
+        // Only inspect damage and legacy state on items with corresponding rules.
+        HazardData itemData = ITEM_HAZARDS.get(item);
+        var byDamage = STACK_HAZARDS.get(item);
+        var byVariant = LEGACY_STATE_VARIANT_HAZARDS.get(item);
+        HazardData stackData = byDamage == null ? null : byDamage.get(stack.getDamageValue());
+        HazardData legacyVariantData = byVariant == null ? null
+                : byVariant.get(item instanceof LegacyStateBlockItem stateItem ? stateItem.getVariant(stack) : 0);
 
-        List<HazardEntry> entries = new ArrayList<>();
-        for (HazardTransformer transformer : TRANSFORMERS) {
-            transformer.transformPre(stack, entries);
+        // Most stacks have zero or one entry. Start empty without reserving the
+        // default ten-element array on the first addition.
+        List<HazardEntry> entries = new ArrayList<>(0);
+        for (int i = 0; i < TRANSFORMERS.size(); i++) {
+            TRANSFORMERS.get(i).transformPre(stack, entries);
         }
 
         int mutex = 0;
-        for (HazardData data : chronological) {
-            if (data.overrides()) {
-                entries.clear();
-            }
-            if ((data.mutexBits() & mutex) == 0) {
-                entries.addAll(data.entries());
-                mutex |= data.mutexBits();
-            }
+        for (HazardData data : tags.hazards()) {
+            mutex = appendHazards(entries, data, mutex);
         }
+        mutex = appendHazards(entries, itemData, mutex);
+        mutex = appendHazards(entries, stackData, mutex);
+        appendHazards(entries, legacyVariantData, mutex);
 
-        for (HazardTransformer transformer : TRANSFORMERS) {
-            transformer.transformPost(stack, entries);
+        for (int i = 0; i < TRANSFORMERS.size(); i++) {
+            TRANSFORMERS.get(i).transformPost(stack, entries);
         }
-        return List.copyOf(entries);
+        return switch (entries.size()) {
+            case 0 -> List.of();
+            case 1 -> List.of(entries.get(0));
+            default -> List.copyOf(entries);
+        };
     }
 
-    private static void collectTagData(ItemStack stack, List<HazardData> chronological) {
-        stack.getTags()
-                .map(TAG_HAZARDS::get)
-                .filter(data -> data != null)
-                .forEach(chronological::add);
+    private static int appendHazards(List<HazardEntry> entries, HazardData data, int mutex) {
+        if (data == null) return mutex;
+        // Source override clears earlier entries, but does not reset their mutex bits.
+        if (data.overrides()) entries.clear();
+        if ((data.mutexBits() & mutex) != 0) return mutex;
+        var additions = data.entries();
+        for (int i = 0; i < additions.size(); i++) entries.add(additions.get(i));
+        return mutex | data.mutexBits();
+    }
+
+    public static void invalidateTagMatches() {
+        // A concurrent lookup that began before the reload can only publish into the old map.
+        tagMatches = new ConcurrentHashMap<>();
+    }
+
+    private static boolean isStackBlacklisted(ItemStack stack) {
+        return !STACK_BLACKLIST.isEmpty() && STACK_BLACKLIST.contains(HazardStackKey.of(stack));
     }
 
     public static boolean isBlacklisted(ItemStack stack) {
-        if (STACK_BLACKLIST.contains(HazardStackKey.of(stack))) {
-            return true;
-        }
-        for (TagKey<Item> tag : TAG_BLACKLIST) {
-            if (stack.is(tag)) {
-                return true;
+        return isStackBlacklisted(stack)
+                || tagMatches.computeIfAbsent(stack.getItem(), TagMatches::resolve).blacklisted();
+    }
+
+    private record TagRule(long order, HazardData data) {}
+
+    private record TagMatches(boolean blacklisted, HazardData[] hazards) {
+        private static final TagMatches BLOCKED = new TagMatches(true, new HazardData[0]);
+        private static final TagMatches NONE = new TagMatches(false, new HazardData[0]);
+
+        private static TagMatches resolve(Item item) {
+            var holder = item.builtInRegistryHolder();
+            for (var tag : TAG_BLACKLIST) {
+                if (holder.is(tag)) return BLOCKED;
             }
+            // Holder.bindTags uses an unordered set. Order only matching rules, once
+            // per item, so mutex and override agree across client and server JVMs.
+            HazardData[] matches = holder.tags().map(TAG_HAZARDS::get).filter(Objects::nonNull)
+                    .sorted(Comparator.comparingLong(TagRule::order))
+                    .map(TagRule::data).toArray(HazardData[]::new);
+            return matches.length == 0 ? NONE : new TagMatches(false, matches);
         }
-        return false;
     }
 
     public static float getHazardLevel(ItemStack stack, HazardType type) {
@@ -1449,7 +1069,9 @@ public final class HazardRegistry {
     }
 
     public static float getHazardLevel(ItemStack stack, HazardType type, net.minecraft.world.entity.LivingEntity holder) {
-        for (HazardEntry entry : getHazards(stack)) {
+        var entries = getHazards(stack);
+        for (int i = 0; i < entries.size(); i++) {
+            HazardEntry entry = entries.get(i);
             if (entry.type() == type) {
                 return entry.modifiedLevel(stack, holder);
             }
@@ -1463,7 +1085,9 @@ public final class HazardRegistry {
 
     public static float getTotalHazardLevel(ItemStack stack, HazardType type, net.minecraft.world.entity.LivingEntity holder) {
         float level = 0.0F;
-        for (HazardEntry entry : getHazards(stack)) {
+        var entries = getHazards(stack);
+        for (int i = 0; i < entries.size(); i++) {
+            HazardEntry entry = entries.get(i);
             if (entry.type() == type) {
                 level += entry.modifiedLevel(stack, holder);
             }
@@ -1515,13 +1139,6 @@ public final class HazardRegistry {
     private record HazardStackKey(Item item, int damage) {
         private static HazardStackKey of(ItemStack stack) {
             return new HazardStackKey(stack.getItem(), stack.getDamageValue());
-        }
-    }
-
-    private record LegacyStateVariantKey(Item item, int variant) {
-        private static LegacyStateVariantKey of(ItemStack stack) {
-            int variant = stack.getItem() instanceof LegacyStateBlockItem stateItem ? stateItem.getVariant(stack) : 0;
-            return new LegacyStateVariantKey(stack.getItem(), variant);
         }
     }
 }

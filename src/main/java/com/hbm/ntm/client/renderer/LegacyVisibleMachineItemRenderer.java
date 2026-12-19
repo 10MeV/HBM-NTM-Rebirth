@@ -540,6 +540,10 @@ public class LegacyVisibleMachineItemRenderer extends BlockEntityWithoutLevelRen
             renderResearchReactorItem(displayContext, poseStack, buffer, packedLight, packedOverlay);
             return;
         }
+        if ("models/fluidtank.obj".equals(definition.modelLocation().getPath())) {
+            renderLegacyFluidTankItem(stack, displayContext, poseStack, buffer, packedLight, packedOverlay);
+            return;
+        }
         LegacyWavefrontModel model = MODELS.computeIfAbsent(definition,
                 LegacyVisibleMachineItemRenderer::createVisibleMachineModel);
         LegacyMachinePartRenderSelection.Selection selection = LegacyMachinePartRenderSelection.item(definition);
@@ -554,8 +558,8 @@ public class LegacyVisibleMachineItemRenderer extends BlockEntityWithoutLevelRen
             poseStack.popPose();
             return;
         }
-        if (displayContext == ItemDisplayContext.GUI && renderLegacyVisibleInventoryItem(definition, state, model,
-                stack, poseStack, buffer, packedLight, packedOverlay)) {
+        if (displayContext == ItemDisplayContext.GUI && renderLegacyVisibleInventoryItem(definition, model,
+                poseStack, buffer, packedLight, packedOverlay)) {
             poseStack.popPose();
             return;
         }
@@ -810,8 +814,8 @@ public class LegacyVisibleMachineItemRenderer extends BlockEntityWithoutLevelRen
         }
     }
 
-    private static boolean renderLegacyVisibleInventoryItem(LegacyMachineDefinition definition, BlockState state,
-            LegacyWavefrontModel model, ItemStack stack, PoseStack poseStack, MultiBufferSource buffer, int packedLight,
+    private static boolean renderLegacyVisibleInventoryItem(LegacyMachineDefinition definition,
+            LegacyWavefrontModel model, PoseStack poseStack, MultiBufferSource buffer, int packedLight,
             int packedOverlay) {
         LegacyVisibleInventoryProfile profile = legacyVisibleInventoryProfile(definition);
         if (profile == null) {
@@ -832,8 +836,6 @@ public class LegacyVisibleMachineItemRenderer extends BlockEntityWithoutLevelRen
 
         if (definition.renderProfile() == LegacyMachineRenderProfile.HEPHAESTUS_RUNNING_CORE) {
             renderLegacyHephaestusInventoryItem(poseStack, buffer, packedLight, packedOverlay);
-        } else if (isLegacyFluidTankModel(definition)) {
-            renderLegacyFluidTankInventoryItem(stack, state, poseStack, buffer, packedLight, packedOverlay);
         } else if (definition.itemRenderAll()) {
             model.renderAll(definition.textureLocation(), poseStack, buffer, packedLight, packedOverlay,
                     legacyVisibleItemCullMode(definition));
@@ -947,8 +949,6 @@ public class LegacyVisibleMachineItemRenderer extends BlockEntityWithoutLevelRen
                     90.0D, true);
             case "models/machines/furnace_steel.obj" -> new LegacyVisibleInventoryProfile(-1.5D, 3.25D, 1.0D,
                     0.0D, true);
-            case "models/fluidtank.obj" -> new LegacyVisibleInventoryProfile(-2.0D, 3.5D, 0.75D, 90.0D,
-                    true);
             case "models/machines/hephaestus.obj" -> new LegacyVisibleInventoryProfile(-4.5D, 2.25D, 0.5D,
                     0.0D, true);
             case "models/reactors/watz.obj" -> new LegacyVisibleInventoryProfile(-1.0D, 2.0D, 1.0D, 0.0D, true);
@@ -958,10 +958,6 @@ public class LegacyVisibleMachineItemRenderer extends BlockEntityWithoutLevelRen
             case "models/reactors/icf.obj" -> new LegacyVisibleInventoryProfile(-1.5D, 2.125D, 0.5D, 90.0D, true);
             default -> null;
         };
-    }
-
-    private static boolean isLegacyFluidTankModel(LegacyMachineDefinition definition) {
-        return "models/fluidtank.obj".equals(definition.modelLocation().getPath());
     }
 
     private static void renderLegacyHephaestusInventoryItem(PoseStack poseStack, MultiBufferSource buffer,
@@ -988,7 +984,7 @@ public class LegacyVisibleMachineItemRenderer extends BlockEntityWithoutLevelRen
                 HEPHAESTUS_ITEM_CORE);
     }
 
-    private static void renderLegacyFluidTankInventoryItem(ItemStack stack, BlockState state, PoseStack poseStack,
+    private static void renderLegacyFluidTankItem(ItemStack stack, ItemDisplayContext context, PoseStack poseStack,
             MultiBufferSource buffer, int packedLight, int packedOverlay) {
         HbmFluidTank tank = new HbmFluidTank(HbmFluids.NONE, 0);
         boolean exploded = false;
@@ -998,9 +994,19 @@ public class LegacyVisibleMachineItemRenderer extends BlockEntityWithoutLevelRen
             tank.readFromNbt(persistent, "tank");
             exploded = persistent.getBoolean("hasExploded");
         }
+        // RenderFluidTank.renderCommonWithStack applies the same split materials in every context.
+        poseStack.pushPose();
+        if (context == ItemDisplayContext.GUI) {
+            applyCenteredLegacyInventoryObjTransform(poseStack, -2.0D, 3.5D);
+        } else {
+            applyLegacyItemBaseNonInventoryTransform(context, poseStack);
+        }
+        LegacyPoseRotations.rotateYDegrees(poseStack, 90.0F);
+        poseStack.scale(0.75F, 0.75F, 0.75F);
         LegacyFluidTankRenderHelper.renderSmallTankBody(ObjMachineModels.FLUIDTANK,
                 ObjMachineModels.FLUIDTANK_EXPLODED,
                 tank, exploded, poseStack, buffer, packedLight, packedOverlay);
+        poseStack.popPose();
     }
 
     private static void renderSolarMirrorItem(ItemDisplayContext displayContext, PoseStack poseStack,

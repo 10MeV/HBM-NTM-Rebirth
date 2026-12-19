@@ -1,5 +1,6 @@
 package com.hbm.ntm.blockentity;
 
+import com.hbm.ntm.util.CapabilityInvalidation;
 import com.hbm.ntm.api.redstoneoverradio.RORInfo;
 import com.hbm.ntm.api.redstoneoverradio.RORInteractive;
 import com.hbm.ntm.api.redstoneoverradio.RORValueProvider;
@@ -44,7 +45,6 @@ import net.minecraftforge.common.capabilities.Capability;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.common.capabilities.ICapabilityProvider;
 import net.minecraftforge.common.util.LazyOptional;
-import net.minecraftforge.common.util.NonNullConsumer;
 import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.fluids.capability.IFluidHandler;
 import net.minecraftforge.energy.IEnergyStorage;
@@ -606,16 +606,8 @@ public class MultiblockDummyBlockEntity extends BlockEntity implements HbmEnergy
         forwardedCore = originalCore;
         forwardedTarget = target;
         forwardedCapabilities.put(key, forwarded);
-        NonNullConsumer<LazyOptional<T>> onTargetRemoved = ignored -> {
-            forwardedCapabilities.remove(key, forwarded);
-            forwarded.invalidate();
-        };
-        targetCapability.addListener(onTargetRemoved);
-        forwarded.addListener(ignored -> {
-            if (targetCapability.isPresent()) {
-                targetCapability.removeListener(onTargetRemoved);
-            }
-        });
+        CapabilityInvalidation.forward(targetCapability, forwarded,
+                () -> forwardedCapabilities.remove(key, forwarded));
         return forwarded;
     }
 

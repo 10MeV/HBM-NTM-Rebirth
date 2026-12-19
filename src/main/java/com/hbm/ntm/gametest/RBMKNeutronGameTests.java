@@ -10,16 +10,27 @@ import com.hbm.ntm.neutron.RBMKItemPlanner;
 import com.hbm.ntm.neutron.RBMKNeutronHandler;
 import com.hbm.ntm.neutron.RBMKStructureDimensions;
 import com.hbm.ntm.registry.ModBlocks;
+import com.hbm.ntm.registry.ModSounds;
+import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.PlayLevelSoundEvent;
 import net.minecraftforge.event.RegisterGameTestsEvent;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
 import net.minecraftforge.registries.RegistryObject;
@@ -634,7 +645,7 @@ public final class RBMKNeutronGameTests {
                 var hit = new net.minecraft.world.phys.BlockHitResult(Vec3.atCenterOf(clicked),
                         net.minecraft.core.Direction.UP, clicked, false);
                 player.setItemInHand(hand, rod.copy());
-                assertTrue(level.getBlockState(clicked).use(level, player, hand, hit).consumesAction()
+                assertTrue(useColumnCheckingSound(level, player, hand, hit, ModSounds.ITEM_UPGRADE_PLUG.get(), 1.0F).consumesAction()
                                 && player.getItemInHand(hand).isEmpty() && ItemStack.matches(rod, column.fuelRod())
                                 && player.containerMenu == player.inventoryMenu, "quick load deposits one rod only in an empty channel");
                 player.setItemInHand(hand, rod.copy());
@@ -1324,7 +1335,10 @@ public final class RBMKNeutronGameTests {
                             ? com.hbm.ntm.registry.ModItems.RBMK_LID_GLASS.get()
                             : com.hbm.ntm.registry.ModItems.RBMK_LID.get(), 2);
                     player.setItemInHand(hand, held);
-                    var result = level.getBlockState(clicked).use(level, player, hand, hit);
+                    var placeSound = lid == RBMKColumnBlock.LidType.GLASS ? SoundType.GLASS.getPlaceSound()
+                            : SoundType.STONE.getPlaceSound();
+                    var result = useColumnCheckingSound(level, player, hand, hit,
+                            block.kind().control() ? null : placeSound, 0.8F);
                     String context = variant.getId() + "/" + topDummy + "/" + lid;
                     if (block.kind().control()) {
                         assertTrue(!result.consumesAction(), "integral cover rejects extra lid: " + context);
@@ -1336,7 +1350,7 @@ public final class RBMKNeutronGameTests {
                         assertEquals(1, held.getCount(), "one accepted lid consumed: " + context);
                         assertTrue(column.getBlockState().getValue(RBMKColumnBlock.LID) == lid,
                                 "requested lid installed: " + context);
-                        assertTrue(!level.getBlockState(clicked).use(level, player, hand, hit).consumesAction(),
+                        assertTrue(!useColumnCheckingSound(level, player, hand, hit, null, 0.8F).consumesAction(),
                                 "existing lid rejects another: " + context);
                         assertEquals(1, held.getCount(), "duplicate lid not consumed: " + context);
                         assertTrue(block.onToolUse(level, player, clicked, net.minecraft.core.Direction.UP,
@@ -1348,6 +1362,31 @@ public final class RBMKNeutronGameTests {
             }
         }
         helper.succeed();
+    }
+
+    private static InteractionResult useColumnCheckingSound(ServerLevel level, Player player, InteractionHand hand,
+            BlockHitResult hit, SoundEvent expected, float pitch) {
+        var sounds = new ArrayList<PlayLevelSoundEvent.AtPosition>();
+        java.util.function.Consumer<PlayLevelSoundEvent.AtPosition> listener = event -> {
+            if (event.getLevel() == level) sounds.add(event);
+        };
+        var clicked = hit.getBlockPos();
+        MinecraftForge.EVENT_BUS.addListener(listener);
+        try {
+            var result = level.getBlockState(clicked).use(level, player, hand, hit);
+            assertEquals(expected == null ? 0 : 1, sounds.size(), "RBMK installation sound count at " + clicked);
+            if (expected != null) {
+                var sound = sounds.get(0);
+                var source = expected == ModSounds.ITEM_UPGRADE_PLUG.get() ? SoundSource.PLAYERS : SoundSource.BLOCKS;
+                assertTrue(sound.getSound() != null && sound.getSound().value() == expected
+                        && sound.getSource() == source && sound.getNewVolume() == 1.0F
+                        && sound.getNewPitch() == pitch && sound.getPosition().equals(Vec3.atCenterOf(clicked)),
+                        "RBMK " + expected.getLocation() + " must play at " + clicked + ", got " + sound.getSource() + " " + sound.getPosition());
+            }
+            return result;
+        } finally {
+            MinecraftForge.EVENT_BUS.unregister(listener);
+        }
     }
 
     /** Legacy control tiles were not flux receivers; type wins over the shared modern interface. */

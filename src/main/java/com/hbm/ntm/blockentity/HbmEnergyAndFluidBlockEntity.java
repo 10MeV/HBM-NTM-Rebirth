@@ -73,6 +73,11 @@ public abstract class HbmEnergyAndFluidBlockEntity extends HbmFluidNetworkBlockE
     }
 
     @Override
+    public Object energyStorageIdentity() {
+        return energy;
+    }
+
+    @Override
     public void setPower(long power) {
         energy.setPower(power);
     }

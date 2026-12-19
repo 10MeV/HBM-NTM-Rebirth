@@ -10,6 +10,7 @@ import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.room.CleanroomBoundary;
 import com.hbm.ntm.room.RoomStatus;
 import com.hbm.ntm.room.SealedRoomManager;
+import com.hbm.ntm.util.MachineFluidCapability;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -40,8 +41,8 @@ public final class AirPurifierBlockEntity extends HbmEnergyNetworkBlockEntity
     private final HbmFluidTank compressedAir=new HbmFluidTank(HbmFluids.AIR,AIR_CAPACITY);
     private final List<HbmFluidTank> tanks=List.of(compressedAir);
     private final HbmFluidPortSubscriptionTracker fluidSubscriptions=new HbmFluidPortSubscriptionTracker();
-    private net.minecraftforge.common.util.LazyOptional<net.minecraftforge.fluids.capability.IFluidHandler> fluidCapability=
-            net.minecraftforge.common.util.LazyOptional.of(this::createFluidAdapter);
+    private final MachineFluidCapability fluidCapability = MachineFluidCapability.standard(
+            tanks, List.of(), this::setChanged, this::isEnergyLoaded);
     private net.minecraftforge.common.util.LazyOptional<net.minecraftforge.energy.IEnergyStorage> energyInput =
             net.minecraftforge.common.util.LazyOptional.of(this::createEnergyInput);
     private boolean chunkUnavailable;
@@ -259,15 +260,10 @@ public final class AirPurifierBlockEntity extends HbmEnergyNetworkBlockEntity
         closeRoom();
         super.onChunkUnloaded();
     }
-    private net.minecraftforge.fluids.capability.IFluidHandler createFluidAdapter() {
-        return new ForgeFluidHandlerAdapter(tanks,List.of(),0,true,false,this::setChanged) {
-            @Override protected boolean canFillNow() { return isEnergyLoaded()&&super.canFillNow(); }
-        };
-    }
     @Override public <T> net.minecraftforge.common.util.LazyOptional<T> getCapability(
             net.minecraftforge.common.capabilities.Capability<T> capability,@Nullable Direction side) {
         if(capability==net.minecraftforge.common.capabilities.ForgeCapabilities.FLUID_HANDLER)
-            return isEnergyLoaded()?fluidCapability.cast():net.minecraftforge.common.util.LazyOptional.empty();
+            return isEnergyLoaded()?fluidCapability.view().cast():net.minecraftforge.common.util.LazyOptional.empty();
         if (capability == net.minecraftforge.common.capabilities.ForgeCapabilities.ENERGY)
             return isEnergyLoaded() ? energyInput.cast() : net.minecraftforge.common.util.LazyOptional.empty();
         return super.getCapability(capability,side);
@@ -278,6 +274,6 @@ public final class AirPurifierBlockEntity extends HbmEnergyNetworkBlockEntity
     @Override public void reviveCaps() {
         super.reviveCaps();capabilitiesAvailable=true;
         energyInput=net.minecraftforge.common.util.LazyOptional.of(this::createEnergyInput);
-        fluidCapability=net.minecraftforge.common.util.LazyOptional.of(this::createFluidAdapter);
+        fluidCapability.revive();
     }
 }

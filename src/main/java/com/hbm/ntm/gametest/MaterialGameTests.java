@@ -9,6 +9,7 @@ import com.hbm.ntm.recipe.CrucibleSmeltingRecipeRuntime;
 import com.hbm.ntm.recipe.SolderingStationRecipeRuntime;
 import com.hbm.ntm.blockentity.SolderingStationBlockEntity;
 import com.hbm.ntm.fluid.HbmFluids;
+import com.hbm.ntm.fluid.HbmFluidJsonUtil;
 import com.hbm.ntm.blockentity.FoundryTankBlockEntity;
 import com.hbm.ntm.blockentity.FoundryOutletBlockEntity;
 import com.hbm.ntm.blockentity.FoundryCastingBlockEntity;
@@ -46,6 +47,13 @@ public final class MaterialGameTests {
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "lithographyFluids")
     public static void lithographyFluidsBridgeForgeTanksContainersAndNetwork(GameTestHelper helper) {
+        require(HbmFluidJsonUtil.readFluidReference(" WATER ") == HbmFluids.WATER, "bare container name");
+        require(HbmFluidJsonUtil.readFluidReference("hbm:water") == HbmFluids.WATER, "namespaced HBM name");
+        require(HbmFluidJsonUtil.readFluidReference("minecraft:water") == HbmFluids.WATER, "Forge fluid id");
+        require(HbmFluidJsonUtil.readFluidReference("heavy_water") == HbmFluids.HEAVYWATER, "bare Forge alias");
+        require(HbmFluidJsonUtil.readFluidReference("forge:heavy_water") == HbmFluids.HEAVYWATER, "Forge tag alias");
+        require(HbmFluidJsonUtil.readFluidReference("NONE") == HbmFluids.NONE
+                && HbmFluidJsonUtil.readFluidReference("invalid fluid") == HbmFluids.NONE, "none and invalid paths");
         var action = net.minecraftforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE;
         var simulate = net.minecraftforge.fluids.capability.IFluidHandler.FluidAction.SIMULATE;
         for (var type : List.of(com.hbm.ntm.fluid.HbmFluids.PHOTORESIST,
@@ -548,6 +556,31 @@ public final class MaterialGameTests {
     }
 
     private static void checkRadiationForms(float base, String paths) {
+        checkHazardForms(HazardType.RADIATION, base, paths);
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "itemHazards")
+    public static void materialHazardsKeepSourceMultipliersAcrossAllAliases(GameTestHelper helper) {
+        checkHazardForms(HazardType.HOT, 3, "nugget_pu238 billet_pu238 ingot_pu238 block_pu238 "
+                + "nugget_polonium billet_polonium ingot_polonium powder_polonium block_polonium");
+        checkHazardForms(HazardType.HOT, 1, "nugget_co60 billet_co60 ingot_co60 powder_co60 powder_i131_tiny powder_i131");
+        checkHazardForms(HazardType.HOT, 5, "nugget_au198 billet_au198 ingot_au198 powder_au198");
+        checkHazardForms(HazardType.HOT, 7, "nugget_pb209 billet_pb209 ingot_pb209");
+        checkHazardForms(HazardType.HOT, 10, "powder_xe135_tiny powder_xe135");
+        checkHazardForms(HazardType.HOT, 20, "powder_at209");
+        for (var type : List.of(HazardType.HOT, HazardType.HYDROACTIVE)) {
+            checkHazardForms(type, 1, "powder_strontium powder_sr90_tiny powder_sr90 ingot_sr90 billet_sr90 nugget_sr90");
+            checkHazardForms(type, 3, "powder_cs137_tiny powder_cs137");
+        }
+        checkHazardForms(HazardType.BLINDING, 50, "nugget_pb209 billet_pb209 ingot_pb209 "
+                + "nugget_schrabidium billet_schrabidium ingot_schrabidium powder_schrabidium plate_schrabidium "
+                + "plate_cast_schrabidium block_schrabidium ore_schrabidium ore_gneiss_schrabidium ore_nether_schrabidium "
+                + "ore_sellafield_schrabidium nugget_solinium billet_solinium ingot_solinium block_solinium "
+                + "ingot_schrabidate powder_schrabidate block_schrabidate ingot_schraranium block_schraranium");
+        helper.succeed();
+    }
+
+    private static void checkHazardForms(HazardType type, float base, String paths) {
         for (String path : paths.split(" ")) {
             Item item = ForgeRegistries.ITEMS.getValue(new ResourceLocation(HbmNtm.MOD_ID, path));
             require(item != null && item != net.minecraft.world.item.Items.AIR, "registered material " + path);
@@ -562,9 +595,10 @@ public final class MaterialGameTests {
                 default -> throw new AssertionError("unknown form " + path);
             };
             require(HazardRegistry.isBlacklisted(stack) == (base == 0), "source blacklist " + path);
-            require(HazardRegistry.getHazards(stack).stream().filter(entry -> entry.type() == HazardType.RADIATION)
-                    .count() == (base == 0 ? 0 : 1), "radiation alias count " + path);
-            assertNear("material form " + path, base * factor, HazardRegistry.getStackRadiation(stack));
+            require(HazardRegistry.getHazards(stack).stream().filter(entry -> entry.type() == type)
+                    .count() == (base == 0 ? 0 : 1), type + " alias count " + path);
+            assertNear(type + " material form " + path, base * factor,
+                    type == HazardType.RADIATION ? HazardRegistry.getStackRadiation(stack) : HazardRegistry.getHazardLevel(stack, type));
         }
     }
 
@@ -578,6 +612,541 @@ public final class MaterialGameTests {
 
     private static float legacySquirt(double value) {
         return (float) (Math.sqrt(value + 1 / Math.pow(value + 2, 2)) - 1 / (value + 2));
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "itemHazards")
+    public static void phosphorusHazardsUseActualStacksAndOneHotTooltip(GameTestHelper helper) {
+        var recipe = helper.getLevel().getRecipeManager().byKey(new ResourceLocation(HbmNtm.MOD_ID,
+                "smelting/powder_fire_to_ingot_phosphorus")).orElseThrow();
+        var ingot = recipe.getResultItem(helper.getLevel().registryAccess()).copy();
+        require(ingot.is(ModItems.legacyItem("ingot_phosphorus").get()), "smelting gives white phosphorus");
+        checkPhosphorusHeat(helper, ingot, 5);
+        checkPhosphorusHeat(helper, new ItemStack(ModBlocks.legacyBlock("block_white_phosphorus").get()), 50);
+        checkPhosphorusHeat(helper, new ItemStack(ModItems.legacyItem("crystal_phosphorus").get()), 20);
+        checkPhosphorusHeat(helper, new ItemStack(ModItems.legacyItem("powder_fire").get()), 0);
+        checkPhosphorusHeat(helper, new ItemStack(ModBlocks.legacyBlock("block_red_phosphorus").get()), 0);
+        helper.succeed();
+    }
+
+    private static void checkPhosphorusHeat(GameTestHelper helper, ItemStack stack, int seconds) {
+        var player = helper.makeMockSurvivalPlayer();
+        var entries = HazardRegistry.getHazards(stack);
+        require(entries.size() == (seconds > 0 ? 1 : 0), stack + " hazard entries " + entries);
+        assertNear(stack + " HOT", seconds, HazardRegistry.getHazardLevel(stack, HazardType.HOT));
+        assertNear(stack + " legacy HOT", seconds, com.hbm.hazard.HazardSystem.getHazardLevelFromStack(
+                stack, com.hbm.hazard.HazardRegistry.HOT));
+        var tooltip = new java.util.ArrayList<net.minecraft.network.chat.Component>();
+        com.hbm.ntm.radiation.HazardTooltipUtil.addHazardInformation(stack, tooltip, player);
+        require(tooltip.size() == (seconds > 0 ? 1 : 0) && (seconds == 0 ||
+                        tooltip.get(0).getString().equals("[" + net.minecraft.network.chat.Component.translatable("trait.hot").getString() + "]")),
+                stack + " hot tooltip " + tooltip);
+        player.getInventory().setItem(35, stack.copyWithCount(64));
+        HazardExposureUtil.updatePlayerInventory(player);
+        require(seconds == 0 ? !player.isOnFire() : player.getRemainingFireTicks() == seconds * 20,
+                stack + " heat is independent of count");
+        var drop = new net.minecraft.world.entity.item.ItemEntity(helper.getLevel(), 0, 0, 0, stack.copy());
+        require(!HazardExposureUtil.updateDroppedItem(drop) && !drop.isRemoved() && !drop.isOnFire(),
+                stack + " HOT only ignites the carrier");
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "itemHazards")
+    public static void phosphorusIgnitesAndDamagesThroughPlayerTick(GameTestHelper helper) {
+        var player = helper.makeMockSurvivalPlayer();
+        player.setPos(Vec3.atCenterOf(helper.absolutePos(new BlockPos(3, 3, 3))));
+        player.setNoGravity(true);
+        player.tickCount = 400;
+        var phosphorus = new ItemStack(ModItems.legacyItem("ingot_phosphorus").get());
+        var reacher = new ItemStack(ModItems.legacyItem("reacher").get());
+        var inventory = player.getInventory();
+        require(inventory.add(phosphorus.copy()), "pickup");
+        inventory.setItem(40, reacher);
+        player.tick();
+        require(!player.isOnFire(), "offhand reacher blocks ignition");
+        inventory.setItem(40, ItemStack.EMPTY);
+        float before = player.getHealth();
+        for (int tick = 0; tick < 21; tick++) {
+            player.tick();
+            require(player.isOnFire() && player.getRemainingFireTicks() == 99,
+                    "white phosphorus after player tick " + tick + " fire=" + player.getRemainingFireTicks());
+        }
+        require(player.getHealth() < before, "actual fire damage from carried white phosphorus");
+        inventory.clearContent();
+        player.tick();
+        require(player.getRemainingFireTicks() == 98, "leaving inventory stops refresh");
+        player.clearFire();
+        inventory.setItem(40, phosphorus);
+        player.tick();
+        require(player.isOnFire(), "offhand heat source");
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "itemHazards")
+    public static void hotFuelAndBlindingUseIndependentLevelsAndProtection(GameTestHelper helper) {
+        var rod = new ItemStack(ModItems.legacyItem("rbmk_fuel_ueu").get());
+        ((com.hbm.items.machine.ItemRBMKRod) rod.getItem()).setLegacyDefaultState(rod);
+        var player = helper.makeMockSurvivalPlayer();
+        var hot = net.minecraft.network.chat.Component.translatable("trait.hot").getString();
+        for (double heat : new double[]{100, 100.1, 110, 110.1, 700, 900}) {
+            com.hbm.items.machine.ItemRBMKRod.setHullHeat(rod, heat);
+            int seconds = (int) Math.min(60, Math.ceil((heat - 100) / 10));
+            assertNear("rod heat " + heat, seconds, HazardRegistry.getHazardLevel(rod, HazardType.HOT));
+            var lines = new java.util.ArrayList<net.minecraft.network.chat.Component>();
+            com.hbm.ntm.radiation.HazardTooltipUtil.addHazardInformation(rod, lines, player);
+            require(lines.stream().filter(line -> line.getString().equals("[" + hot + "]")).count()
+                    == (seconds == 0 ? 0 : 1), "rod heat tooltip at " + heat);
+            player.clearFire();
+            HazardExposureUtil.applyHazards(player, rod);
+            require(player.getRemainingFireTicks() == seconds * 20, "rod ignition at " + heat);
+        }
+        player.clearFire();
+        var lead = new ItemStack(ModItems.legacyItem("nugget_pb209").get());
+        var blind = net.minecraft.world.effect.MobEffects.BLINDNESS;
+        player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(ModItems.legacyItem("goggles").get()));
+        HazardExposureUtil.applyHazards(player, lead);
+        require(!player.hasEffect(blind) && player.getRemainingFireTicks() == 20, "goggles block light only, 0.7 s rounds up");
+        player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, ItemStack.EMPTY);
+        player.getInventory().setItem(10, new ItemStack(ModItems.legacyItem("reacher").get()));
+        player.clearFire();
+        HazardExposureUtil.applyHazards(player, lead);
+        require(!player.isOnFire() && player.hasEffect(blind) && player.getEffect(blind).getDuration() == 60,
+                "reacher blocks heat and retains short blindness");
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "itemHazards")
+    public static void phosphorusServerPlayerSyncsFireAndRespectsHotConfig(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = new net.minecraft.server.level.ServerPlayer(level.getServer(), level,
+                new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "hot_carrier"));
+        var fireFlags = new java.util.ArrayList<Boolean>();
+        var wire = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND) {
+            @Override
+            public void send(net.minecraft.network.protocol.Packet<?> packet, net.minecraft.network.PacketSendListener listener) {
+                if (packet instanceof net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket data
+                        && data.id() == player.getId()) {
+                    for (var value : data.packedItems()) {
+                        // Entity.DATA_SHARED_FLAGS_ID is the first synchronized field. Bit 0 renders fire.
+                        if (value.id() == 0 && value.value() instanceof Byte flags) fireFlags.add((flags & 1) != 0);
+                    }
+                }
+            }
+        };
+        player.connection = new net.minecraft.server.network.ServerGamePacketListenerImpl(level.getServer(), wire, player);
+        player.setPos(Vec3.atCenterOf(helper.absolutePos(new BlockPos(3, 3, 3))));
+        player.setNoGravity(true);
+        player.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        var tracker = new net.minecraft.server.level.ServerEntity(level, player, 2, true, ignored -> {});
+        var phosphorus = new ItemStack(ModItems.legacyItem("ingot_phosphorus").get());
+        player.getInventory().setItem(35, phosphorus);
+        var tooltip = new java.util.ArrayList<net.minecraft.network.chat.Component>();
+        com.hbm.ntm.radiation.HazardTooltipUtil.addHazardInformation(phosphorus, tooltip, player);
+        require(tooltip.size() == 1, "heat remains visible even with disableHot");
+        require(!player.getAbilities().invulnerable && !player.isInWaterOrRain(), "dry survival carrier");
+        float before = player.getHealth();
+        boolean disabled = com.hbm.ntm.config.RadiationConfig.hotHazardDisabled();
+        // ServerPlayer.tick handles the 60-tick spawn protection. Its connection invokes doTick separately.
+        for (int tick = 0; tick < 65; tick++) {
+            player.tickCount++;
+            player.tick();
+            player.doTick();
+            tracker.sendChanges();
+            require(player.isOnFire() != disabled, "server HOT at tick " + tick + " fire=" + player.getRemainingFireTicks());
+        }
+        require(fireFlags.contains(true) != disabled, "outgoing vanilla fire flag " + fireFlags);
+        require((player.getHealth() < before) != disabled, "survival fire damage after spawn protection");
+        player.getInventory().clearContent();
+        player.clearFire();
+        player.doTick();
+        tracker.sendChanges();
+        require(disabled || !fireFlags.get(fireFlags.size() - 1), "fire flag clears after removal and extinguishing");
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "itemHazards")
+    public static void phosphorusMaterialTagsRoundTripThroughHazardLibrary(GameTestHelper helper) {
+        for (String name : List.of("ingotWhitePhosphorus", "WhitePhosphorus", "blockWhitePhosphorus",
+                "ingotWatzMud", "WatzMud")) {
+            var tag = com.hbm.ntm.recipe.LegacyOreDictionaryMappings.itemTag(name);
+            var stack = name.startsWith("block") ? new ItemStack(ModBlocks.legacyBlock("block_white_phosphorus").get())
+                    : new ItemStack(ModItems.legacyItem(name.endsWith("Mud") ? "ingot_mud" : "ingot_phosphorus").get());
+            require(stack.is(tag), name + " missing " + tag.location());
+            require(com.hbm.hazard.HazardSystem.oreMap.containsKey(name), name + " missing hazard registration");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "itemHazards")
+    public static void temporaryHazardTagBansDoNotBecomePermanentStackBans(GameTestHelper helper) {
+        var banned = com.hbm.hazard.HazardSystem.dictBlacklist;
+        for (String prefix : List.of("ore", "oreNether")) {
+            for (String material : List.of("Uranium", "Thorium", "Th232", "Thorium232")) {
+                require(banned.contains(prefix + material), "source ore blacklist " + prefix + material);
+            }
+        }
+        var phosphorus = new ItemStack(ModItems.legacyItem("ingot_phosphorus").get(), 3);
+        var key = new com.hbm.inventory.RecipesCommon.ComparableStack(phosphorus).makeSingular();
+        var stacks = com.hbm.hazard.HazardSystem.stackBlacklist;
+        String name = "WhitePhosphorus";
+        require(!banned.contains(name) && !stacks.contains(key), "no initial phosphorus ban");
+        try {
+            require(banned.add(name) && !banned.add(name), "legacy set reports first addition once");
+            require(com.hbm.hazard.HazardSystem.isItemBlacklisted(phosphorus)
+                    && HazardRegistry.getHazards(phosphorus).isEmpty(), "temporary tag blacklist in both APIs");
+            require(!stacks.contains(key), "tag lookup cannot add a permanent stack ban");
+            require(banned.remove(name), "remove temporary tag");
+            assertNear("HOT restored after tag removal", 5, HazardRegistry.getHazardLevel(phosphorus, HazardType.HOT));
+            HazardRegistry.blacklist(phosphorus);
+            banned.add(name);
+            banned.remove(name);
+            require(stacks.contains(key) && HazardRegistry.isBlacklisted(phosphorus.copyWithCount(1)),
+                    "explicit singular stack ban is independent of tag bans");
+        } finally {
+            banned.remove(name);
+            HazardRegistry.unblacklist(phosphorus);
+        }
+        require(!com.hbm.hazard.HazardSystem.isItemBlacklisted(phosphorus), "stack ban removed");
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "itemHazards")
+    public static void legacyHazardMapEditsStayVisibleToInventoryScans(GameTestHelper helper) {
+        var item = net.minecraft.world.item.Items.CARROT;
+        var stack = new ItemStack(item);
+        var map = com.hbm.hazard.HazardSystem.itemMap;
+        require(!map.containsKey(item) && HazardRegistry.getHazards(stack).isEmpty(), "unregistered control item");
+        var one = new com.hbm.hazard.HazardData().addEntry(HazardType.HOT, 1);
+        var two = new com.hbm.hazard.HazardData().addEntry(HazardType.HOT, 2);
+        try {
+            require(map.putIfAbsent(item, one) == null && map.putIfAbsent(item, two) == one, "conditional insert");
+            assertNear("putIfAbsent reaches registry", 1, HazardRegistry.getHazardLevel(stack, HazardType.HOT));
+            require(map.replace(item, one, two), "conditional replacement");
+            assertNear("replace reaches registry", 2, HazardRegistry.getHazardLevel(stack, HazardType.HOT));
+            require(map.replace(item, one) == two && map.remove(item, one), "replace and conditional remove");
+            require(HazardRegistry.getHazards(stack).isEmpty(), "conditional remove reaches registry");
+            map.computeIfAbsent(item, key -> one);
+            map.computeIfPresent(item, (key, current) -> two);
+            var player = helper.makeMockSurvivalPlayer();
+            player.getInventory().setItem(9, stack);
+            HazardExposureUtil.updatePlayerInventory(player);
+            require(player.getRemainingFireTicks() == 40, "compute changes real exposure");
+            map.merge(item, one, (current, added) -> added);
+            assertNear("merge reaches registry", 1, HazardRegistry.getHazardLevel(stack, HazardType.HOT));
+            map.replaceAll((key, current) -> key == item ? two : current);
+            assertNear("bulk replacement reaches registry", 2, HazardRegistry.getHazardLevel(stack, HazardType.HOT));
+            map.compute(item, (key, current) -> null);
+            require(HazardRegistry.getHazards(stack).isEmpty(), "compute removal reaches registry");
+        } finally {
+            HazardRegistry.remove(item);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "energy_workspace", batch = "itemHazards")
+    public static void wetCarriersAndBurningDropsUseTheirOwnHazardTriggers(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(12, 10, 12));
+        var wet = Vec3.atCenterOf(pos);
+        var dry = wet.add(8, 0, 0);
+        var player = helper.makeMockSurvivalPlayer();
+        var phosphorus = new ItemStack(ModItems.legacyItem("ingot_phosphorus").get());
+        var lithium = new ItemStack(ModItems.legacyItem("nugget_lithium").get(), 4);
+        var powder = new ItemStack(net.minecraft.world.item.Items.GUNPOWDER, 3);
+        var inventory = player.getInventory();
+        var previous = level.getBlockState(pos);
+        try {
+            level.setBlockAndUpdate(pos, net.minecraft.world.level.block.Blocks.WATER.defaultBlockState());
+            player.setPos(wet);
+            player.setNoGravity(true);
+            player.tick();
+            require(player.isInWater(), "water contact before inventory scan");
+            inventory.setItem(8, phosphorus);
+            inventory.setItem(9, lithium.copy());
+            HazardExposureUtil.updatePlayerInventory(player);
+            require(!player.isOnFire() && inventory.getItem(8) == phosphorus, "water blocks HOT without consuming the stack");
+            require(inventory.getItem(9).isEmpty(), "wet carrier consumes the whole hydroactive stack");
+            var wetDrop = new net.minecraft.world.entity.item.ItemEntity(level, wet.x, wet.y, wet.z, lithium.copy());
+            require(HazardExposureUtil.updateDroppedItem(wetDrop) && wetDrop.isRemoved()
+                    && !HazardExposureUtil.updateDroppedItem(wetDrop), "fresh drop in water reacts exactly once");
+            player.setPos(dry);
+            inventory.clearContent();
+            player.tick();
+            require(!player.isInWaterOrRain(), "dry carrier");
+            inventory.setItem(8, powder.copy());
+            inventory.setItem(9, lithium.copy());
+            HazardExposureUtil.updatePlayerInventory(player);
+            require(inventory.getItem(8).getCount() == 3 && inventory.getItem(9).getCount() == 4, "dry unlit stacks are stable");
+            inventory.setItem(0, phosphorus);
+            HazardExposureUtil.updatePlayerInventory(player);
+            require(player.isOnFire() && inventory.getItem(8).isEmpty() && inventory.getItem(9).getCount() == 4,
+                    "HOT can trigger a later explosive stack without consuming dry lithium");
+            var drop = new net.minecraft.world.entity.item.ItemEntity(level, dry.x, dry.y, dry.z, powder.copy());
+            require(!HazardExposureUtil.updateDroppedItem(drop) && !drop.isRemoved(), "unlit drop is stable");
+            drop.setSecondsOnFire(2);
+            require(HazardExposureUtil.updateDroppedItem(drop) && drop.isRemoved()
+                    && !HazardExposureUtil.updateDroppedItem(drop), "burning drop reacts once");
+            var cow = net.minecraft.world.entity.EntityType.COW.create(level);
+            cow.setPos(dry);
+            cow.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, phosphorus.copy());
+            HazardExposureUtil.updateLivingInventory(cow);
+            require(cow.getRemainingFireTicks() == 100, "non-player main hand heat");
+        } finally {
+            level.setBlockAndUpdate(pos, previous);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "itemHazards")
+    public static void hazardTagMutexFollowsRegistrationAcrossBothAPIs(GameTestHelper helper) {
+        var oak = net.minecraft.tags.ItemTags.OAK_LOGS;
+        var logs = net.minecraft.tags.ItemTags.LOGS;
+        var stack = new ItemStack(net.minecraft.world.item.Items.OAK_LOG);
+        require(stack.is(oak) && stack.is(logs) && HazardRegistry.getHazards(stack).isEmpty(), "dual-tag control");
+        var hot = new com.hbm.hazard.HazardData().setMutex(1).addEntry(HazardType.HOT, 5);
+        var other = new com.hbm.hazard.HazardData().setMutex(1).addEntry(HazardType.BLINDING, 20);
+        try {
+            for (boolean hotFirst : new boolean[]{true, false}) {
+                if (hotFirst) HazardRegistry.registerTag(oak, hot);
+                com.hbm.hazard.HazardSystem.oreMap.put("logWood", other);
+                if (!hotFirst) HazardRegistry.registerTag(oak, hot);
+                HazardRegistry.registerTag(oak, hot);
+                var entries = HazardRegistry.getHazards(stack);
+                require(entries.size() == 1 && entries.get(0).type() == (hotFirst ? HazardType.HOT : HazardType.BLINDING),
+                        "first registered tag wins mutex, hotFirst=" + hotFirst + " entries=" + entries);
+                var player = helper.makeMockSurvivalPlayer();
+                player.getInventory().setItem(9, stack);
+                HazardExposureUtil.updatePlayerInventory(player);
+                require(player.isOnFire() == hotFirst, "carrier and tag order agree");
+                require(com.hbm.hazard.HazardSystem.oreMap.remove("logWood") == other, "remove legacy entry");
+                require(HazardRegistry.removeTag(oak) == hot, "remove tag entry");
+            }
+        } finally {
+            HazardRegistry.removeTag(oak);
+            HazardRegistry.removeTag(logs);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "itemHazardPerformance")
+    public static void inventoryHazardsOnRepeatedSurvivalScans(GameTestHelper helper) {
+        var player = helper.makeMockSurvivalPlayer();
+        var inventory = player.getInventory();
+        var phosphorus = new ItemStack(ModItems.legacyItem("ingot_phosphorus").get());
+        var contents = new ItemStack[24];
+        java.util.Arrays.setAll(contents, i -> new ItemStack(net.minecraft.world.item.Items.COBBLESTONE, 64));
+        contents[23] = phosphorus.copy();
+        var box = new ItemStack(ModItems.TOOLBOX.get());
+        HbmItemStackUtil.setStacksToNbt(box, contents, false);
+        var outer = new ItemStack(ModItems.TOOLBOX.get());
+        HbmItemStackUtil.setStacksToNbt(outer, new ItemStack[]{box}, false);
+        var crate = com.hbm.ntm.blockentity.StorageCrateBlockEntity.create(BlockPos.ZERO,
+                ModBlocks.CRATE_DESH.get().defaultBlockState());
+        crate.getItems().setStackInSlot(103, phosphorus.copy());
+        var bean = java.lang.management.ManagementFactory.getThreadMXBean();
+        var threads = bean instanceof com.sun.management.ThreadMXBean allocation
+                && allocation.isThreadAllocatedMemorySupported() && allocation.isThreadAllocatedMemoryEnabled()
+                ? allocation : null;
+        for (String profile : List.of("empty", "ordinary", "oneHot", "allHot", "nested", "crate")) {
+            inventory.clearContent();
+            if (!profile.equals("empty")) {
+                for (int slot = 0; slot < 36; slot++) {
+                    inventory.setItem(slot, profile.equals("allHot") ? phosphorus.copy()
+                            : new ItemStack(slot % 2 == 0 ? net.minecraft.world.item.Items.OAK_LOG : net.minecraft.world.item.Items.COBBLESTONE, 64));
+                }
+            }
+            if (profile.equals("oneHot")) inventory.setItem(35, phosphorus.copy());
+            if (profile.equals("nested")) inventory.setItem(35, outer);
+            if (profile.equals("crate")) inventory.setItem(35, crate.createDroppedStack());
+            int scans = 512;
+            long[] times = new long[7], bytes = new long[7];
+            for (int sample = -6; sample < times.length; sample++) {
+                player.clearFire();
+                long allocated = threads == null ? 0 : threads.getCurrentThreadAllocatedBytes();
+                long start = System.nanoTime();
+                for (int i = 0; i < scans; i++) HazardExposureUtil.updatePlayerInventory(player);
+                long elapsed = System.nanoTime() - start;
+                if (sample >= 0) {
+                    times[sample] = elapsed / scans;
+                    bytes[sample] = threads == null ? -1 : (threads.getCurrentThreadAllocatedBytes() - allocated) / scans;
+                }
+                require(player.isOnFire() == (profile.equals("oneHot") || profile.equals("allHot")),
+                        profile + " heat after repeated scans");
+            }
+            java.util.Arrays.sort(times);
+            java.util.Arrays.sort(bytes);
+            HbmNtm.LOGGER.info("Inventory hazard checks {} median ns/scan={} allocated bytes/scan={}",
+                    profile, times[times.length / 2], bytes[bytes.length / 2]);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "itemHazards")
+    public static void hazardMembershipReloadsWhileStackDataStaysLive(GameTestHelper helper) {
+        var item = net.minecraft.world.item.Items.SNOWBALL;
+        var stack = new ItemStack(item, 4);
+        var holder = item.builtInRegistryHolder();
+        var original = holder.tags().toList();
+        var server = new net.minecraftforge.event.TagsUpdatedEvent(helper.getLevel().registryAccess(), false, false);
+        var client = new net.minecraftforge.event.TagsUpdatedEvent(helper.getLevel().registryAccess(), true, false);
+        var hot = com.hbm.ntm.recipe.LegacyOreDictionaryMappings.itemTag("ingotWhitePhosphorus");
+        var ore = com.hbm.ntm.recipe.LegacyOreDictionaryMappings.itemTag("oreNetherUranium");
+        try {
+            require(HazardRegistry.getHazards(stack).isEmpty(), "untagged control");
+            holder.bindTags(List.of(hot));
+            com.hbm.ntm.event.CommonForgeEvents.onHazardTagsUpdated(server);
+            assertNear("new server tag", 5, HazardRegistry.getHazardLevel(stack, HazardType.HOT));
+            stack.getOrCreateTag().putFloat("hfrHazRadiation", 1.5F);
+            assertNear("new radiation NBT", 6, HazardRegistry.getStackRadiation(stack));
+            stack.setCount(2);
+            stack.getOrCreateTag().putFloat("hfrHazRadiation", 4);
+            assertNear("changed count and NBT", 8, HazardRegistry.getStackRadiation(stack));
+            holder.bindTags(List.of(ore, hot));
+            com.hbm.ntm.event.CommonForgeEvents.onHazardTagsUpdated(client);
+            require(com.hbm.hazard.HazardSystem.isItemBlacklisted(stack) && HazardRegistry.getHazards(stack).isEmpty(),
+                    "remote tag update includes nether-only uranium blacklist");
+            holder.bindTags(original);
+            com.hbm.ntm.event.CommonForgeEvents.onHazardTagsUpdated(server);
+            require(!com.hbm.hazard.HazardSystem.isItemBlacklisted(stack), "removed blacklist on reload");
+            assertNear("removed heat tag", 0, HazardRegistry.getHazardLevel(stack, HazardType.HOT));
+            assertNear("transformer still sees current data", 8, HazardRegistry.getStackRadiation(stack));
+        } finally {
+            holder.bindTags(original);
+            com.hbm.ntm.event.CommonForgeEvents.onHazardTagsUpdated(server);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "itemHazards")
+    public static void legacyHazardAliasesSupportIteratorRemoval(GameTestHelper helper) {
+        var map = com.hbm.hazard.HazardSystem.oreMap;
+        var bans = com.hbm.hazard.HazardSystem.dictBlacklist;
+        String nugget = "nuggetHazardTest";
+        String tiny = "tinyHazardTest";
+        var data = new com.hbm.hazard.HazardData().addEntry(HazardType.HOT, 1);
+        try {
+            map.put(nugget, data);
+            require(map.get(tiny) == data, "two source names share a tag");
+            map.replaceAll((key, current) -> (nugget.equals(key) || tiny.equals(key))
+                    ? new com.hbm.hazard.HazardData().addEntry(HazardType.HOT, current.entries().get(0).level() + 1)
+                    : current);
+            require(map.get(tiny) == map.get(nugget), "bulk replacement preserves alias identity");
+            assertNear("bulk operation only increments once", 2, map.get(nugget).entries().get(0).level());
+            map.replaceAll((key, current) -> tiny.equals(key) ? data : current);
+            require(map.get(nugget) == data, "unchanged alias does not undo a replacement");
+            map.keySet().removeIf(nugget::equals);
+            require(!map.containsKey(tiny) && !map.containsKey(nugget), "key removal also retires the alias");
+            bans.add(tiny);
+            require(bans.contains(nugget), "tag ban covers the alias");
+            bans.removeIf(nugget::equals);
+            require(!bans.contains(nugget) && !bans.contains(tiny), "iterator clears both tag names");
+        } finally {
+            bans.remove(nugget);
+            map.remove(nugget);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "itemHazards")
+    public static void conflictingMaterialTagsUseSourceOrder(GameTestHelper helper) {
+        var stack = new ItemStack(net.minecraft.world.item.Items.SNOWBALL);
+        var holder = stack.getItem().builtInRegistryHolder();
+        var original = holder.tags().toList();
+        var hot = com.hbm.ntm.recipe.LegacyOreDictionaryMappings.itemTag("ingotWhitePhosphorus");
+        var later = com.hbm.ntm.recipe.LegacyOreDictionaryMappings.itemTag("ingotStrontium");
+        var earlier = com.hbm.ntm.recipe.LegacyOreDictionaryMappings.itemTag("ingotLithium");
+        var event = new net.minecraftforge.event.TagsUpdatedEvent(helper.getLevel().registryAccess(), false, false);
+        // Check the real datapack first, then force both conflicts on a control item.
+        var phosphorus = new ItemStack(ModItems.legacyItem("ingot_phosphorus").get());
+        checkReactiveMaterialPriority(helper, phosphorus, phosphorus.is(earlier));
+        try {
+            holder.bindTags(List.of(later, hot));
+            com.hbm.ntm.event.CommonForgeEvents.onHazardTagsUpdated(event);
+            checkReactiveMaterialPriority(helper, stack, false);
+            holder.bindTags(List.of(hot, earlier));
+            com.hbm.ntm.event.CommonForgeEvents.onHazardTagsUpdated(event);
+            checkReactiveMaterialPriority(helper, stack, true);
+        } finally {
+            holder.bindTags(original);
+            com.hbm.ntm.event.CommonForgeEvents.onHazardTagsUpdated(event);
+        }
+        helper.succeed();
+    }
+
+    private static void checkReactiveMaterialPriority(GameTestHelper helper, ItemStack stack, boolean lithiumFirst) {
+        assertNear(stack + " P_WHITE before SR", lithiumFirst ? 0 : 5, HazardRegistry.getHazardLevel(stack, HazardType.HOT));
+        assertNear(stack + " LI before P_WHITE", lithiumFirst ? 1 : 0, HazardRegistry.getHazardLevel(stack, HazardType.HYDROACTIVE));
+        var player = helper.makeMockSurvivalPlayer();
+        var tooltip = new java.util.ArrayList<net.minecraft.network.chat.Component>();
+        com.hbm.ntm.radiation.HazardTooltipUtil.addHazardInformation(stack, tooltip, player);
+        var trait = net.minecraft.network.chat.Component.translatable(lithiumFirst ? "trait.hydro" : "trait.hot");
+        require(tooltip.size() == 1 && tooltip.get(0).getString().equals("[" + trait.getString() + "]"),
+                stack + " expected only " + trait + ", got " + tooltip);
+        player.getInventory().setItem(35, stack.copy());
+        HazardExposureUtil.updatePlayerInventory(player);
+        require(player.isOnFire() == (!lithiumFirst && !com.hbm.ntm.config.RadiationConfig.hotHazardDisabled()),
+                stack + " dry carrier with " + trait + " fire=" + player.getRemainingFireTicks());
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "itemHazards")
+    public static void exactStackAndTransformerHazardsRemainLive(GameTestHelper helper) {
+        var waste = new ItemStack(ModItems.legacyItem("waste_uranium").get());
+        for (int damage : new int[]{0, 1, 0}) {
+            waste.setDamageValue(damage);
+            assertNear("spent fuel heat " + damage, damage == 0 ? 0 : 5,
+                    HazardRegistry.getHazardLevel(waste, HazardType.HOT));
+            assertNear("spent fuel radiation " + damage, damage == 0 ? 5.625F : 75,
+                    HazardRegistry.getStackRadiation(waste));
+        }
+        var item = net.minecraft.world.item.Items.OAK_LOG;
+        var stack = new ItemStack(item);
+        var tag = net.minecraft.tags.ItemTags.OAK_LOGS;
+        var tagData = new com.hbm.hazard.HazardData().setMutex(1).addEntry(HazardType.HOT, 3);
+        var itemData = new com.hbm.hazard.HazardData().setMutex(1).addEntry(HazardType.HOT, 5, true);
+        var exact = new com.hbm.hazard.HazardData().addEntry(HazardType.HOT, 7);
+        var hook = new com.hbm.ntm.radiation.HazardTransformer() {
+            @Override
+            public void transformPre(ItemStack input, List<com.hbm.ntm.radiation.HazardEntry> entries) {
+                if (input == stack) entries.add(new com.hbm.ntm.radiation.HazardEntry(HazardType.HOT, 1));
+            }
+            @Override
+            public void transformPost(ItemStack input, List<com.hbm.ntm.radiation.HazardEntry> entries) {
+                if (input == stack) entries.add(new com.hbm.ntm.radiation.HazardEntry(HazardType.HOT, input.getCount()));
+            }
+        };
+        require(HazardRegistry.getHazards(stack).isEmpty(), "untouched log");
+        try {
+            HazardRegistry.registerTag(tag, tagData);
+            HazardRegistry.register(item, itemData);
+            HazardRegistry.registerStack(stack, exact);
+            HazardRegistry.registerTransformer(hook);
+            assertNear("override clears entries but preserves tag mutex, exact stack follows", 7,
+                    HazardRegistry.getHazardLevel(stack, HazardType.HOT));
+            assertNear("surviving exact and post entries", 8, HazardRegistry.getTotalHazardLevel(stack, HazardType.HOT));
+            itemData.setOverrides(false);
+            tagData.addEntry(HazardType.HOT, 2);
+            stack.setCount(4);
+            assertNear("pre, live tag, exact and dynamic post entries", 17,
+                    HazardRegistry.getTotalHazardLevel(stack, HazardType.HOT));
+            assertNear("legacy returns first entry", 1, com.hbm.hazard.HazardSystem.getHazardLevelFromStack(
+                    stack, com.hbm.hazard.HazardRegistry.HOT));
+            HazardRegistry.unregisterTransformer(hook);
+            assertNear("hook removal is immediate", 12, HazardRegistry.getTotalHazardLevel(stack, HazardType.HOT));
+            require(HazardRegistry.removeStack(stack) == exact, "exact stack ignores count");
+            require(!com.hbm.hazard.HazardSystem.stackMap.containsKey(
+                    new com.hbm.inventory.RecipesCommon.ComparableStack(stack).makeSingular()),
+                    "modern removal also retires the singular mirrored stack");
+            assertNear("exact removal", 5, HazardRegistry.getTotalHazardLevel(stack, HazardType.HOT));
+            HazardRegistry.registerStack(stack, exact);
+            var key = new com.hbm.inventory.RecipesCommon.ComparableStack(stack).makeSingular();
+            require(com.hbm.hazard.HazardSystem.stackMap.remove(key) == exact, "legacy removal after large stack registration");
+            assertNear("legacy removal is live", 5, HazardRegistry.getTotalHazardLevel(stack, HazardType.HOT));
+        } finally {
+            HazardRegistry.unregisterTransformer(hook);
+            HazardRegistry.removeStack(stack);
+            HazardRegistry.remove(item);
+            HazardRegistry.removeTag(tag);
+        }
+        helper.succeed();
     }
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "materialLibrary")
@@ -649,8 +1218,8 @@ public final class MaterialGameTests {
         // ItemEnergy handles Forge FakePlayer separately. Exercise the ordinary survival path.
         var player = helper.makeMockSurvivalPlayer();
         var level = helper.getLevel();
-        var finish = net.minecraft.world.entity.LivingEntity.class.getDeclaredMethod("completeUsingItem");
-        finish.setAccessible(true);
+        var finish = net.minecraftforge.fml.util.ObfuscationReflectionHelper.findMethod(
+                net.minecraft.world.entity.LivingEntity.class, "m_8095_"); // completeUsingItem
         record Intake(Item item, int dose, boolean bypass) {}
         var consumables = List.of(new Intake(ModItems.BOTTLE_NUKA.get(), 5, true),
                 new Intake(ModItems.BOTTLE_CHERRY.get(), 5, true), new Intake(ModItems.BOTTLE_QUANTUM.get(), 15, true),

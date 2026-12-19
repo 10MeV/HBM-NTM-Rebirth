@@ -1,5 +1,5 @@
-// Only filter Player.hurtArmor's ordinary wear. Player.hurtHelmet and direct
-// item damage are separate effects. The original Inventory call stays in place.
+// Only filter Player.hurtArmor's ordinary wear. Module recovery also covers
+// helmet damage and direct wear, without changing any durability decisions.
 function initializeCoreMod() {
     var ASMAPI = Java.type('net.minecraftforge.coremod.api.ASMAPI');
     var Opcodes = Java.type('org.objectweb.asm.Opcodes');
@@ -7,6 +7,32 @@ function initializeCoreMod() {
     var VarInsnNode = Java.type('org.objectweb.asm.tree.VarInsnNode');
     var MethodInsnNode = Java.type('org.objectweb.asm.tree.MethodInsnNode');
     return {
+        recoverBrokenArmorMods: {
+            target: {type: 'METHOD', class: 'net.minecraft.world.item.ItemStack',
+                methodName: ASMAPI.mapMethod('m_41622_'),
+                methodDesc: '(ILnet/minecraft/world/entity/LivingEntity;Ljava/util/function/Consumer;)V'},
+            transformer: function(method) {
+                // After Forge damageItem, Unbreaking and the break callback, the
+                // stack still identifies its armor item until shrink(1).
+                var shrink = null;
+                for (var node = method.instructions.getFirst(); node != null; node = node.getNext()) {
+                    if (node.getOpcode() == Opcodes.INVOKEVIRTUAL
+                            && node.owner == 'net/minecraft/world/item/ItemStack'
+                            && node.name == ASMAPI.mapMethod('m_41774_') && node.desc == '(I)V') {
+                        if (shrink != null) throw new Error('Multiple shrink calls in ItemStack.hurtAndBreak');
+                        shrink = node;
+                    }
+                }
+                if (shrink == null) throw new Error('Missing shrink call in ItemStack.hurtAndBreak');
+                var hook = new InsnList();
+                hook.add(new VarInsnNode(Opcodes.ALOAD, 0));
+                hook.add(new VarInsnNode(Opcodes.ALOAD, 2));
+                hook.add(new MethodInsnNode(Opcodes.INVOKESTATIC, 'com/hbm/ntm/armor/ArmorModHandler',
+                    'returnModsOnBreak', '(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/LivingEntity;)V', false));
+                method.instructions.insertBefore(shrink, hook);
+                return method;
+            }
+        },
         deferHbmArmorWear: {
             target: {type: 'METHOD', class: 'net.minecraft.world.entity.player.Player',
                 methodName: ASMAPI.mapMethod('m_6472_'),

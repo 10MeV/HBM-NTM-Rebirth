@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "C": {
+      "tag": "forge:pipes/dura_steel"
+    },
+    "G": {
+      "tag": "forge:plates/saturnite"
+    },
+    "T": {
+      "item": "hbm_ntm_rebirth:gas_empty"
+    }
+  },
+  "pattern": [
+    " C ",
+    "GTG"
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:jetpack_part_tank_jetfuel"
+  },
+  "show_notification": true
+}

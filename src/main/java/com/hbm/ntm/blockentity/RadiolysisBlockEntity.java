@@ -10,6 +10,7 @@ import com.hbm.ntm.energy.HbmEnergyProvider;
 import com.hbm.ntm.energy.HbmEnergyUtil;
 import com.hbm.ntm.energy.HbmEnergyUtil.EnergyPort;
 import com.hbm.ntm.fluid.FluidType;
+import com.hbm.ntm.fluid.HbmFluidPortLayouts;
 import com.hbm.ntm.fluid.HbmFluidSideMode;
 import com.hbm.ntm.fluid.HbmFluidStack;
 import com.hbm.ntm.fluid.HbmFluidTank;
@@ -69,6 +70,7 @@ public class RadiolysisBlockEntity extends HbmFluidBlockEntity
 
     public static final long MAX_POWER = 1_000_000L;
     private static final int TANK_CAPACITY = 2_000;
+    private static final List<FluidPort> FLUID_PORTS = HbmFluidPortLayouts.cardinal(2);
     private static final String TAG_INVENTORY = "Inventory";
     private static final String TAG_POWER = "power";
     private static final String TAG_HEAT = "heat";
@@ -252,7 +254,7 @@ public class RadiolysisBlockEntity extends HbmFluidBlockEntity
 
     @Override
     protected Iterable<FluidPort> getFluidPorts() {
-        return fluidPorts();
+        return FLUID_PORTS;
     }
 
     @Override
@@ -379,12 +381,6 @@ public class RadiolysisBlockEntity extends HbmFluidBlockEntity
         }
 
         refreshTrackedTransceiverFluidPorts(getReceivingTanks(), getSendingTanks(), this);
-        if (outputTank1.getFill() > 0) {
-            tryProvideFluidToPorts(outputTank1.getTankType(), outputTank1.getPressure(), this);
-        }
-        if (outputTank2.getFill() > 0) {
-            tryProvideFluidToPorts(outputTank2.getTankType(), outputTank2.getPressure(), this);
-        }
         if (power > 0L) {
             HbmEnergyUtil.tryProvideToPorts(level, pos, energyPorts(), this);
         }
@@ -484,14 +480,6 @@ public class RadiolysisBlockEntity extends HbmFluidBlockEntity
         }
         ResourceLocation id = ForgeRegistries.ITEMS.getKey(stack.getItem());
         return id != null && id.getPath().startsWith("pellet_rtg_depleted");
-    }
-
-    private static List<FluidPort> fluidPorts() {
-        return List.of(
-                FluidPort.of(2, 0, 0, Direction.EAST),
-                FluidPort.of(-2, 0, 0, Direction.WEST),
-                FluidPort.of(0, 0, 2, Direction.SOUTH),
-                FluidPort.of(0, 0, -2, Direction.NORTH));
     }
 
     private static List<EnergyPort> energyPorts() {

@@ -242,8 +242,9 @@ public final class ArcWelderLifecycleGameTests {
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "welderColdReload", timeoutTicks = 1600)
     public static void arcWelderAcrossChunkBoundaryResumesAfterNaturalUnload(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        var anchor = helper.absolutePos(new BlockPos(375200, 150, 145600));
-        var pos = new BlockPos((anchor.getX() & ~15) + 14, anchor.getY(), (anchor.getZ() & ~15) + 8);
+        // Remote border fixtures are outside the cleared GameTest area. Keep them above generated terrain.
+        var anchor = helper.absolutePos(new BlockPos(375200, 0, 145600));
+        var pos = new BlockPos((anchor.getX() & ~15) + 14, level.getMaxBuildHeight() - 32, (anchor.getZ() & ~15) + 8);
         var chunk = new ChunkPos(pos);
         var cable = pos.east(2);
         var pipe = pos.south(2);
@@ -311,8 +312,8 @@ public final class ArcWelderLifecycleGameTests {
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "welderBorderDetach", timeoutTicks = 700)
     public static void arcWelderFluidDetachAtLoadedBorderNeverRequestsMissingChunk(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        var anchor = helper.absolutePos(new BlockPos(376224, 150, 145600));
-        var pos = new BlockPos((anchor.getX() & ~15) + 14, anchor.getY(), (anchor.getZ() & ~15) + 8);
+        var anchor = helper.absolutePos(new BlockPos(376224, 0, 145600));
+        var pos = new BlockPos((anchor.getX() & ~15) + 14, level.getMaxBuildHeight() - 32, (anchor.getZ() & ~15) + 8);
         var chunk = new ChunkPos(pos);
         var pipe = pos.east(2);
         var cable = pos.east(2).south();
@@ -453,8 +454,8 @@ public final class ArcWelderLifecycleGameTests {
 
     private static void withWestBorder(GameTestHelper helper, int x, Block device, Consumer<BlockPos> check) {
         var level = helper.getLevel();
-        var anchor = helper.absolutePos(new BlockPos(x, 150, 145600));
-        var pos = new BlockPos((anchor.getX() & ~15) + 1, anchor.getY(), (anchor.getZ() & ~15) + 8);
+        var anchor = helper.absolutePos(new BlockPos(x, 0, 145600));
+        var pos = new BlockPos((anchor.getX() & ~15) + 1, level.getMaxBuildHeight() - 32, (anchor.getZ() & ~15) + 8);
         var edge = pos.west().north();
         var chunk = new ChunkPos(pos);
         // Keep the entire machine just inside the loaded area. Its west side faces a missing chunk.
@@ -476,6 +477,7 @@ public final class ArcWelderLifecycleGameTests {
             if (level.getChunkSource().getChunkNow(chunk.x - 1, chunk.z) != null) return;
             try {
                 helper.assertTrue(level.getChunkSource().getChunkNow(chunk.x, chunk.z) != null
+                        && host != null && proxy != null
                         && level.getBlockEntity(pos) == host && level.getBlockEntity(pos.west()) == proxy,
                         "the complete welder remains on the loaded side");
                 check.accept(edge);

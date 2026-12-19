@@ -12,28 +12,32 @@ import net.minecraft.core.Direction;
  * 1.7.10 DirPos-style fluid port layout helpers.
  */
 public final class HbmFluidPortLayouts {
+    // The legacy sender and receiver APIs request these immutable layouts per call.
+    private static final List<FluidPort> ADJACENT = createAdjacentPorts();
+    private static final List<FluidPort> HORIZONTAL = List.of(
+            adjacent(Direction.EAST), adjacent(Direction.WEST), adjacent(Direction.SOUTH), adjacent(Direction.NORTH));
+
     private HbmFluidPortLayouts() {
     }
 
     public static FluidPort adjacent(Direction direction) {
-        Objects.requireNonNull(direction, "direction");
-        return new FluidPort(new BlockPos(direction.getStepX(), direction.getStepY(), direction.getStepZ()), direction);
+        return ADJACENT.get(Objects.requireNonNull(direction, "direction").ordinal());
     }
 
-    public static List<FluidPort> allAdjacent() {
+    private static List<FluidPort> createAdjacentPorts() {
         List<FluidPort> ports = new ArrayList<>();
         for (Direction direction : Direction.values()) {
-            ports.add(adjacent(direction));
+            ports.add(FluidPort.of(direction.getStepX(), direction.getStepY(), direction.getStepZ(), direction));
         }
         return List.copyOf(ports);
     }
 
+    public static List<FluidPort> allAdjacent() {
+        return ADJACENT;
+    }
+
     public static List<FluidPort> horizontalAdjacent() {
-        return List.of(
-                adjacent(Direction.EAST),
-                adjacent(Direction.WEST),
-                adjacent(Direction.SOUTH),
-                adjacent(Direction.NORTH));
+        return HORIZONTAL;
     }
 
     public static List<FluidPort> cardinal(int radius) {

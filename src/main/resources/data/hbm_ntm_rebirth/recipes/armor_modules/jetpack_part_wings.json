@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "A": {
+      "tag": "forge:welded_plates/aluminium"
+    },
+    "E": {
+      "tag": "forge:gun_mechanisms/gunmetal"
+    },
+    "M": {
+      "item": "hbm_ntm_rebirth:motor"
+    }
+  },
+  "pattern": [
+    "A A",
+    "AEA",
+    "M M"
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:jetpack_part_wings"
+  },
+  "show_notification": true
+}

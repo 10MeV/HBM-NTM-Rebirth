@@ -28,7 +28,11 @@ public final class HbmKeybinds {
         GUN_PRIMARY,
         GUN_SECONDARY,
         GUN_TERTIARY,
-        RELOAD;
+        RELOAD,
+        CYCLE_JETPACK,
+        THROTTLE_UP_JETPACK,
+        THROTTLE_DOWN_JETPACK,
+        GUN_JETPACK;
 
         public HbmKeybind toModern() {
             return HbmKeybind.values()[ordinal()];

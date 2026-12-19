@@ -2740,5 +2740,17 @@
         "stream": false
       }
     ]
+  },
+  "weapon.fire.jetpack_lmg": {
+    "subtitle": "subtitles.hbm_ntm_rebirth.weapon.fire.jetpack_lmg",
+    "sounds": [
+      "hbm_ntm_rebirth:weapon/fire/jetpack_lmg"
+    ]
+  },
+  "weapon.fire.jetpack_hmg": {
+    "subtitle": "subtitles.hbm_ntm_rebirth.weapon.fire.jetpack_hmg",
+    "sounds": [
+      "hbm_ntm_rebirth:weapon/fire/jetpack_hmg"
+    ]
   }
 }

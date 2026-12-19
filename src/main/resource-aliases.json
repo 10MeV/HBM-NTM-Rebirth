@@ -13072,6 +13072,13 @@
       ]
     },
     {
+      "source": "assets/hbm_ntm_rebirth/textures/block/tank/tank_brine.png",
+      "sha256": "914e8e6ab8d9e33353ded482936e48fe1e0f33ac3019680168cc209cc0a9a3ae",
+      "aliases": [
+        "assets/hbm_ntm_rebirth/textures/models/tank/tank_brine.png"
+      ]
+    },
+    {
       "source": "assets/hbm_ntm_rebirth/textures/block/tank/tank_carbondioxide.png",
       "sha256": "e29b2ede4e183cb59d34499681d6a9ab6ed4ef74d00678255708cfea12538491",
       "aliases": [
@@ -13646,6 +13653,13 @@
       ]
     },
     {
+      "source": "assets/hbm_ntm_rebirth/textures/block/tank/tank_photoresist.png",
+      "sha256": "d6ae66ec225c71f3030a19e190f301a9dae7db1a58d4a861c2054cf82478af42",
+      "aliases": [
+        "assets/hbm_ntm_rebirth/textures/models/tank/tank_photoresist.png"
+      ]
+    },
+    {
       "source": "assets/hbm_ntm_rebirth/textures/block/tank/tank_puf6.png",
       "sha256": "cb70c5127ab7b16d166a8741245a6210243717cb08207aeae44720fde7d6f740",
       "aliases": [
@@ -13811,6 +13825,13 @@
       "sha256": "8ca4c15912c399bcfbbc2f1329fc98923d7c7cd26fbbd7ea7f23401027b02d23",
       "aliases": [
         "assets/hbm_ntm_rebirth/textures/models/tank/tank_ultrahotsteam.png"
+      ]
+    },
+    {
+      "source": "assets/hbm_ntm_rebirth/textures/block/tank/tank_ultrapure_water.png",
+      "sha256": "c12b7a75974ba2792e61c45809d83cef14dad0343a428a2e87665f6c1e43d1f9",
+      "aliases": [
+        "assets/hbm_ntm_rebirth/textures/models/tank/tank_ultrapure_water.png"
       ]
     },
     {

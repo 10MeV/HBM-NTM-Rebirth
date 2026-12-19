@@ -162,19 +162,6 @@ final class LegacyWorkbenchAuditRepairs {
         fuelMixes(consumer);
         parts(consumer);
         rods(consumer);
-        // ConsumableRecipes.java:127-128 coexist with :130-131's bismuth/bromine variants.
-        ShapelessRecipeBuilder.shapeless(RecipeCategory.FOOD, item("siox"), 8)
-                .requires(ItemTags.create(new ResourceLocation("forge", "dusts/coal")))
-                .requires(ItemTags.create(new ResourceLocation("forge", "dusts/asbestos")))
-                .requires(ItemTags.create(new ResourceLocation("forge", "nuggets/gold")))
-                .unlockedBy("has_gold", InventoryChangeTrigger.TriggerInstance.hasItems(Items.GOLD_NUGGET))
-                .save(consumer, id("consumables/siox_from_gold"));
-        ShapelessRecipeBuilder.shapeless(RecipeCategory.FOOD, item("xanax"))
-                .requires(ItemTags.create(new ResourceLocation("forge", "dusts/coal")))
-                .requires(ItemTags.create(new ResourceLocation("forge", "dusts/saltpeter")))
-                .requires(ItemTags.create(new ResourceLocation("forge", "dusts/quartz")))
-                .unlockedBy("has_quartz", InventoryChangeTrigger.TriggerInstance.hasItems(Items.QUARTZ))
-                .save(consumer, id("consumables/xanax_from_quartz"));
         // CraftingManager.java:200, in addition to ConsumableRecipes' nitra/nether-wart variants.
         ShapelessRecipeBuilder.shapeless(RecipeCategory.MISC, ModItems.SYRINGE_METAL_STIMPAK.get())
                 .requires(ModItems.SYRINGE_METAL_EMPTY.get()).requires(Items.CARROT)

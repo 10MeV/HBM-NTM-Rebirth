@@ -28,21 +28,26 @@ public final class MachineCapabilityDelegate implements ICapabilityProvider, Hbm
     private final LazyOptional<IEnergyStorage> energyHandler;
     @Nullable
     private final IItemHandler itemHandler;
-    private final IFluidHandler fluidHandler;
+    private final MachineFluidCapability fluidCapability;
 
     public MachineCapabilityDelegate(HbmEnergyReceiver nativeEnergy, HbmStandardFluidTransceiver nativeFluid,
             LazyOptional<IEnergyStorage> energyHandler, @Nullable IItemHandler itemHandler, IFluidHandler fluidHandler) {
+        this(nativeEnergy, nativeFluid, energyHandler, itemHandler,
+                new MachineFluidCapability(() -> true, ignored -> fluidHandler));
+    }
+
+    public MachineCapabilityDelegate(HbmEnergyReceiver nativeEnergy, HbmStandardFluidTransceiver nativeFluid,
+            LazyOptional<IEnergyStorage> energyHandler, @Nullable IItemHandler itemHandler,
+            MachineFluidCapability fluidCapability) {
         this.nativeEnergy = nativeEnergy;
         this.nativeFluid = nativeFluid;
         this.energyHandler = energyHandler;
         this.itemHandler = itemHandler;
-        this.fluidHandler = fluidHandler;
+        this.fluidCapability = fluidCapability;
         this.itemCapability = itemHandler == null ? LazyOptional.empty() : LazyOptional.of(() -> itemHandler);
-        this.fluidCapability = LazyOptional.of(() -> fluidHandler);
     }
 
     private final LazyOptional<IItemHandler> itemCapability;
-    private final LazyOptional<IFluidHandler> fluidCapability;
 
     public void invalidate() {
         itemCapability.invalidate();
@@ -124,7 +129,7 @@ public final class MachineCapabilityDelegate implements ICapabilityProvider, Hbm
             return energyHandler.cast();
         }
         if (capability == ForgeCapabilities.FLUID_HANDLER) {
-            return fluidCapability.cast();
+            return fluidCapability.view().cast();
         }
         return LazyOptional.empty();
     }

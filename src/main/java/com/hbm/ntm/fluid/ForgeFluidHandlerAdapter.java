@@ -66,7 +66,7 @@ public class ForgeFluidHandlerAdapter implements IFluidHandler {
     }
 
     protected boolean canDrainNow() {
-        return canDrain;
+        return canDrain && !ForgeFluidReceiver.pendingOutputs().overlaps(outputTanks);
     }
 
     /** Encoded hosts may restrict individual input tanks without replacing the transfer path. */
@@ -108,9 +108,14 @@ public class ForgeFluidHandlerAdapter implements IFluidHandler {
             return new ForgeFillReport(simulate, canFill, stackPresent, importMapped, type, requested, 0, List.of());
         }
 
+        List<TankFillDetail> details = new ArrayList<>();
+        int filled = fillTanks(type, requested, simulate, details);
+        return new ForgeFillReport(simulate, canFill, true, true, type, requested, filled, details);
+    }
+
+    private int fillTanks(FluidType type, int requested, boolean simulate, List<TankFillDetail> details) {
         int remaining = requested;
         int filled = 0;
-        List<TankFillDetail> details = new ArrayList<>();
         for (HbmFluidTank tank : inputTanks) {
             if (remaining <= 0) {
                 break;
@@ -120,17 +125,17 @@ public class ForgeFluidHandlerAdapter implements IFluidHandler {
             boolean eligible = HbmForgeFluidInterop.canFillFromForge(tank, inputPressure)
                     && canFillTank(tank, type, inputPressure);
             int accepted = eligible ? tank.fill(type, remaining, inputPressure, simulate) : 0;
-            int after = tank.getFill();
-            FluidType typeAfter = tank.getTankType();
             filled += accepted;
             remaining -= accepted;
-            details.add(TankFillDetail.of(tanks.indexOf(tank), tank, eligible, accepted,
-                    typeBefore, typeAfter, before, after));
+            if (details != null) {
+                details.add(TankFillDetail.of(tanks.indexOf(tank), tank, eligible, accepted,
+                        typeBefore, tank.getTankType(), before, tank.getFill()));
+            }
         }
         if (!simulate && filled > 0) {
             onChanged.run();
         }
-        return new ForgeFillReport(simulate, canFill, true, true, type, requested, filled, details);
+        return filled;
     }
 
     public FluidStack previewDrain(FluidStack resource) {
@@ -184,12 +189,25 @@ public class ForgeFluidHandlerAdapter implements IFluidHandler {
 
     @Override
     public int fill(FluidStack resource, FluidAction action) {
-        return fillReport(resource, action).acceptedMb();
+        if (!canFillNow()) {
+            return 0;
+        }
+        FluidType type = HbmFluidForgeMappings.fromForge(resource);
+        return type == HbmFluids.NONE ? 0
+                : fillTanks(type, resource.getAmount(), action == null || action.simulate(), null);
     }
 
     @Override
     public FluidStack drain(FluidStack resource, FluidAction action) {
-        return drainReport(resource, action).drainedStack();
+        if (!canDrainNow()) {
+            return FluidStack.EMPTY;
+        }
+        FluidType type = HbmFluidForgeMappings.fromForgeExport(resource);
+        if (type == HbmFluids.NONE) {
+            return FluidStack.EMPTY;
+        }
+        int drained = drainMatching(type, resource.getAmount(), action == null || action.simulate(), null);
+        return drained == 0 ? FluidStack.EMPTY : new FluidStack(resource.getFluid(), drained);
     }
 
     public ForgeDrainReport drainReport(FluidStack resource, FluidAction action) {
@@ -203,15 +221,33 @@ public class ForgeFluidHandlerAdapter implements IFluidHandler {
             return new ForgeDrainReport(simulate, canDrain, stackPresent, exportMapped, type, requested,
                     0, FluidStack.EMPTY, List.of());
         }
-        DrainMatchReport match = drainMatchingReport(type, requested, simulate);
-        FluidStack drainedStack = match.drainedMb() <= 0 ? FluidStack.EMPTY : new FluidStack(resource.getFluid(), match.drainedMb());
+        List<TankDrainDetail> details = new ArrayList<>();
+        int drained = drainMatching(type, requested, simulate, details);
+        FluidStack drainedStack = drained <= 0 ? FluidStack.EMPTY : new FluidStack(resource.getFluid(), drained);
         return new ForgeDrainReport(simulate, canDrain, true, true, type, requested,
-                match.drainedMb(), drainedStack, match.details());
+                drained, drainedStack, details);
     }
 
     @Override
     public FluidStack drain(int maxDrain, FluidAction action) {
-        return drainReport(maxDrain, action).drainedStack();
+        if (maxDrain <= 0 || !canDrainNow()) {
+            return FluidStack.EMPTY;
+        }
+        FluidType type = firstOutput();
+        if (type == HbmFluids.NONE) {
+            return FluidStack.EMPTY;
+        }
+        int drained = drainMatching(type, maxDrain, action == null || action.simulate(), null);
+        return HbmFluidForgeMappings.toForge(type, drained);
+    }
+
+    private FluidType firstOutput() {
+        for (HbmFluidTank tank : outputTanks) {
+            if (HbmForgeFluidInterop.canExposeToForge(tank)) {
+                return tank.getTankType();
+            }
+        }
+        return HbmFluids.NONE;
     }
 
     public ForgeDrainReport drainReport(int maxDrain, FluidAction action) {
@@ -223,31 +259,21 @@ public class ForgeFluidHandlerAdapter implements IFluidHandler {
             return new ForgeDrainReport(simulate, canDrain, stackPresent, false, type, Math.max(0, maxDrain),
                     0, FluidStack.EMPTY, List.of());
         }
-        for (HbmFluidTank tank : outputTanks) {
-            if (!HbmForgeFluidInterop.canExposeToForge(tank)) {
-                continue;
-            }
-            type = tank.getTankType();
-            break;
-        }
+        type = firstOutput();
         if (type == HbmFluids.NONE) {
             return new ForgeDrainReport(simulate, canDrain, true, false, type, maxDrain,
                     0, FluidStack.EMPTY, List.of());
         }
-        DrainMatchReport match = drainMatchingReport(type, maxDrain, simulate);
-        FluidStack drainedStack = match.drainedMb() <= 0 ? FluidStack.EMPTY : HbmFluidForgeMappings.toForge(type, match.drainedMb());
+        List<TankDrainDetail> details = new ArrayList<>();
+        int drained = drainMatching(type, maxDrain, simulate, details);
+        FluidStack drainedStack = drained <= 0 ? FluidStack.EMPTY : HbmFluidForgeMappings.toForge(type, drained);
         return new ForgeDrainReport(simulate, canDrain, true, true, type, maxDrain,
-                match.drainedMb(), drainedStack, match.details());
+                drained, drainedStack, details);
     }
 
-    private int drainMatching(FluidType type, int amount, boolean simulate) {
-        return drainMatchingReport(type, amount, simulate).drainedMb();
-    }
-
-    private DrainMatchReport drainMatchingReport(FluidType type, int amount, boolean simulate) {
+    private int drainMatching(FluidType type, int amount, boolean simulate, List<TankDrainDetail> details) {
         int remaining = amount;
         int drained = 0;
-        List<TankDrainDetail> details = new ArrayList<>();
         for (HbmFluidTank tank : outputTanks) {
             if (remaining <= 0) {
                 break;
@@ -256,17 +282,17 @@ public class ForgeFluidHandlerAdapter implements IFluidHandler {
             FluidType typeBefore = tank.getTankType();
             boolean eligible = tank.getTankType() == type && HbmForgeFluidInterop.canExposeToForge(tank);
             int taken = eligible ? tank.drain(remaining, simulate) : 0;
-            int after = tank.getFill();
-            FluidType typeAfter = tank.getTankType();
             drained += taken;
             remaining -= taken;
-            details.add(TankDrainDetail.of(tanks.indexOf(tank), tank, eligible, taken,
-                    typeBefore, typeAfter, before, after));
+            if (details != null) {
+                details.add(TankDrainDetail.of(tanks.indexOf(tank), tank, eligible, taken,
+                        typeBefore, tank.getTankType(), before, tank.getFill()));
+            }
         }
         if (!simulate && drained > 0) {
             onChanged.run();
         }
-        return new DrainMatchReport(drained, details);
+        return drained;
     }
 
     private boolean isValidTank(int tank) {
@@ -388,13 +414,6 @@ public class ForgeFluidHandlerAdapter implements IFluidHandler {
                     tank == null ? 0 : tank.getMaxFill(),
                     eligible,
                     Math.max(0, drainedMb));
-        }
-    }
-
-    private record DrainMatchReport(int drainedMb, List<TankDrainDetail> details) {
-        private DrainMatchReport {
-            drainedMb = Math.max(0, drainedMb);
-            details = details == null ? List.of() : List.copyOf(details);
         }
     }
 }

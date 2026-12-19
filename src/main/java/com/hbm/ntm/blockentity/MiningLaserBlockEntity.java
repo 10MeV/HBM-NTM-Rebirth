@@ -4,7 +4,6 @@ import com.hbm.ntm.energy.HbmEnergySideMode;
 import com.hbm.ntm.energy.HbmEnergyStorage;
 import com.hbm.ntm.energy.HbmEnergyUtil;
 import com.hbm.ntm.energy.HbmEnergyUtil.EnergyPort;
-import com.hbm.ntm.fluid.FluidType;
 import com.hbm.ntm.fluid.HbmFluidSideMode;
 import com.hbm.ntm.fluid.HbmFluidStack;
 import com.hbm.ntm.fluid.HbmFluidTank;
@@ -15,6 +14,7 @@ import com.hbm.ntm.fluid.MachineFluidSender;
 import com.hbm.ntm.item.ItemMachineUpgrade;
 import com.hbm.ntm.item.ItemMachineUpgrade.UpgradeType;
 import com.hbm.ntm.menu.MiningLaserMenu;
+import com.hbm.ntm.network.HbmGuiControlSecurity;
 import com.hbm.ntm.network.HbmLegacyButtonReceiver;
 import com.hbm.ntm.recipe.LegacyMachineUpgradeManager;
 import com.hbm.ntm.recipe.ItemProcessingRecipe;
@@ -23,24 +23,25 @@ import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.registry.ModBlocks;
 import com.hbm.ntm.registry.ModItems;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.Connection;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.Container;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.SimpleContainer;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
@@ -54,17 +55,14 @@ import net.minecraft.world.item.crafting.SmeltingRecipe;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.common.capabilities.Capability;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.common.util.LazyOptional;
 import net.minecraftforge.items.IItemHandler;
-import net.minecraftforge.items.ItemHandlerHelper;
 import net.minecraftforge.items.ItemStackHandler;
 import net.minecraftforge.registries.RegistryObject;
 import org.jetbrains.annotations.NotNull;
@@ -96,18 +94,22 @@ public class MiningLaserBlockEntity extends HbmEnergyAndFluidBlockEntity
     private static final String TAG_LAST_TARGET_Z = "lastTargetZ";
     private static final String TAG_BEAM = "beam";
     private static final String TAG_BREAK_PROGRESS = "breakProgress";
+    private static final String TAG_BREAK_BLOCK = "breakBlock";
     private static final String TAG_REDSTONE_POWERED = "redstonePowered";
-    private static final Map<UpgradeType, Integer> VALID_UPGRADES = Map.of(
-            UpgradeType.SPEED, 12,
-            UpgradeType.POWER, 12,
-            UpgradeType.EFFECT, 12,
-            UpgradeType.OVERDRIVE, 9,
-            UpgradeType.FORTUNE, 3,
-            UpgradeType.SMELTER, 1,
-            UpgradeType.NULLIFIER, 1,
-            UpgradeType.SHREDDER, 1,
-            UpgradeType.CENTRIFUGE, 1,
-            UpgradeType.CRYSTALLIZER, 1);
+    // Vanilla indexes visible cracks by breaker ID. Nearby positions can have identical BlockPos hashes.
+    private static final AtomicInteger NEXT_BREAKER_ID = new AtomicInteger(Integer.MIN_VALUE);
+    public static final Map<UpgradeType, Integer> VALID_UPGRADES = Map.ofEntries(
+            Map.entry(UpgradeType.SPEED, 12),
+            Map.entry(UpgradeType.POWER, 12),
+            Map.entry(UpgradeType.EFFECT, 12),
+            Map.entry(UpgradeType.OVERDRIVE, 9),
+            Map.entry(UpgradeType.FORTUNE, 3),
+            Map.entry(UpgradeType.SMELTER, 1),
+            Map.entry(UpgradeType.NULLIFIER, 1),
+            Map.entry(UpgradeType.SHREDDER, 1),
+            Map.entry(UpgradeType.CENTRIFUGE, 1),
+            Map.entry(UpgradeType.CRYSTALLIZER, 1),
+            Map.entry(UpgradeType.SCREM, 1));
 
     private final HbmFluidTank oilTank;
     private final LegacyMachineUpgradeManager.SlotCache upgradeSlotCache =
@@ -129,7 +131,7 @@ public class MiningLaserBlockEntity extends HbmEnergyAndFluidBlockEntity
                 return HbmInventoryMenuHelper.isLegacyBatteryItem(stack);
             }
             if (slot >= SLOT_UPGRADE_START && slot <= SLOT_UPGRADE_END) {
-                return stack.getItem() instanceof ItemMachineUpgrade || stack.is(ModItems.UPGRADE_SCREM.get());
+                return stack.getItem() instanceof ItemMachineUpgrade;
             }
             return false;
         }
@@ -153,6 +155,11 @@ public class MiningLaserBlockEntity extends HbmEnergyAndFluidBlockEntity
     private boolean beam;
     private double breakProgress;
     private double clientBreakProgress;
+    @Nullable
+    private Block breakBlock;
+    private final int breakerId = NEXT_BREAKER_ID.getAndIncrement();
+    @Nullable
+    private BlockPos crackTarget;
     private int speedLevel;
     private int powerLevel;
     private int effectLevel;
@@ -163,6 +170,7 @@ public class MiningLaserBlockEntity extends HbmEnergyAndFluidBlockEntity
     private boolean shredderUpgrade;
     private boolean centrifugeUpgrade;
     private boolean crystallizerUpgrade;
+    private boolean scremUpgrade;
     @Nullable
     private String customName;
 
@@ -192,18 +200,15 @@ public class MiningLaserBlockEntity extends HbmEnergyAndFluidBlockEntity
         long oldPower = laser.energy.getPower();
         int oldOil = laser.oilTank.getFill();
         boolean oldBeam = laser.beam;
-        boolean oldOn = laser.isOn;
-        int oldTargetY = laser.targetY;
+        boolean oldRedstone = laser.redstonePowered;
 
-        HbmEnergyUtil.chargeStorageFromItem(laser.items.getStackInSlot(SLOT_BATTERY),
+        long charged = HbmEnergyUtil.chargeStorageFromItem(laser.items.getStackInSlot(SLOT_BATTERY),
                 laser.energy, laser.energy.getReceiverSpeed());
         laser.oilTank.setTankType(HbmFluids.OIL);
         laser.tryProvideFluidToPorts(laser.oilTank.getTankType(), laser.oilTank.getPressure(), laser);
 
-        if (laser.lastTargetX != laser.targetX || laser.lastTargetY != laser.targetY
-                || laser.lastTargetZ != laser.targetZ) {
-            laser.breakProgress = 0.0D;
-        }
+        // The previous tick's endpoint is for beam interpolation only. Overdrive can
+        // change the actual work target several times before the next packet.
         laser.lastTargetX = laser.targetX;
         laser.lastTargetY = laser.targetY;
         laser.lastTargetZ = laser.targetZ;
@@ -213,19 +218,20 @@ public class MiningLaserBlockEntity extends HbmEnergyAndFluidBlockEntity
         if (laser.isOn && !laser.redstonePowered) {
             laser.runCycles((ServerLevel) level);
         } else {
-            laser.targetY = pos.getY() - 2;
+            laser.setTarget(laser.targetX, pos.getY() - 2, laser.targetZ);
             laser.beam = false;
         }
+        laser.updateCracks(level);
 
         for (Direction direction : Direction.Plane.HORIZONTAL) {
             laser.tryFillContainer(level, pos.relative(direction, 2));
         }
         laser.networkPackNT(250);
-        boolean changed = oldPower != laser.energy.getPower()
+        boolean changed = charged != 0 || oldPower != laser.energy.getPower()
                 || oldOil != laser.oilTank.getFill()
                 || oldBeam != laser.beam
-                || oldOn != laser.isOn
-                || oldTargetY != laser.targetY;
+                || oldRedstone != laser.redstonePowered
+                || laser.lastTargetY != laser.targetY;
         if (changed) {
             laser.setChanged();
             level.sendBlockUpdated(pos, state, state, Block.UPDATE_CLIENTS);
@@ -252,78 +258,133 @@ public class MiningLaserBlockEntity extends HbmEnergyAndFluidBlockEntity
         shredderUpgrade = upgrades.getLevel(UpgradeType.SHREDDER) > 0;
         centrifugeUpgrade = upgrades.getLevel(UpgradeType.CENTRIFUGE) > 0;
         crystallizerUpgrade = upgrades.getLevel(UpgradeType.CRYSTALLIZER) > 0;
+        scremUpgrade = upgrades.getLevel(UpgradeType.SCREM) > 0;
     }
 
     private void runCycles(ServerLevel level) {
+        int top = worldPosition.getY() - 2;
+        int bottom = level.getMinBuildHeight();
+        if (top <= bottom) {
+            beam = false;
+            return;
+        }
         int cycles = 1 + overdriveLevel;
         int speed = 1 + speedLevel;
         int fortune = fortuneLevel;
         int range = getRange();
         int consumption = getAdjustedConsumption();
+        BlockPos target = null;
+        BlockState targetState = null;
         for (int i = 0; i < cycles; i++) {
             if (energy.getPower() < consumption) {
                 beam = false;
                 break;
             }
             energy.setPower(energy.getPower() - consumption);
-            if (targetY <= level.getMinBuildHeight()) {
-                targetY = worldPosition.getY() - 2;
-            }
-            scan(level, range);
-            BlockPos target = new BlockPos(targetX, targetY, targetZ);
-            BlockState targetState = level.getBlockState(target);
-            if (isLiquid(targetState)) {
-                level.setBlock(target, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
-                buildDam(level, target);
-                continue;
-            }
-            if (beam && canBreak(level, target, targetState)) {
-                breakProgress += getBreakSpeed(level, target, targetState, speed);
-                clientBreakProgress = Math.min(breakProgress, 1.0D);
-                if (breakProgress < 1.0D) {
-                    level.destroyBlockProgress(-1, target, (int) Math.floor(breakProgress * 10.0D));
-                } else {
-                    breakTargetBlock(level, target, targetState, fortune);
+            // Until a block breaks there is no world change between paid cycles.
+            if (targetState == null) {
+                if (targetY <= bottom || targetY > top) {
+                    setTarget(targetX, top, targetZ);
                 }
+                targetState = scan(level, range);
+                target = new BlockPos(targetX, targetY, targetZ);
+                beam = targetState != null;
+                if (!beam) {
+                    // On descent the old laser clears liquid at the new endpoint.
+                    // A removed range upgrade must not let it reach outside the new footprint.
+                    if (targetY > bottom && Math.abs(targetX - worldPosition.getX()) <= range
+                            && Math.abs(targetZ - worldPosition.getZ()) <= range
+                            && isLiquid(level.getBlockState(target))
+                            && level.setBlock(target, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL)) {
+                        buildDam(level, target);
+                    }
+                    continue;
+                }
+                // A player or another machine can replace the block between ticks.
+                // Changing a property of the same block (e.g. lit redstone ore) is harmless.
+                if (breakBlock != null && !targetState.is(breakBlock)) resetProgress();
+                breakBlock = targetState.getBlock();
+            }
+            breakProgress += getBreakSpeed(level, target, targetState, speed);
+            clientBreakProgress = Math.min(breakProgress, 1.0D);
+            // Repeated fractions such as 30 * (1 / 30) can land just below one.
+            if (breakProgress >= 1.0D - 1.0E-12D) {
+                breakTargetBlock(level, target, targetState, fortune);
+                resetProgress();
+                targetState = null;
             }
         }
     }
 
-    private void scan(ServerLevel level, int range) {
+    private void resetProgress() {
+        breakProgress = clientBreakProgress = 0.0D;
+        breakBlock = null;
+    }
+
+    private void setTarget(int x, int y, int z) {
+        if (x != targetX || y != targetY || z != targetZ) {
+            resetProgress();
+            targetX = x;
+            targetY = y;
+            targetZ = z;
+        }
+    }
+
+    @Nullable
+    private BlockState scan(ServerLevel level, int range) {
+        BlockPos.MutableBlockPos candidate = new BlockPos.MutableBlockPos();
         for (int x = -range; x <= range; x++) {
             for (int z = -range; z <= range; z++) {
-                BlockPos candidate = new BlockPos(worldPosition.getX() + x, targetY, worldPosition.getZ() + z);
+                candidate.set(worldPosition.getX() + x, targetY, worldPosition.getZ() + z);
                 BlockState state = level.getBlockState(candidate);
-                if (isLiquid(state)) {
-                    continue;
-                }
                 if (canBreak(level, candidate, state)) {
-                    targetX = candidate.getX();
-                    targetZ = candidate.getZ();
-                    beam = true;
-                    return;
+                    setTarget(candidate.getX(), targetY, candidate.getZ());
+                    return state;
                 }
             }
         }
-        beam = false;
-        targetY--;
+        setTarget(targetX, targetY - 1, targetZ);
+        return null;
+    }
+
+    private void updateCracks(Level level) {
+        BlockPos current = beam && breakProgress > 0 ? new BlockPos(targetX, targetY, targetZ) : null;
+        if (crackTarget != null && !crackTarget.equals(current)) {
+            clearCracks(level);
+        }
+        if (current != null) {
+            crackTarget = current;
+            level.destroyBlockProgress(breakerId, current, (int) (breakProgress * 10));
+        }
+    }
+
+    private void clearCracks(Level level) {
+        if (crackTarget != null) {
+            level.destroyBlockProgress(breakerId, crackTarget, -1);
+            crackTarget = null;
+        }
+    }
+
+    @Override
+    public void setRemoved() {
+        if (level instanceof ServerLevel server) clearCracks(server);
+        super.setRemoved();
     }
 
     private void breakTargetBlock(ServerLevel level, BlockPos target, BlockState state, int fortune) {
         List<ItemStack> drops = processBlockDrops(level, target, state, fortune);
-        level.destroyBlock(target, false);
+        if (!level.destroyBlock(target, false)) {
+            return;
+        }
         for (ItemStack drop : drops) {
             Block.popResource(level, target, drop);
         }
         suckDrops(level, target);
         buildDam(level, target);
-        if (hasScremUpgrade()) {
+        if (scremUpgrade) {
             level.playSound(null, target, com.hbm.ntm.registry.ModSounds.BLOCK_SCREM.get(),
                     SoundSource.BLOCKS, 2000.0F, 1.0F);
         }
-        level.destroyBlockProgress(-1, target, -1);
-        breakProgress = 0.0D;
-        clientBreakProgress = 0.0D;
     }
 
     private void tryFillContainer(Level level, BlockPos target) {
@@ -363,7 +424,7 @@ public class MiningLaserBlockEntity extends HbmEnergyAndFluidBlockEntity
                 ? item.stackForState(state) : new ItemStack(state.getBlock().asItem());
         if (!blockStack.isEmpty() && hasCrystallizerUpgrade()) {
             List<ItemStack> processed = processCrystallizerDrop(level, blockStack);
-            if (processed != null) {
+            if (processed != null && !processed.isEmpty()) {
                 return processed;
             }
         } else if (!blockStack.isEmpty() && hasCentrifugeUpgrade()) {
@@ -397,11 +458,12 @@ public class MiningLaserBlockEntity extends HbmEnergyAndFluidBlockEntity
 
     @Nullable
     private List<ItemStack> processCrystallizerDrop(ServerLevel level, ItemStack blockStack) {
-        ItemProcessingRecipe recipe = ItemProcessingRecipeRuntime.find(level, ItemProcessingRecipe.Machine.CRYSTALLIZER,
-                blockStack, HbmFluids.PEROXIDE);
+        // One mined block supplies one recipe input, even for datapack overrides.
+        ItemProcessingRecipe recipe = ItemProcessingRecipeRuntime.findForSlot(level, ItemProcessingRecipe.Machine.CRYSTALLIZER,
+                blockStack, HbmFluids.PEROXIDE, 1);
         if (recipe == null) {
-            recipe = ItemProcessingRecipeRuntime.find(level, ItemProcessingRecipe.Machine.CRYSTALLIZER,
-                    blockStack, HbmFluids.SULFURIC_ACID);
+            recipe = ItemProcessingRecipeRuntime.findForSlot(level, ItemProcessingRecipe.Machine.CRYSTALLIZER,
+                    blockStack, HbmFluids.SULFURIC_ACID, 1);
         }
         return recipe == null ? null : recipe.rollOutputStacks(level.random);
     }
@@ -409,7 +471,7 @@ public class MiningLaserBlockEntity extends HbmEnergyAndFluidBlockEntity
     @Nullable
     private List<ItemStack> processItemMachineDrop(ServerLevel level, ItemProcessingRecipe.Machine machine,
             ItemStack blockStack, boolean ignoreScrapOutput) {
-        ItemProcessingRecipe recipe = ItemProcessingRecipeRuntime.find(level, machine, blockStack);
+        ItemProcessingRecipe recipe = ItemProcessingRecipeRuntime.findForSlot(level, machine, blockStack, null, 1);
         if (recipe == null) {
             return null;
         }
@@ -421,7 +483,8 @@ public class MiningLaserBlockEntity extends HbmEnergyAndFluidBlockEntity
     }
 
     private void suckDrops(ServerLevel level, BlockPos target) {
-        AABB itemsBox = new AABB(target).inflate(3.0D, 1.0D, 3.0D);
+        Vec3 center = Vec3.atCenterOf(target);
+        AABB itemsBox = AABB.ofSize(center, 6.0D, 2.0D, 6.0D);
         for (ItemEntity entity : level.getEntitiesOfClass(ItemEntity.class, itemsBox)) {
             if (!entity.isAlive()) {
                 continue;
@@ -448,7 +511,7 @@ public class MiningLaserBlockEntity extends HbmEnergyAndFluidBlockEntity
                 entity.setItem(remaining);
             }
         }
-        AABB mobBox = new AABB(target).inflate(1.0D);
+        AABB mobBox = AABB.ofSize(center, 2.0D, 2.0D, 2.0D);
         for (LivingEntity entity : level.getEntitiesOfClass(LivingEntity.class, mobBox)) {
             entity.setSecondsOnFire(5);
         }
@@ -490,7 +553,7 @@ public class MiningLaserBlockEntity extends HbmEnergyAndFluidBlockEntity
     }
 
     public int getRange() {
-        return Math.min(1 + effectLevel * 2, 25);
+        return 1 + effectLevel * 2;
     }
 
     public int getWidth() {
@@ -521,15 +584,6 @@ public class MiningLaserBlockEntity extends HbmEnergyAndFluidBlockEntity
 
     private boolean hasCrystallizerUpgrade() {
         return crystallizerUpgrade;
-    }
-
-    private boolean hasScremUpgrade() {
-        for (int slot = SLOT_UPGRADE_START; slot <= SLOT_UPGRADE_END; slot++) {
-            if (items.getStackInSlot(slot).is(ModItems.UPGRADE_SCREM.get())) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private static boolean isNullifiedDrop(ItemStack stack) {
@@ -622,7 +676,7 @@ public class MiningLaserBlockEntity extends HbmEnergyAndFluidBlockEntity
         targetZ = data.readInt();
         beam = data.readBoolean();
         isOn = data.readBoolean();
-        breakProgress = data.readDouble();
+        clientBreakProgress = breakProgress = data.readDouble();
         LegacyFluidTankPacket.read(data, oilTank);
         redstonePowered = data.readBoolean();
     }
@@ -750,8 +804,7 @@ public class MiningLaserBlockEntity extends HbmEnergyAndFluidBlockEntity
 
     @Override
     public boolean canReceiveLegacyButton(ServerPlayer player, int value, int id) {
-        return id == CONTROL_TOGGLE
-                && player.distanceToSqr(worldPosition.getX(), worldPosition.getY(), worldPosition.getZ()) <= 64.0D;
+        return id == CONTROL_TOGGLE && HbmGuiControlSecurity.hasLegacyMachineUsePermission(player, this);
     }
 
     @Override
@@ -780,6 +833,9 @@ public class MiningLaserBlockEntity extends HbmEnergyAndFluidBlockEntity
         tag.putInt(TAG_LAST_TARGET_Z, lastTargetZ);
         tag.putBoolean(TAG_BEAM, beam);
         tag.putDouble(TAG_BREAK_PROGRESS, breakProgress);
+        if (breakProgress > 0 && breakBlock != null) {
+            tag.putString(TAG_BREAK_BLOCK, BuiltInRegistries.BLOCK.getKey(breakBlock).toString());
+        }
     }
 
     @Override
@@ -803,6 +859,10 @@ public class MiningLaserBlockEntity extends HbmEnergyAndFluidBlockEntity
         beam = tag.getBoolean(TAG_BEAM);
         breakProgress = tag.getDouble(TAG_BREAK_PROGRESS);
         clientBreakProgress = breakProgress;
+        // Existing saves only know the position. Bind those on the first matching scan.
+        ResourceLocation blockId = tag.contains(TAG_BREAK_BLOCK, Tag.TAG_STRING)
+                ? ResourceLocation.tryParse(tag.getString(TAG_BREAK_BLOCK)) : null;
+        breakBlock = blockId == null ? null : BuiltInRegistries.BLOCK.get(blockId);
         upgradeSlotCache.invalidate();
         updateUpgrades();
     }

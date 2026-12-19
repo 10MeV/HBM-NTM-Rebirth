@@ -1,6 +1,7 @@
 package com.hbm.ntm.blockentity;
 
 import com.hbm.ntm.api.ntl.PneumaticConnector;
+import com.hbm.ntm.block.NetworkBlockUpdates;
 import com.hbm.ntm.client.ClientGeometryInvalidationBridge;
 import com.hbm.ntm.fluid.FluidType;
 import com.hbm.ntm.fluid.HbmFluidConnectionUtil;
@@ -567,7 +568,7 @@ public class PneumaticTubeBlockEntity extends HbmFluidNetworkBlockEntity impleme
     }
 
     private boolean isRedstoneBlocked() {
-        return level != null && level.hasNeighborSignal(worldPosition) != redstone;
+        return level != null && NetworkBlockUpdates.hasNeighborSignal(level, worldPosition) != redstone;
     }
 
     private void onEndpointDirectionChanged() {
@@ -577,7 +578,7 @@ public class PneumaticTubeBlockEntity extends HbmFluidNetworkBlockEntity impleme
         setChanged();
         if (level != null) {
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_NEIGHBORS);
-            level.updateNeighborsAt(worldPosition, getBlockState().getBlock());
+            notifyFluidNeighbors();
         }
     }
 

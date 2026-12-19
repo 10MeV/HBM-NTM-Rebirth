@@ -4,7 +4,6 @@ import com.hbm.ntm.block.PoweredRedCableBlock;
 import com.hbm.ntm.energy.HbmEnergyNode;
 import com.hbm.ntm.registry.ModBlockEntities;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -29,11 +28,17 @@ public class PoweredRedCableBlockEntity extends HbmEnergyNodeBlockEntity {
 
     @Override
     protected boolean shouldCreateEnergyNode() {
+        // TileEntityCableSwitch gates the node only. Both switch types keep six physical connections.
         return getBlockState().getBlock() instanceof PoweredRedCableBlock cable && cable.isActive(getBlockState());
     }
 
     @Override
-    public boolean canConnectEnergy(Direction side) {
-        return shouldCreateEnergyNode() && super.canConnectEnergy(side);
+    public void onLoad() {
+        super.onLoad();
+        // Older block states saved the adjacent cable arms as disconnected while the switch was off.
+        if (level != null && !level.isClientSide && getBlockState().getBlock() instanceof PoweredRedCableBlock cable
+                && !cable.isActive(getBlockState())) {
+            cable.updateNeighborConnectionStates(level, worldPosition);
+        }
     }
 }

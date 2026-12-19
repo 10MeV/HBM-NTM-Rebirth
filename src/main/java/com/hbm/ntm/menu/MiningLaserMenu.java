@@ -1,12 +1,12 @@
 package com.hbm.ntm.menu;
 
+import com.google.common.collect.ImmutableMap;
 import com.hbm.ntm.api.tile.LegacyUpgradeInfoProvider;
 import com.hbm.ntm.blockentity.MiningLaserBlockEntity;
 import com.hbm.ntm.fluid.HbmFluidGuiHelper;
 import com.hbm.ntm.item.ItemMachineUpgrade;
 import com.hbm.ntm.item.ItemMachineUpgrade.UpgradeType;
 import com.hbm.ntm.multiblock.MultiblockHelper;
-import com.hbm.ntm.registry.ModItems;
 import com.hbm.ntm.registry.ModMenuTypes;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
 import com.hbm.ntm.util.HbmMenuDataSlots;
@@ -26,12 +26,14 @@ public class MiningLaserMenu extends AbstractContainerMenu implements LegacyUpgr
     private static final int MACHINE_SLOT_COUNT = MiningLaserBlockEntity.SLOT_COUNT;
     private static final int PLAYER_INVENTORY_START = MACHINE_SLOT_COUNT;
     private static final int PLAYER_SLOT_END = PLAYER_INVENTORY_START + 36;
-    private static final Map<UpgradeType, Integer> INFO_UPGRADES = Map.of(
-            UpgradeType.SPEED, 12,
-            UpgradeType.POWER, 12,
-            UpgradeType.EFFECT, 12,
-            UpgradeType.FORTUNE, 3,
-            UpgradeType.OVERDRIVE, 9);
+    // First four entries are mutually exclusive, in processing priority order.
+    private static final Map<UpgradeType, String> SPECIAL_UPGRADES = ImmutableMap.of(
+            UpgradeType.CRYSTALLIZER, "text.hbm_ntm_rebirth.634266397508",
+            UpgradeType.CENTRIFUGE, "text.hbm_ntm_rebirth.19ceffb548f2",
+            UpgradeType.SHREDDER, "text.hbm_ntm_rebirth.95723b7e8906",
+            UpgradeType.SMELTER, "text.hbm_ntm_rebirth.146b8a162beb",
+            UpgradeType.NULLIFIER, "text.hbm_ntm_rebirth.0319561d1301",
+            UpgradeType.SCREM, "item.hbm_ntm_rebirth.upgrade_screm");
 
     private final MiningLaserBlockEntity blockEntity;
     private HbmFluidGuiHelper.TankData oilTank;
@@ -121,6 +123,9 @@ public class MiningLaserMenu extends AbstractContainerMenu implements LegacyUpgr
 
     @Override
     public ItemStack quickMoveStack(Player player, int index) {
+        if (index < 0 || index >= slots.size()) {
+            return ItemStack.EMPTY;
+        }
         if (index < MACHINE_SLOT_COUNT) {
             return HbmInventoryMenuHelper.moveMachineStack(slots, this::moveItemStackTo, index,
                     MACHINE_SLOT_COUNT, PLAYER_INVENTORY_START, PLAYER_SLOT_END);
@@ -134,7 +139,7 @@ public class MiningLaserMenu extends AbstractContainerMenu implements LegacyUpgr
                     MACHINE_SLOT_COUNT, PLAYER_INVENTORY_START, PLAYER_SLOT_END,
                     MiningLaserBlockEntity.SLOT_BATTERY, MiningLaserBlockEntity.SLOT_BATTERY + 1);
         }
-        if (stack.getItem() instanceof ItemMachineUpgrade || stack.is(ModItems.UPGRADE_SCREM.get())) {
+        if (stack.getItem() instanceof ItemMachineUpgrade) {
             return HbmInventoryMenuHelper.moveMachineStack(slots, this::moveItemStackTo, index,
                     MACHINE_SLOT_COUNT, PLAYER_INVENTORY_START, PLAYER_SLOT_END,
                     MiningLaserBlockEntity.SLOT_UPGRADE_START, MiningLaserBlockEntity.SLOT_UPGRADE_END + 1);
@@ -163,13 +168,21 @@ public class MiningLaserMenu extends AbstractContainerMenu implements LegacyUpgr
                     "+" + level).withStyle(ChatFormatting.GREEN));
             case OVERDRIVE -> info.add(Component.translatable("text.hbm_ntm_rebirth.f91711645937").withStyle(ChatFormatting.RED));
             default -> {
+                String key = SPECIAL_UPGRADES.get(type);
+                if (key != null) info.add(Component.translatable(type == UpgradeType.SCREM
+                        ? "subtitles.hbm_ntm_rebirth.block.screm" : key));
             }
         }
     }
 
+    public void appendLaserUpgradeInfo(List<Component> lines) {
+        lines.add(Component.translatable("upgrade.gui.fortune", getValidUpgrades().get(UpgradeType.FORTUNE)));
+        SPECIAL_UPGRADES.values().forEach(key -> lines.add(Component.translatable(key)));
+    }
+
     @Override
     public Map<UpgradeType, Integer> getValidUpgrades() {
-        return INFO_UPGRADES;
+        return MiningLaserBlockEntity.VALID_UPGRADES;
     }
 
     private void addDataSlots() {

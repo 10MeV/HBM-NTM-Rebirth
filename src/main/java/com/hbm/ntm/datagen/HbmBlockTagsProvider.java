@@ -101,8 +101,9 @@ public class HbmBlockTagsProvider extends BlockTagsProvider {
         addForgeOreTag("lapis", new Block[] { Blocks.LAPIS_ORE, Blocks.DEEPSLATE_LAPIS_ORE });
         addForgeOreTag("quartz", new Block[] { Blocks.NETHER_QUARTZ_ORE });
         addForgeOreTag("nether/quartz", new Block[] { Blocks.NETHER_QUARTZ_ORE });
+        // Processed diamond gravel must not match the ore-to-two-gravel shredder recipe.
         addForgeOreTag("diamond", new Block[] { Blocks.DIAMOND_ORE, Blocks.DEEPSLATE_DIAMOND_ORE },
-                "gravel_diamond", "ore_sellafield_diamond");
+                "ore_sellafield_diamond");
         addForgeOreTag("emerald", new Block[] { Blocks.EMERALD_ORE, Blocks.DEEPSLATE_EMERALD_ORE },
                 "ore_sellafield_emerald");
         addLegacyForgeOreTag("lithium", "ore_gneiss_lithium");

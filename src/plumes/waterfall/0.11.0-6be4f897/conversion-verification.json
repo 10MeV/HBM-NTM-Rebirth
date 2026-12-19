@@ -1,0 +1,123 @@
+{
+  "templates": 10,
+  "effects": 133,
+  "modifiers": 809,
+  "curves": 1267,
+  "curveKeys": 2467,
+  "models": 7,
+  "referencedTextures": 9,
+  "skinnedMeshes": 3,
+  "vertices": 9239,
+  "releaseMatchedSources": 31,
+  "unresolvedTransformTargets": [],
+  "shaderUnlistedConfiguredProperties": [
+    [
+      "Waterfall/Additive Directional",
+      "_Intensity"
+    ]
+  ],
+  "authoredZeroScaleAxes": [
+    [
+      "waterfall-hydrolox-rs25-1",
+      "shock01",
+      "B_Bottom",
+      "yCurve"
+    ],
+    [
+      "waterfall-hydrolox-rs25-1",
+      "shock02",
+      "B_Bottom",
+      "yCurve"
+    ],
+    [
+      "waterfall-hydrolox-rs25-1",
+      "shock02",
+      "B_Top",
+      "yCurve"
+    ],
+    [
+      "waterfall-hydrolox-rs25-1",
+      "shock02",
+      "B_Middle",
+      "yCurve"
+    ],
+    [
+      "waterfall-hydrolox-rs25-1",
+      "shock03",
+      "B_Bottom",
+      "yCurve"
+    ],
+    [
+      "waterfall-hydrolox-rs25-1",
+      "shock03",
+      "B_Top",
+      "yCurve"
+    ],
+    [
+      "waterfall-hydrolox-rs25-1",
+      "shock03",
+      "B_Middle",
+      "yCurve"
+    ],
+    [
+      "waterfall-hydrolox-rs25-1",
+      "shock04",
+      "B_Bottom",
+      "yCurve"
+    ],
+    [
+      "waterfall-hydrolox-rs25-1",
+      "shock04",
+      "B_Top",
+      "yCurve"
+    ],
+    [
+      "waterfall-hydrolox-rs25-1",
+      "shock04",
+      "B_Middle",
+      "yCurve"
+    ],
+    [
+      "waterfall-hydrolox-rs25-1",
+      "shock05",
+      "B_Bottom",
+      "yCurve"
+    ],
+    [
+      "waterfall-hydrolox-rs25-1",
+      "shock05",
+      "B_Top",
+      "yCurve"
+    ],
+    [
+      "waterfall-hydrolox-rs25-1",
+      "shock05",
+      "B_Middle",
+      "yCurve"
+    ]
+  ],
+  "modifierTypes": {
+    "SCALEMODIFIER": 113,
+    "FLOATMODIFIER": 559,
+    "COLORMODIFIER": 2,
+    "LIGHTFLOATMODIFIER": 24,
+    "POSITIONMODIFIER": 107,
+    "LIGHTCOLORMODIFIER": 4
+  },
+  "combinationModes": {
+    "REPLACE": 589,
+    "MULTIPLY": 203,
+    "ADD": 16,
+    "SUBTRACT": 1
+  },
+  "configuredShaderMaterials": {
+    "Waterfall/Additive (Dynamic)": 94,
+    "Waterfall/Additive Directional": 14,
+    "Waterfall/Distortion (Dynamic)": 9,
+    "Waterfall/Alpha Directional": 1,
+    "Waterfall/Additive (Volumetric)": 3,
+    "Waterfall/Additive Cones (Volumetric)": 1,
+    "Waterfall/Additive Echo (Dynamic)": 1
+  },
+  "result": "PASS"
+}

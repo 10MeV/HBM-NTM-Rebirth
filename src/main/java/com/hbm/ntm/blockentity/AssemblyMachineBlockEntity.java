@@ -14,7 +14,6 @@ import com.hbm.ntm.energy.HbmEnergyStorage;
 import com.hbm.ntm.energy.HbmEnergyUtil;
 import com.hbm.ntm.energy.HbmEnergyUtil.EnergyPort;
 import com.hbm.ntm.fluid.FluidType;
-import com.hbm.ntm.fluid.ForgeRecipeFluidHandlerAdapter;
 import com.hbm.ntm.fluid.HbmFluidPortSubscriptionTracker;
 import com.hbm.ntm.fluid.HbmFluidTank;
 import com.hbm.ntm.fluid.HbmFluidUtil.FluidPort;
@@ -38,6 +37,7 @@ import com.hbm.ntm.item.ItemMachineUpgrade.UpgradeType;
 import com.hbm.ntm.menu.AssemblyMachineMenu;
 import com.hbm.ntm.registry.ModItems;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
+import com.hbm.ntm.util.MachineFluidCapability;
 import com.hbm.ntm.util.BufferUtil;
 import net.minecraft.core.Direction;
 import net.minecraft.core.BlockPos;
@@ -63,7 +63,6 @@ import net.minecraftforge.common.capabilities.Capability;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.common.util.LazyOptional;
 import net.minecraftforge.energy.IEnergyStorage;
-import net.minecraftforge.fluids.capability.IFluidHandler;
 import net.minecraftforge.items.IItemHandler;
 import net.minecraftforge.items.ItemStackHandler;
 import org.jetbrains.annotations.NotNull;
@@ -157,9 +156,8 @@ public class AssemblyMachineBlockEntity extends BlockEntity implements MenuProvi
     /** Legacy ISidedInventory input/output mapping for external automation. */
     private final LazyOptional<IItemHandler> externalItemHandler = LazyOptional.of(AssemblyAccessibleItemHandler::new);
     private final LazyOptional<IEnergyStorage> energyHandler = LazyOptional.of(() -> new ForgeEnergyAdapter(energy, true, false));
-    private final LazyOptional<IFluidHandler> fluidHandler = LazyOptional.of(() ->
-            ForgeRecipeFluidHandlerAdapter.create(inputTankList, outputTankList, 0,
-                    this::onFluidContentsChanged, this::isLoaded));
+    private final MachineFluidCapability fluidHandler = MachineFluidCapability.recipe(
+            inputTankList, outputTankList, this::onFluidContentsChanged, this::isLoaded);
     private final AssemblerArm[] arms = new AssemblerArm[] { new AssemblerArm(1L), new AssemblerArm(2L) };
 
     private boolean didProcess;
@@ -626,6 +624,12 @@ public class AssemblyMachineBlockEntity extends BlockEntity implements MenuProvi
     }
 
     @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        fluidHandler.revive();
+    }
+
+    @Override
     public void invalidateCaps() {
         super.invalidateCaps();
         internalItemHandler.invalidate();
@@ -648,7 +652,7 @@ public class AssemblyMachineBlockEntity extends BlockEntity implements MenuProvi
             return energyHandler.cast();
         }
         if (capability == ForgeCapabilities.FLUID_HANDLER) {
-            return fluidHandler.cast();
+            return fluidHandler.view().cast();
         }
         return super.getCapability(capability, side);
     }

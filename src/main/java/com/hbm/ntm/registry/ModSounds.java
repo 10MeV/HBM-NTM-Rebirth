@@ -294,6 +294,8 @@ public final class ModSounds {
     public static final RegistryObject<SoundEvent> WEAPON_FIRE_LOUDEST_NOISE_ON_EARTH = register("weapon.fire.loudest_noise_on_earth");
     public static final RegistryObject<SoundEvent> WEAPON_FIRE_DISINTEGRATION = register("weapon.fire.disintegration");
     public static final RegistryObject<SoundEvent> WEAPON_FIRE_LASER = register("weapon.fire.laser");
+    public static final RegistryObject<SoundEvent> WEAPON_FIRE_JETPACK_LMG = register("weapon.fire.jetpack_lmg");
+    public static final RegistryObject<SoundEvent> WEAPON_FIRE_JETPACK_HMG = register("weapon.fire.jetpack_hmg");
     public static final RegistryObject<SoundEvent> WEAPON_FIRE_LASER_PISTOL = register("weapon.fire.laser_pistol");
     public static final RegistryObject<SoundEvent> WEAPON_FIRE_LASER_GATLING = register("weapon.fire.laser_gatling");
     public static final RegistryObject<SoundEvent> WEAPON_FIRE_SILENCED = register("weapon.fire.silenced");

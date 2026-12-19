@@ -497,7 +497,10 @@ public final class LegacyMetaItemMappings {
         registerDamageBacked("rbmk_pellet_zfb_pu241", 10);
         registerDamageBacked("rbmk_pellet_zfb_am_mix", 10);
         registerList(DRILLBIT, ModItems.DRILLBIT_ITEMS);
-        registerList(PISTON_SET, ModItems.PISTON_SET_ITEMS);
+        // ItemPistons.EnumPistonType has exactly four variants; use its dedicated
+        // metadata-order list instead of the creative-tab list, which starts with
+        // the unrelated piston_selenium item.
+        registerList(PISTON_SET, ModItems.PISTON_SET_VARIANTS);
         registerList(ARC_ELECTRODE, ModItems.ARC_ELECTRODE_ITEMS.subList(0, 4));
         registerList(ARC_ELECTRODE_BURNT, ModItems.ARC_ELECTRODE_ITEMS.subList(4, 8));
         registerList(PA_COIL, ModItems.PA_COIL_ITEMS);

@@ -5,6 +5,7 @@ import com.hbm.ntm.block.HorizontalMachineBlock;
 import com.hbm.ntm.blockentity.*;
 import com.hbm.ntm.registry.ModBlocks;
 import com.hbm.ntm.registry.ModItems;
+import com.hbm.ntm.registry.ModSounds;
 import com.hbm.inventory.material.Mats;
 import com.hbm.inventory.material.Mats.MaterialStack;
 import com.hbm.ntm.item.FoundryMoldItem;
@@ -22,6 +23,7 @@ import com.hbm.ntm.fluid.*;
 import com.hbm.ntm.fluid.trait.HeatableFluidTrait;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
@@ -29,6 +31,9 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -37,6 +42,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LiquidBlock;
@@ -44,8 +50,10 @@ import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.common.util.FakePlayerFactory;
+import net.minecraftforge.event.PlayLevelSoundEvent;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
 import net.minecraftforge.items.IItemHandler;
 import net.minecraftforge.items.ItemStackHandler;
@@ -858,7 +866,21 @@ public final class MetallurgyIoGameTests {
                 ((net.minecraft.world.level.storage.ServerLevelData)level.getLevelData()).setGameTime(30020);StorageDrumBlockEntity.serverTick(level,pos,drum.getBlockState(),drum);check(com.hbm.ntm.radiation.RadiationData.getRadiation(cow)>0F,"drum actual source worldtime20 radiates nearby entity");
                 drum.getItems().setStackInSlot(0,waste.copy());drum.getLiquidTank().setFill(15999);drum.getGasTank().setFill(15999);level.random.setSeed(firstZeroSeed(com.hbm.config.VersatileConfig.getShortDecayChance()));StorageDrumBlockEntity.serverTick(level,pos,drum.getBlockState(),drum);check(drum.getLiquidTank().getFill()==16000&&drum.getGasTank().getFill()==16000,"source decay credits clamp both full tanks and route overflow through existing release engine");drum.getItems().setStackInSlot(0,ItemStack.EMPTY);level.removeBlock(pos,false);
                 level.setBlock(pos,ModBlocks.MACHINE_AUTOSAW.get().defaultBlockState(),Block.UPDATE_ALL);var saw=(AutosawBlockEntity)level.getBlockEntity(pos);var initial=saw.saveWithoutMetadata();initial.putBoolean("isOn",true);initial.putBoolean("isSuspended",false);initial.putFloat("yaw",0F);initial.putFloat("pitch",80F);initial.putInt("state",1);saw.load(initial);saw.getTank().setFill(100);
-                cow.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(200D);cow.setHealth(200F);cow.setPos(pos.getX()+0.5D,pos.getY()+1.5D,pos.getZ()-9.5D);AutosawBlockEntity.serverTick(level,pos,saw.getBlockState(),saw);check(cow.getHealth()==100F,"actual source blade contact deals100 through existing damage engine");
+                cow.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(200D);
+                cow.setHealth(200F);
+                cow.setPos(pos.getX() + 0.25D, pos.getY() + 1.5D, pos.getZ() - 9.5D);
+                var hits = new ArrayList<PlayLevelSoundEvent.AtPosition>();
+                var listener = collectSound(level, SoundEvents.ZOMBIE_BREAK_WOODEN_DOOR, hits);
+                MinecraftForge.EVENT_BUS.addListener(listener);
+                try {
+                    AutosawBlockEntity.serverTick(level, pos, saw.getBlockState(), saw);
+                    helper.assertTrue(cow.getHealth() == 100F, "actual source blade contact deals 100 through existing damage engine");
+                    helper.assertTrue(hits.size() == 1, "one autosaw contact sound per successful hit");
+                    helper.assertTrue(hits.get(0).getPosition().equals(cow.position()),
+                            "autosaw contact sound must follow " + cow.position() + ", got " + hits.get(0).getPosition());
+                } finally {
+                    MinecraftForge.EVENT_BUS.unregister(listener);
+                }
                 var trunk=pos.offset(0,1,-10);level.setBlock(trunk.below(),net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(),Block.UPDATE_ALL);level.setBlock(trunk,net.minecraft.world.level.block.Blocks.OAK_LOG.defaultBlockState(),Block.UPDATE_ALL);initial=saw.saveWithoutMetadata();initial.putFloat("yaw",0F);initial.putFloat("pitch",80F);initial.putInt("state",1);saw.load(initial);AutosawBlockEntity.serverTick(level,pos,saw.getBlockState(),saw);check(level.getBlockState(trunk).isAir(),"source unsupported sapling placement leaves felled log air, no invented tree support");level.removeBlock(trunk.below(),false);level.removeBlock(pos,false);
                 level.setBlock(pos,ModBlocks.CRATE_SUPPLY.get().defaultBlockState(),Block.UPDATE_ALL);var supply=(SupplyCrateBlockEntity)level.getBlockEntity(pos);var marker=new ItemStack(Items.DIAMOND,7);marker.getOrCreateTag().putString("supply_release","exact");supply.addItems(List.of(marker));var player=net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(level);player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,new ItemStack(ModItems.CROWBAR.get()));
                 var block=(com.hbm.ntm.block.SupplyCrateBlock)supply.getBlockState().getBlock();check(block.use(supply.getBlockState(),level,pos,player,net.minecraft.world.InteractionHand.MAIN_HAND,new net.minecraft.world.phys.BlockHitResult(Vec3.atCenterOf(pos),Direction.UP,pos,false)).consumesAction()&&level.getBlockState(pos).isAir(),"actual source crowbar destroys supplycrate");
@@ -1969,13 +1991,23 @@ public final class MetallurgyIoGameTests {
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "metallurgyLogicOil")
     public static void oilDrillsActuallySuckSourceDepositsAndFrackingRequiresSolutionBeforeBedrockYield(GameTestHelper helper) {
         var level = helper.getLevel(); long previousTime = level.getGameTime(); int index = 0;
+        var splashes = new ArrayList<PlayLevelSoundEvent.AtPosition>();
+        var listener = collectSound(level, SoundEvents.GENERIC_SPLASH, splashes);
+        MinecraftForge.EVENT_BUS.addListener(listener);
         try {
             for (var block : List.of(ModBlocks.MACHINE_WELL.get(), ModBlocks.MACHINE_PUMPJACK.get(), ModBlocks.MACHINE_FRACKING_TOWER.get())) {
+                splashes.clear();
                 var pos = helper.absolutePos(new BlockPos(165450 + index++ * 256, 200, 160000)); level.getChunkAt(pos);
                 level.setBlock(pos, block.defaultBlockState(), Block.UPDATE_ALL); var machine = (OilDrillBlockEntity) level.getBlockEntity(pos);
                 var oil = machine.getSendingTanks().get(0); var gas = machine.getSendingTanks().get(1);
+                boolean well = machine.getKind() == OilDrillBlockEntity.Kind.WELL;
+                int depth = well ? 40 : 1;
                 try {
-                    var deposit = ModBlocks.legacyBlock("ore_oil").get(); level.setBlock(pos.below(), deposit.defaultBlockState(), Block.UPDATE_ALL);
+                    for (int i = 1; i < depth; i++) {
+                        level.setBlock(pos.below(i), ModBlocks.OIL_PIPE.get().defaultBlockState(), Block.UPDATE_NONE);
+                    }
+                    var deposit = ModBlocks.legacyBlock("ore_oil").get();
+                    level.setBlock(pos.below(depth), deposit.defaultBlockState(), Block.UPDATE_ALL);
                     int cost = machine.getPowerReqEff(); machine.setPower(cost * 4L);
                     boolean fracking = machine.getKind() == OilDrillBlockEntity.Kind.FRACKING_TOWER;
                     if (fracking) {
@@ -1999,6 +2031,26 @@ public final class MetallurgyIoGameTests {
                     long power = machine.getPower(); OilDrillBlockEntity.serverTick(level, pos, machine.getBlockState(), machine);
                     check(oil.getFill() == oilExpected && gas.getFill() == gasExpected && machine.getPower() == power - cost,
                             "actual source deposit yields exactconfigured oil/firstRNG gas and HE for" + machine.getKind());
+                    if (well) {
+                        check(splashes.size() == 1, "one splash per successful derrick extraction");
+                        var splash = splashes.get(0);
+                        check(splash.getPosition().equals(Vec3.atLowerCornerOf(pos)),
+                                "derrick splash must come from " + pos + ", got " + splash.getPosition());
+                        check(splash.getSource() == SoundSource.BLOCKS && splash.getNewVolume() == 2.0F
+                                && splash.getNewPitch() == 0.5F, "derrick splash category, volume and pitch");
+                        splashes.clear();
+                        // Follow an exhausted vein sideways. Neither underground position is the sound source.
+                        oil.setFill(0);
+                        gas.setFill(0);
+                        var bottom = pos.below(depth);
+                        level.setBlock(bottom, ModBlocks.legacyBlock("ore_oil_empty").get().defaultBlockState(), Block.UPDATE_ALL);
+                        level.setBlock(bottom.east(), deposit.defaultBlockState(), Block.UPDATE_ALL);
+                        ((net.minecraft.world.level.storage.ServerLevelData) level.getLevelData()).setGameTime(36000L);
+                        OilDrillBlockEntity.serverTick(level, pos, machine.getBlockState(), machine);
+                        check(oil.getFill() == oilExpected && splashes.size() == 1
+                                && splashes.get(0).getPosition().equals(Vec3.atLowerCornerOf(pos)),
+                                "lateral deposit yields oil and still plays once at the derrick");
+                    }
                     if (fracking) {
                         check(machine.getFrackingTank().getFill() == com.hbm.ntm.config.OilDrillConfig.frackingSolutionRequired(), "one source solution debit per deposit");
                         oil.setFill(0); gas.setFill(0); level.setBlock(pos.below(), ModBlocks.legacyBlock("ore_bedrock_oil").get().defaultBlockState(), Block.UPDATE_ALL);
@@ -2015,9 +2067,17 @@ public final class MetallurgyIoGameTests {
                     ((net.minecraft.world.level.storage.ServerLevelData) level.getLevelData()).setGameTime(48000L);
                     OilDrillBlockEntity.serverTick(level, pos, machine.getBlockState(), machine);
                     check(machine.getPower() == power, "full source gas output blocks working debit");
-                } finally { level.removeBlock(pos, false); level.setBlock(pos.below(), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL); }
+                    check(splashes.size() == (well ? 1 : 0), "no splash for blocked output, pumpjack or fracking tower");
+                } finally {
+                    level.removeBlock(pos, false);
+                    if (well) level.setBlock(pos.below(depth).east(), Blocks.AIR.defaultBlockState(), Block.UPDATE_NONE);
+                    for (int i = 1; i <= depth; i++) level.setBlock(pos.below(i), Blocks.AIR.defaultBlockState(), Block.UPDATE_NONE);
+                }
             }
-        } finally { ((net.minecraft.world.level.storage.ServerLevelData) level.getLevelData()).setGameTime(previousTime); }
+        } finally {
+            MinecraftForge.EVENT_BUS.unregister(listener);
+            ((net.minecraft.world.level.storage.ServerLevelData) level.getLevelData()).setGameTime(previousTime);
+        }
         helper.succeed();
     }
 
@@ -3003,6 +3063,9 @@ public final class MetallurgyIoGameTests {
     public static void allThreeOilDrillsExtendTheirPipeThroughAirAndStopAtResistantBlocks(GameTestHelper helper) {
         var level = helper.getLevel(); int index = 0;
         long oldTime = level.getGameTime();
+        var splashes = new ArrayList<PlayLevelSoundEvent.AtPosition>();
+        var listener = collectSound(level, SoundEvents.GENERIC_SPLASH, splashes);
+        MinecraftForge.EVENT_BUS.addListener(listener);
         try {
             for (var block : List.of(ModBlocks.MACHINE_WELL.get(), ModBlocks.MACHINE_PUMPJACK.get(), ModBlocks.MACHINE_FRACKING_TOWER.get())) {
                 var pos = helper.absolutePos(new BlockPos(164100 + index++ * 32, 200, 160000));
@@ -3020,11 +3083,15 @@ public final class MetallurgyIoGameTests {
                     OilDrillBlockEntity.serverTick(level, pos, drill.getBlockState(), drill);
                     check(level.getBlockState(pos.below(2)).is(net.minecraft.world.level.block.Blocks.BEDROCK), "source resistance1000 gate stops next layer");
                     check(drill.getPower() == cost, "source blocked attempt still spends working tick HE");
+                    check(splashes.isEmpty(), "pipe extension and resistant blocks do not play an extraction splash");
                 } finally {
                     level.removeBlock(pos, false); level.removeBlock(pos.below(), false); level.removeBlock(pos.below(2), false);
                 }
             }
-        } finally { ((net.minecraft.world.level.storage.ServerLevelData) level.getLevelData()).setGameTime(oldTime); }
+        } finally {
+            MinecraftForge.EVENT_BUS.unregister(listener);
+            ((net.minecraft.world.level.storage.ServerLevelData) level.getLevelData()).setGameTime(oldTime);
+        }
         helper.succeed();
     }
 
@@ -3221,7 +3288,16 @@ public final class MetallurgyIoGameTests {
     public static void rebarAllSixRealConcretePipeReplacementsRestoreExactLowestLayerRate(GameTestHelper helper) {
         var level=helper.getLevel();int index=0;
         for(var side:Direction.values()) {
-            var pos=helper.absolutePos(new BlockPos(165500+index++*48,200,160000));var pipePos=pos.relative(side);level.getChunkAt(pos);level.getChunkAt(pipePos);level.setBlock(pos,ModBlocks.legacyBlock("rebar").get().defaultBlockState(),Block.UPDATE_ALL);var rebar=(RebarBlockEntity)level.getBlockEntity(pos);
+            var pos = helper.absolutePos(new BlockPos(165500 + index++ * 48, 200, 160000));
+            // Alternate between a scheduled subscription retry and an ordinary tick.
+            // Keep both cases off the separate 40-tick node refresh boundary.
+            int phase = index % 2 == 0 ? 20 : 1;
+            pos = pos.east(Math.floorMod(phase - level.getGameTime() - pos.hashCode(), 40));
+            var pipePos = pos.relative(side);
+            level.getChunkAt(pos);
+            level.getChunkAt(pipePos);
+            level.setBlock(pos, ModBlocks.legacyBlock("rebar").get().defaultBlockState(), Block.UPDATE_ALL);
+            var rebar = (RebarBlockEntity) level.getBlockEntity(pos);
             try {
                 HbmFluidNet previous=null;HbmFluidTank previousTank=null;TrackedFluidSource previousSource=null;
                 for(int pass=0;pass<3;pass++) {
@@ -3229,7 +3305,16 @@ public final class MetallurgyIoGameTests {
                     level.setBlock(pipePos,ModBlocks.FLUID_DUCT_NEO.get().defaultBlockState(),Block.UPDATE_ALL);var pipe=(FluidPipeBlockEntity)level.getBlockEntity(pipePos);pipe.setFluidType(HbmFluids.CONCRETE);pipe.refreshFluidNode();
                     RebarBlockEntity.serverTick(level,pos,rebar.getBlockState(),rebar);com.hbm.ntm.uninos.networkproviders.RebarNodespace.tick(level);HbmFluidNodespace.tick(level);
                     var source=new HbmFluidTank(HbmFluids.CONCRETE,100);source.setFill(100);var provider=new TrackedFluidSource(source);check(HbmFluidUtil.subscribeProviderToNetwork(level,pipePos,side.getOpposite(),HbmFluids.CONCRETE,provider),"replacement native concrete source subscribes");
-                    var network=pipe.getFluidNet();check(network!=null&&network!=previous,"replacement owns a fresh network");equal(50,network.update(),"every reconnected source obeys old single-lowest cap50");equal((pass+1)*50,rebar.getProgress(),"same rebar preserves previous credited fluid across replacement");equal(50,source.getFill(),"only exact accepted fluid leaves new source");if(previousTank!=null)equal(50,previousTank.getFill(),"retired source is not silently replayed");previous=network;previousTank=source;previousSource=provider;
+                    var network = pipe.getFluidNet();
+                    check(network != null && network != previous, "replacement owns a fresh network");
+                    check(network.isSubscribed(rebar), "missing concrete receiver on " + side + " pass " + pass);
+                    equal(50, network.update(), "every reconnected source obeys old single-lowest cap50");
+                    equal((pass + 1) * 50, rebar.getProgress(), "same rebar preserves previous credited fluid across replacement");
+                    equal(50, source.getFill(), "only exact accepted fluid leaves new source");
+                    if (previousTank != null) equal(50, previousTank.getFill(), "retired source is not silently replayed");
+                    previous = network;
+                    previousTank = source;
+                    previousSource = provider;
                 }
             }finally{level.removeBlock(pipePos,false);level.removeBlock(pos,false);}
         }helper.succeed();
@@ -3607,6 +3692,9 @@ public final class MetallurgyIoGameTests {
         var level=helper.getLevel();var player=net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(level);
         var pos=helper.absolutePos(new BlockPos(160300,200,160000));level.getChunkAt(pos);level.setBlock(pos,ModBlocks.MACHINE_ARC_FURNACE.get().defaultBlockState(),Block.UPDATE_ALL);
         var furnace=(ArcFurnaceBlockEntity)level.getBlockEntity(pos);var menu=new com.hbm.ntm.menu.ArcFurnaceMenu(1,player.getInventory(),furnace);var items=furnace.getItems();
+        var plugSounds = new ArrayList<PlayLevelSoundEvent.AtPosition>();
+        var listener = collectSound(level, ModSounds.ITEM_UPGRADE_PLUG.get(), plugSounds);
+        MinecraftForge.EVENT_BUS.addListener(listener);
         try {
             check(menu.getSlot(5).mayPlace(new ItemStack(Items.SAND))&&!menu.getSlot(5).mayPlace(new ItemStack(Items.SAND,2)),"solid manual grid validates entire offered count against unupgraded batch size");
             check(!menu.getSlot(5).mayPlace(new ItemStack(Items.BARRIER)),"solid grid rejects recipe-less ordinary stack");
@@ -3624,8 +3712,26 @@ public final class MetallurgyIoGameTests {
                 for(int slot=0;slot<30;slot++)items.setStackInSlot(slot,ItemStack.EMPTY);player.getInventory().clearContent();
                 player.getInventory().setItem(9,offers.get(offer).copy());menu.clicked(30,0,net.minecraft.world.inventory.ClickType.QUICK_MOVE,player);
                 check(ItemStack.matches(offers.get(offer),items.getStackInSlot(targets[offer]))&&player.getInventory().getItem(9).isEmpty(),"source dedicated actual Shift destination");
+                if (targets[offer] == ArcFurnaceBlockEntity.SLOT_UPGRADE) {
+                    check(plugSounds.size() == 1, "one plug sound when shift-clicking the arc furnace upgrade");
+                    var sound = plugSounds.get(0);
+                    check(sound.getPosition().equals(Vec3.atCenterOf(pos)) && sound.getSource() == SoundSource.PLAYERS
+                            && sound.getNewVolume() == 1.0F && sound.getNewPitch() == 1.0F, "arc furnace upgrade sound at core center");
+                    plugSounds.clear();
+                    var saved = furnace.saveWithoutMetadata();
+                    items.setStackInSlot(ArcFurnaceBlockEntity.SLOT_UPGRADE, ItemStack.EMPTY);
+                    furnace.load(saved);
+                    check(ItemStack.matches(offers.get(offer), items.getStackInSlot(targets[offer])), "arc furnace restores upgrade");
+                }
+                check(plugSounds.isEmpty(), "no plug sound for other slots, removal or inventory load");
             }
-        }finally{for(int i=0;i<30;i++)items.setStackInSlot(i,ItemStack.EMPTY);menu.setCarried(ItemStack.EMPTY);player.getInventory().clearContent();level.removeBlock(pos,false);}
+        } finally {
+            MinecraftForge.EVENT_BUS.unregister(listener);
+            for (int i = 0; i < 30; i++) items.setStackInSlot(i, ItemStack.EMPTY);
+            menu.setCarried(ItemStack.EMPTY);
+            player.getInventory().clearContent();
+            level.removeBlock(pos, false);
+        }
         helper.succeed();
     }
 
@@ -4384,6 +4490,15 @@ public final class MetallurgyIoGameTests {
         if(host instanceof StrandCasterBlockEntity machine)return machine.getItems();
         return ((CrucibleBlockEntity)host).getItems();
     }
+    private static Consumer<PlayLevelSoundEvent.AtPosition> collectSound(Level level, SoundEvent sound,
+            List<PlayLevelSoundEvent.AtPosition> events) {
+        return event -> {
+            if (event.getLevel() == level && event.getSound() != null && event.getSound().value() == sound) {
+                events.add(event);
+            }
+        };
+    }
+
     private static void check(boolean value,String message) {if(!value)throw new AssertionError(message);}
     private static void equal(long expected,long actual,String message){check(expected==actual,message+": expected "+expected+", got "+actual);}
 }

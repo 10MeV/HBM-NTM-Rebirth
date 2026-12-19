@@ -12,7 +12,6 @@ import com.hbm.ntm.energy.HbmEnergyStorage;
 import com.hbm.ntm.energy.HbmEnergyUtil;
 import com.hbm.ntm.energy.HbmEnergyUtil.EnergyPort;
 import com.hbm.ntm.fluid.FluidType;
-import com.hbm.ntm.fluid.ForgeRecipeFluidHandlerAdapter;
 import com.hbm.ntm.fluid.HbmFluidPortSubscriptionTracker;
 import com.hbm.ntm.fluid.HbmFluidTank;
 import com.hbm.ntm.fluid.HbmFluidUtil.FluidPort;
@@ -38,6 +37,7 @@ import com.hbm.ntm.registry.ModBlocks;
 import com.hbm.ntm.sound.LegacyMachineAudioBridge;
 import com.hbm.ntm.util.BufferUtil;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
+import com.hbm.ntm.util.MachineFluidCapability;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
@@ -63,7 +63,6 @@ import net.minecraftforge.common.capabilities.Capability;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.common.util.LazyOptional;
 import net.minecraftforge.energy.IEnergyStorage;
-import net.minecraftforge.fluids.capability.IFluidHandler;
 import net.minecraftforge.items.IItemHandler;
 import net.minecraftforge.items.ItemStackHandler;
 import org.jetbrains.annotations.NotNull;
@@ -110,8 +109,7 @@ public class LegacyGenericSelectorMachineBlockEntity extends BlockEntity impleme
     private final LazyOptional<IItemHandler> internalItemHandler;
     private final LazyOptional<IItemHandler> externalItemHandler;
     private final LazyOptional<IEnergyStorage> energyHandler;
-    private final LazyOptional<IFluidHandler> fluidHandler;
-    private final LazyOptional<IFluidHandler> allFluidHandler;
+    private final MachineFluidCapability fluidHandler;
 
     private double progress;
     private String selectedRecipe = GenericMachineRecipeRuntime.NULL_RECIPE;
@@ -158,10 +156,8 @@ public class LegacyGenericSelectorMachineBlockEntity extends BlockEntity impleme
         this.internalItemHandler = LazyOptional.of(() -> items);
         this.externalItemHandler = LazyOptional.of(() -> new AccessibleItemHandler());
         this.energyHandler = LazyOptional.of(() -> new ForgeEnergyAdapter(energy, true, false));
-        this.fluidHandler = LazyOptional.of(() -> ForgeRecipeFluidHandlerAdapter.create(inputTankList,
-                outputTankList, 0, this::onFluidContentsChanged, this::isLoaded));
-        this.allFluidHandler = LazyOptional.of(() -> ForgeRecipeFluidHandlerAdapter.create(inputTankList,
-                outputTankList, 0, this::onFluidContentsChanged, this::isLoaded));
+        this.fluidHandler = MachineFluidCapability.recipe(inputTankList, outputTankList,
+                this::onFluidContentsChanged, this::isLoaded);
     }
 
     private RORDispatcher createRorDispatcher() {
@@ -927,13 +923,18 @@ public class LegacyGenericSelectorMachineBlockEntity extends BlockEntity impleme
     }
 
     @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        fluidHandler.revive();
+    }
+
+    @Override
     public void invalidateCaps() {
         super.invalidateCaps();
         internalItemHandler.invalidate();
         externalItemHandler.invalidate();
         energyHandler.invalidate();
         fluidHandler.invalidate();
-        allFluidHandler.invalidate();
     }
 
     @Override
@@ -945,7 +946,7 @@ public class LegacyGenericSelectorMachineBlockEntity extends BlockEntity impleme
             return energyHandler.cast();
         }
         if (capability == ForgeCapabilities.FLUID_HANDLER) {
-            return side == null ? allFluidHandler.cast() : fluidHandler.cast();
+            return fluidHandler.view().cast();
         }
         return super.getCapability(capability, side);
     }

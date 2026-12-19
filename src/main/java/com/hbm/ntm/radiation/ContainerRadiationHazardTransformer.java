@@ -23,6 +23,8 @@ import java.util.Set;
 
 public class ContainerRadiationHazardTransformer implements HazardTransformer {
     private static final int STORAGE_CRATE_SCAN_SLOTS = 104;
+    private static final String[] CRATE_SLOT_KEYS = java.util.stream.IntStream.range(0, STORAGE_CRATE_SCAN_SLOTS)
+            .mapToObj(i -> "slot" + i).toArray(String[]::new);
     private static final int TOOLBOX_SCAN_SLOTS = 24;
     private static final int LEAD_BOX_SCAN_SLOTS = 20;
     private static final int PLASTIC_BAG_SCAN_SLOTS = 1;
@@ -74,10 +76,10 @@ public class ContainerRadiationHazardTransformer implements HazardTransformer {
         }
         // Only vanilla owns this fallback contract. A mod's similarly named
         // NBT may be private storage or configuration; require its public handler.
+        if (!stack.hasTag() || !(stack.getItem() instanceof BlockItem)) return 0.0F;
         var itemId = ForgeRegistries.ITEMS.getKey(stack.getItem());
-        CompoundTag blockEntity = stack.getItem() instanceof BlockItem
-                && itemId != null && itemId.getNamespace().equals("minecraft")
-                ? stack.getTagElement("BlockEntityTag") : null;
+        if (itemId == null || !itemId.getNamespace().equals("minecraft")) return 0.0F;
+        CompoundTag blockEntity = stack.getTagElement("BlockEntityTag");
         if (blockEntity == null) {
             return 0.0F;
         }
@@ -89,10 +91,9 @@ public class ContainerRadiationHazardTransformer implements HazardTransformer {
         return radiation;
     }
 
-    private static float readLegacySlotRadiation(CompoundTag tag, int maxSlots) {
+    private static float readLegacySlotRadiation(CompoundTag tag) {
         float radiation = 0.0F;
-        for (int i = 0; i < maxSlots; i++) {
-            String key = "slot" + i;
+        for (String key : CRATE_SLOT_KEYS) {
             if (tag.contains(key, Tag.TAG_COMPOUND)) {
                 ItemStack held = ItemStack.of(tag.getCompound(key));
                 radiation += HazardRegistry.getStackRadiation(held);
@@ -143,7 +144,7 @@ public class ContainerRadiationHazardTransformer implements HazardTransformer {
 
         private float readRadiation(CompoundTag tag) {
             return switch (this) {
-                case STORAGE_CRATE -> readLegacySlotRadiation(tag, scanSlots);
+                case STORAGE_CRATE -> readLegacySlotRadiation(tag);
                 case TOOLBOX, LEAD_BOX, PLASTIC_BAG -> readLegacyItemInventoryRadiation(tag, scanSlots);
             };
         }

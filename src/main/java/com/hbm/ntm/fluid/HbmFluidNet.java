@@ -1,8 +1,8 @@
 package com.hbm.ntm.fluid;
 
+import com.hbm.ntm.api.tile.LoadedTile;
 import com.hbm.ntm.energy.HbmEnergyReceiver;
 import com.hbm.ntm.energy.HbmNodeNet;
-import com.hbm.ntm.api.tile.LoadedTile;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumMap;
@@ -10,17 +10,37 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraftforge.fluids.FluidStack;
 
 public class HbmFluidNet extends HbmNodeNet<HbmFluidReceiver, HbmFluidProvider, HbmFluidNode> {
     public static final long DEFAULT_TIMEOUT_MS = 3_000L;
 
+    private static final int PRESSURE_COUNT = HbmFluidUser.HIGHEST_VALID_PRESSURE + 1;
+    private static final int PRIORITY_COUNT = HbmEnergyReceiver.ConnectionPriority.values().length;
+
     private final FluidType type;
     private final long timeoutMs;
     private long fluidTracker;
-    private final long[] lastAttemptedByPressure = new long[HbmFluidUser.HIGHEST_VALID_PRESSURE + 1];
-    private final long[] lastTransferredByPressure = new long[HbmFluidUser.HIGHEST_VALID_PRESSURE + 1];
-    private final long[] lastProviderUseByPressure = new long[HbmFluidUser.HIGHEST_VALID_PRESSURE + 1];
-    private final long[] lastUnaccountedByPressure = new long[HbmFluidUser.HIGHEST_VALID_PRESSURE + 1];
+    // A hint only. Legacy callers can still edit the subscriber map directly.
+    private boolean forgeInputsOnly;
+    private Long lastSubscription;
+    private ForgeInputs spareInputs;
+    private boolean hasForgePipe;
+    private PipeSupply pipeSupply;
+    private boolean nativeSupply;
+    private long undeliveredFluid;
+
+    // Retain only a refused refund from an interrupted EXECUTE. This balance
+    // is never exposed to Forge and must be settled before drawing again.
+    void deferExtractedFluid(int amount) {
+        undeliveredFluid += amount;
+    }
+
+    private boolean committingExternal;
+    private final long[] lastAttemptedByPressure = new long[PRESSURE_COUNT];
+    private final long[] lastTransferredByPressure = new long[PRESSURE_COUNT];
+    private final long[] lastProviderUseByPressure = new long[PRESSURE_COUNT];
+    private final long[] lastUnaccountedByPressure = new long[PRESSURE_COUNT];
 
     public HbmFluidNet(FluidType type) {
         this(type, DEFAULT_TIMEOUT_MS);
@@ -79,10 +99,10 @@ public class HbmFluidNet extends HbmNodeNet<HbmFluidReceiver, HbmFluidProvider, 
 
     public DebugSnapshot createDebugSnapshot() {
         DiagnosticState state = captureDiagnosticState();
-        long[] providerAvailable = new long[HbmFluidUser.HIGHEST_VALID_PRESSURE + 1];
-        long[] providerRate = new long[HbmFluidUser.HIGHEST_VALID_PRESSURE + 1];
-        long[] receiverDemand = new long[HbmFluidUser.HIGHEST_VALID_PRESSURE + 1];
-        long[] receiverRate = new long[HbmFluidUser.HIGHEST_VALID_PRESSURE + 1];
+        long[] providerAvailable = new long[PRESSURE_COUNT];
+        long[] providerRate = new long[PRESSURE_COUNT];
+        long[] receiverDemand = new long[PRESSURE_COUNT];
+        long[] receiverRate = new long[PRESSURE_COUNT];
         Map<HbmEnergyReceiver.ConnectionPriority, Integer> receiversByPriority =
                 new EnumMap<>(HbmEnergyReceiver.ConnectionPriority.class);
         for (HbmEnergyReceiver.ConnectionPriority priority : HbmEnergyReceiver.ConnectionPriority.values()) {
@@ -94,7 +114,7 @@ public class HbmFluidNet extends HbmNodeNet<HbmFluidReceiver, HbmFluidProvider, 
                 continue;
             }
             int[] range = pressureRange(provider.getProvidingPressureRange(type));
-            for (int pressure = range[0]; pressure <= range[1]; pressure++) {
+            for (int pressure = range[0], high = range[1]; pressure <= high; pressure++) {
                 providerAvailable[pressure] += Math.max(0L, provider.getFluidAvailable(type, pressure));
                 providerRate[pressure] += Math.max(0L, provider.getProviderSpeed(type, pressure));
             }
@@ -107,7 +127,7 @@ public class HbmFluidNet extends HbmNodeNet<HbmFluidReceiver, HbmFluidProvider, 
             HbmEnergyReceiver.ConnectionPriority priority = receiver.getFluidPriority();
             receiversByPriority.put(priority, receiversByPriority.get(priority) + 1);
             int[] range = pressureRange(receiver.getReceivingPressureRange(type));
-            for (int pressure = range[0]; pressure <= range[1]; pressure++) {
+            for (int pressure = range[0], high = range[1]; pressure <= high; pressure++) {
                 receiverDemand[pressure] += Math.max(0L, receiver.getDemand(type, pressure));
                 receiverRate[pressure] += Math.max(0L, receiver.getReceiverSpeed(type, pressure));
             }
@@ -143,7 +163,7 @@ public class HbmFluidNet extends HbmNodeNet<HbmFluidReceiver, HbmFluidProvider, 
                 continue;
             }
             int[] range = pressureRange(provider.getProvidingPressureRange(type));
-            for (int pressure = range[0]; pressure <= range[1]; pressure++) {
+            for (int pressure = range[0], high = range[1]; pressure <= high; pressure++) {
                 long available = Math.max(0L, provider.getFluidAvailable(type, pressure));
                 long rate = Math.max(0L, provider.getProviderSpeed(type, pressure));
                 balances[pressure].addProvider(available, rate);
@@ -156,7 +176,7 @@ public class HbmFluidNet extends HbmNodeNet<HbmFluidReceiver, HbmFluidProvider, 
             }
             int[] range = pressureRange(receiver.getReceivingPressureRange(type));
             HbmEnergyReceiver.ConnectionPriority priority = receiver.getFluidPriority();
-            for (int pressure = range[0]; pressure <= range[1]; pressure++) {
+            for (int pressure = range[0], high = range[1]; pressure <= high; pressure++) {
                 long demand = Math.max(0L, receiver.getDemand(type, pressure));
                 long rate = Math.max(0L, receiver.getReceiverSpeed(type, pressure));
                 balances[pressure].addReceiver(priority, demand, rate);
@@ -182,9 +202,23 @@ public class HbmFluidNet extends HbmNodeNet<HbmFluidReceiver, HbmFluidProvider, 
                 state.unaccountedByPressure());
     }
 
+    // Many ports refresh in the same millisecond. Preserve the exact wall
+    // clock value while sharing its boxed form within the two subscriber maps.
+    private Long subscriptionTime() {
+        long now = System.currentTimeMillis();
+        if (lastSubscription == null || lastSubscription != now) lastSubscription = now;
+        return lastSubscription;
+    }
+
     public synchronized void addReceiver(HbmFluidReceiver receiver) {
         if (receiver != null) {
-            receiverEntries.put(receiver, System.currentTimeMillis());
+            if (receiverEntries.isEmpty()) {
+                forgeInputsOnly = receiver instanceof ForgeFluidReceiver;
+            } else if (!(receiver instanceof ForgeFluidReceiver)) {
+                forgeInputsOnly = false;
+            }
+            if (receiver instanceof ForgeFluidReceiver face && face.isPipeFace()) hasForgePipe = true;
+            receiverEntries.put(receiver, subscriptionTime());
         }
     }
 
@@ -198,7 +232,7 @@ public class HbmFluidNet extends HbmNodeNet<HbmFluidReceiver, HbmFluidProvider, 
 
     public synchronized void addProvider(HbmFluidProvider provider) {
         if (provider != null) {
-            providerEntries.put(provider, System.currentTimeMillis());
+            providerEntries.put(provider, subscriptionTime());
         }
     }
 
@@ -213,6 +247,9 @@ public class HbmFluidNet extends HbmNodeNet<HbmFluidReceiver, HbmFluidProvider, 
     public synchronized void clearSubscriptions() {
         receiverEntries.clear();
         providerEntries.clear();
+        spareInputs = null;
+        pipeSupply = null;
+        hasForgePipe = false;
         fluidTracker = 0L;
     }
 
@@ -251,6 +288,10 @@ public class HbmFluidNet extends HbmNodeNet<HbmFluidReceiver, HbmFluidProvider, 
             return;
         }
 
+        if (type == fluidNet.type) {
+            undeliveredFluid += fluidNet.undeliveredFluid;
+            fluidNet.undeliveredFluid = 0;
+        }
         List<HbmFluidReceiver> receivers = new ArrayList<>(fluidNet.receiverEntries.keySet());
         List<HbmFluidProvider> providers = new ArrayList<>(fluidNet.providerEntries.keySet());
         super.joinNetwork(network);
@@ -263,48 +304,274 @@ public class HbmFluidNet extends HbmNodeNet<HbmFluidReceiver, HbmFluidProvider, 
     }
 
     public synchronized long update() {
-        if (type == HbmFluids.NONE || providerEntries.isEmpty() || receiverEntries.isEmpty()) {
-            return 0L;
+        if (committingExternal || type == HbmFluids.NONE) return 0L;
+        nativeSupply = false;
+        if (pipeSupply != null) pipeSupply.accepted.clear();
+        if (receiverEntries.isEmpty()) return 0L;
+        if (providerEntries.isEmpty()) {
+            return (hasForgePipe || undeliveredFluid > 0) && !forgeInputsOnly ? importFluid(0, false) : 0L;
+        }
+        long timestamp = System.currentTimeMillis();
+        PressureGroup[] groups = collectProviders(timestamp);
+        collectReceivers(timestamp, groups);
+        PressureGroup standard = groups[0];
+        nativeSupply = standard != null && standard.available > 0;
+        if (standard == null || standard.totalDemand <= 0 || !standard.hasExternalInputs()) {
+            long moved = settle(groups);
+            if ((hasForgePipe || undeliveredFluid > 0) && !forgeInputsOnly && !nativeSupply) moved += importFluid(0, false);
+            return moved;
+        }
+        // MK2 debits providers only after delivery at every pressure. No second
+        // settlement may consume those outstanding amounts in a fill callback.
+        var pending = ForgeFluidReceiver.pendingOutputs();
+        int depth = pending.size();
+        committingExternal = true;
+        try {
+            // Simulation can settle another network, or even the same network.
+            // Only spend fluid still offered by the original providers.
+            reserveSupply(standard, pending);
+            return settle(groups);
+        } finally {
+            pending.release(depth);
+            committingExternal = false;
+        }
+    }
+
+    synchronized int receiveFromPipe(int amount, boolean simulate) {
+        if (amount <= 0 || committingExternal || nativeSupply || undeliveredFluid > 0 || forgeInputsOnly || receiverEntries.isEmpty()) return 0;
+        return (int) importFluid(amount, simulate);
+    }
+
+    private long importFluid(int pushed, boolean simulate) {
+        boolean retry = undeliveredFluid > 0;
+        if (!isValid() || (!retry && pushed == 0 && receiverEntries.size() < 2)) return 0;
+        committingExternal = true;
+        PipeSupply supply = pipeSupply;
+        if (supply == null) pipeSupply = supply = new PipeSupply();
+        try {
+            if (pushed > 0 && !providerEntries.isEmpty() && hasLiveSupply()) return 0;
+            long received = supply.transfer(retry ? (int) Math.min(Integer.MAX_VALUE, undeliveredFluid) : pushed, simulate);
+            if (retry) undeliveredFluid -= received;
+            if (simulate) return received;
+            lastAttemptedByPressure[0] += supply.attempted;
+            lastTransferredByPressure[0] += received;
+            lastProviderUseByPressure[0] += received;
+            lastUnaccountedByPressure[0] = 0;
+            fluidTracker += received;
+            return received;
+        } finally {
+            supply.clear();
+            committingExternal = false;
+        }
+    }
+
+    private boolean hasLiveSupply() {
+        long now = System.currentTimeMillis();
+        for (var entry : providerEntries.entrySet()) {
+            HbmFluidProvider provider = entry.getKey();
+            if (!isExpired(now, entry.getValue()) && isValidProvider(provider)
+                    && pressureRange(provider.getProvidingPressureRange(type))[0] == 0
+                    && provider.getFluidAvailable(type, 0) > 0 && provider.getProviderSpeed(type, 0) > 0) return true;
+        }
+        return false;
+    }
+
+    // Reuse the existing sided capabilities. No world scans or synthetic tanks.
+    // Snapshot before calling either API: even a simulated drain may remove a port.
+    private final class PipeSupply implements java.util.function.BiConsumer<HbmFluidReceiver, Long> {
+        private ForgeFluidReceiver[] sources = new ForgeFluidReceiver[2];
+        private int[] amounts = new int[2];
+        private final PriorityGroup[] targets = new PriorityGroup[PRIORITY_COUNT];
+        private final it.unimi.dsi.fastutil.objects.Reference2LongOpenHashMap<HbmFluidReceiver> accepted =
+                new it.unimi.dsi.fastutil.objects.Reference2LongOpenHashMap<>();
+        private int count;
+        private int index;
+        private long timestamp;
+        private long attempted;
+
+        @Override
+        public void accept(HbmFluidReceiver receiver, Long lastSeen) {
+            if (isExpired(timestamp, lastSeen)) return;
+            if (receiver instanceof ForgeFluidReceiver source) {
+                if (!source.isPipeFace()) return;
+                if (count == sources.length) {
+                    sources = Arrays.copyOf(sources, count * 2);
+                    amounts = Arrays.copyOf(amounts, count * 2);
+                }
+                sources[count++] = source;
+                return;
+            }
+            // A buffer also advertising supply on this net would immediately
+            // send imported fluid back to the same Forge storage next tick.
+            if (providerEntries.containsKey(receiver) || !isValidReceiver(receiver)) return;
+            // A full machine has no demand at 0 PU. Avoid constructing the
+            // receiver's pressure-range array until there is work to do.
+            long demand = request(receiver);
+            if (demand <= 0 || pressureRange(receiver.getReceivingPressureRange(type))[0] != 0) return;
+            int priority = receiver.getFluidPriority().ordinal();
+            PriorityGroup group = targets[priority];
+            if (group == null) targets[priority] = group = new PriorityGroup(2);
+            group.add(receiver, demand);
         }
 
-        long timestamp = System.currentTimeMillis();
-        PressureDistribution providers = collectProviders(timestamp);
-        PressureDemand receivers = collectReceivers(timestamp);
-        long[] received = new long[HbmFluidUser.HIGHEST_VALID_PRESSURE + 1];
-        long[] leftover = new long[received.length];
-        long transferred = 0L;
+        private long request(HbmFluidReceiver receiver) {
+            long demand = receiver.getDemand(type, 0);
+            if (demand <= 0) return 0;
+            return Math.min(Integer.MAX_VALUE, Math.min(demand, receiver.getReceiverSpeed(type, 0) - accepted.getLong(receiver)));
+        }
 
-        for (int pressure = 0; pressure <= HbmFluidUser.HIGHEST_VALID_PRESSURE; pressure++) {
-            long available = providers.available[pressure];
-            if (available <= 0L || receivers.totalDemand[pressure] <= 0L) {
+        long transfer(int pushed, boolean simulate) {
+            timestamp = System.currentTimeMillis();
+            receiverEntries.forEach(this);
+            if (count == 0 && pushed == 0) return 0;
+            long demand = 0;
+            for (PriorityGroup group : targets) if (group != null) demand += group.demand;
+            if (demand == 0) return 0;
+            int scanned = 0;
+            if (pushed > 0) {
+                attempted = Math.min(demand, pushed);
+                if (simulate) return attempted;
+            }
+            while (pushed == 0 && scanned < count && attempted < demand) {
+                int limit = (int) Math.min(Integer.MAX_VALUE, demand - attempted);
+                int available = sources[scanned].simulateDrain(HbmFluidNet.this, limit);
+                amounts[scanned++] = available;
+                attempted += available;
+            }
+            long received = 0;
+            for (int p = targets.length - 1; p >= 0 && received < attempted; --p) {
+                PriorityGroup group = targets[p];
+                if (group == null || group.demand == 0) continue;
+                long remaining = group.demand;
+                long budget = Math.min(remaining, attempted - received);
+                for (int i = 0; i < group.size && budget > 0 && (pushed > 0 || index < scanned); i++) {
+                    HbmFluidReceiver receiver = group.receivers[i];
+                    // Carry fractional remainders within the priority, so a one-mB
+                    // supply can still reach one of several equally hungry inputs.
+                    long share = budget >= remaining ? group.amounts[i]
+                            : (long) (budget * ((double) group.amounts[i] / remaining));
+                    remaining -= group.amounts[i];
+                    if (pushed > 0 && share > 0 && isValid() && isSubscribed(receiver) && isValidReceiver(receiver)
+                            && !providerEntries.containsKey(receiver)) {
+                        long limit = Math.min(share, request(receiver));
+                        if (limit <= 0) continue;
+                        long moved = limit - Math.max(0, Math.min(limit, receiver.transferFluid(type, 0, limit)));
+                        if (moved > 0) accepted.addTo(receiver, moved);
+                        received += moved;
+                        budget -= moved;
+                        continue;
+                    }
+                    while (share > 0 && index < scanned) {
+                        if (amounts[index] == 0) {
+                            index++;
+                            continue;
+                        }
+                        if (!isValid() || !isSubscribed(receiver) || !isValidReceiver(receiver)
+                                || providerEntries.containsKey(receiver)) break;
+                        int limit = (int) Math.min(amounts[index], Math.min(share, request(receiver)));
+                        if (limit <= 0) break;
+                        int moved = sources[index].drawInto(HbmFluidNet.this, receiver, limit);
+                        if (moved > 0) accepted.addTo(receiver, moved);
+                        received += moved;
+                        budget -= moved;
+                        share -= moved;
+                        amounts[index] -= moved;
+                        if (undeliveredFluid > 0) return received;
+                        if (moved < limit || amounts[index] == 0) index++;
+                    }
+                }
+            }
+            return received;
+        }
+
+        void clear() {
+            Arrays.fill(sources, 0, count, null);
+            index = count = 0;
+            attempted = 0;
+            for (PriorityGroup group : targets) {
+                if (group == null) continue;
+                Arrays.fill(group.receivers, 0, group.size, null);
+                group.size = 0;
+                group.demand = 0;
+            }
+        }
+    }
+
+    private void reserveSupply(PressureGroup group, ForgeFluidReceiver.PendingOutputs pending) {
+        if (group.providers == null) {
+            pending.hold(group.firstProvider);
+            group.available = remainingSupply(group.firstProvider, group.available);
+            return;
+        }
+        int kept = 0;
+        for (int i = 0, count = group.providers.size(); i < count; i++) {
+            ProviderEntry entry = group.providers.get(i);
+            pending.hold(entry.provider);
+            long available = remainingSupply(entry.provider, entry.amount);
+            group.available -= entry.amount - available;
+            // An invalidated provider must not receive a random rounding debit.
+            if (available == 0L && (entry.amount > 0L || !providerEntries.containsKey(entry.provider)
+                    || !isValidProvider(entry.provider))) continue;
+            if (available != entry.amount || kept != i) {
+                group.providers.set(kept, available == entry.amount ? entry : new ProviderEntry(entry.provider, available));
+            }
+            kept++;
+        }
+        if (kept < group.providers.size()) {
+            group.providers.subList(kept, group.providers.size()).clear();
+        }
+    }
+
+    private long remainingSupply(HbmFluidProvider provider, long original) {
+        if (original <= 0L || !providerEntries.containsKey(provider) || !isValidProvider(provider)) {
+            return 0L;
+        }
+        return Math.min(original, Math.max(0L,
+                Math.min(provider.getFluidAvailable(type, 0), provider.getProviderSpeed(type, 0))));
+    }
+
+    private long settle(PressureGroup[] groups) {
+        long transferred = 0L;
+        for (int pressure = 0; pressure < groups.length; pressure++) {
+            PressureGroup group = groups[pressure];
+            if (group == null || group.available <= 0L || group.totalDemand <= 0L) {
                 continue;
             }
-            long attempted = Math.min(available, receivers.totalDemand[pressure]);
+            long attempted = Math.min(group.available, group.totalDemand);
             lastAttemptedByPressure[pressure] = attempted;
-            long used = distributePressure(receivers, pressure, attempted);
-            received[pressure] = used;
-            lastTransferredByPressure[pressure] = used;
-            transferred += used;
+            group.received = distributePressure(group, pressure, attempted);
+            lastTransferredByPressure[pressure] = group.received;
+            transferred += group.received;
+        }
+        if (groups[0] != null && groups[0].forgeInputs != null) {
+            // Never hold onto a tile/capability between settlements. A nested
+            // update cannot borrow these arrays until this transfer is complete.
+            spareInputs = groups[0].forgeInputs;
+            Arrays.fill(spareInputs.inputs, null);
         }
 
         // FluidNetMK2 completes every pressure's receiver pass before debiting
         // any provider, then settles all proportional debits before rounding.
-        for (int pressure = 0; pressure < received.length; pressure++) {
-            leftover[pressure] = removeFromProviders(providers.providers[pressure],
-                    providers.available[pressure], received[pressure], pressure);
+        for (int pressure = 0; pressure < groups.length; pressure++) {
+            PressureGroup group = groups[pressure];
+            if (group != null) {
+                group.leftover = removeFromProviders(group, pressure);
+            }
         }
-        for (int pressure = 0; pressure < received.length; pressure++) {
-            long unaccounted = removeProviderRemainder(providers.providers[pressure], leftover[pressure], pressure);
-            lastProviderUseByPressure[pressure] = received[pressure] - unaccounted;
-            lastUnaccountedByPressure[pressure] = Math.max(0, unaccounted);
+        for (int pressure = 0; pressure < groups.length; pressure++) {
+            PressureGroup group = groups[pressure];
+            long unaccounted = group == null ? 0L : removeProviderRemainder(group, pressure);
+            lastProviderUseByPressure[pressure] = group == null ? 0L : group.received - unaccounted;
+            lastUnaccountedByPressure[pressure] = Math.max(0L, unaccounted);
         }
 
         fluidTracker += transferred;
         return transferred;
     }
 
-    private PressureDistribution collectProviders(long timestamp) {
-        PressureDistribution result = new PressureDistribution();
+    private PressureGroup[] collectProviders(long timestamp) {
+        PressureGroup[] groups = new PressureGroup[PRESSURE_COUNT];
+        var pending = ForgeFluidReceiver.pendingOutputs();
         Iterator<Map.Entry<HbmFluidProvider, Long>> iterator = providerEntries.entrySet().iterator();
         while (iterator.hasNext()) {
             Map.Entry<HbmFluidProvider, Long> entry = iterator.next();
@@ -313,57 +580,166 @@ public class HbmFluidNet extends HbmNodeNet<HbmFluidReceiver, HbmFluidProvider, 
                 continue;
             }
             HbmFluidProvider provider = entry.getKey();
+            // A callback from another output must not spend its outstanding
+            // debit. Keep the subscription so the next pass can use it.
+            if (pending.contains(provider)) continue;
             int[] range = pressureRange(provider.getProvidingPressureRange(type));
-            for (int pressure = range[0]; pressure <= range[1]; pressure++) {
+            for (int pressure = range[0], high = range[1]; pressure <= high; pressure++) {
                 long available = Math.min(Math.max(0L, provider.getFluidAvailable(type, pressure)),
                         Math.max(0L, provider.getProviderSpeed(type, pressure)));
-                result.providers[pressure].add(new Entry<>(provider, available));
-                result.available[pressure] += available;
+                PressureGroup group = groups[pressure];
+                if (group == null) {
+                    groups[pressure] = group = new PressureGroup(pressure == 0);
+                }
+                group.addProvider(provider, available);
             }
         }
-        return result;
+        return groups;
     }
 
-    private PressureDemand collectReceivers(long timestamp) {
-        PressureDemand result = new PressureDemand();
+    private void collectReceivers(long timestamp, PressureGroup[] groups) {
+        int receiverCount = receiverEntries.size();
+        PressureGroup standard = groups[0];
+        boolean hasSupply = standard != null && standard.available > 0L;
+        if (hasSupply && forgeInputsOnly && receiverCount > 1) {
+            ForgeInputs snapshot = spareInputs;
+            spareInputs = null;
+            if (snapshot == null || snapshot.inputs.length != receiverCount) {
+                snapshot = new ForgeInputs(receiverCount, timeoutMs);
+            }
+            snapshot.timestamp = timestamp;
+            snapshot.size = 0;
+            receiverEntries.forEach(snapshot);
+            if (snapshot.size == receiverCount) {
+                standard.forgeInputs = snapshot;
+                standard.totalDemand = snapshot.simulate(this);
+                return;
+            }
+            // A mixed or expired subscription still follows the full MK2 path.
+        }
+        PriorityGroup forgePriority = null;
+        boolean onlyExternal = true;
         Iterator<Map.Entry<HbmFluidReceiver, Long>> iterator = receiverEntries.entrySet().iterator();
         while (iterator.hasNext()) {
             Map.Entry<HbmFluidReceiver, Long> entry = iterator.next();
-            if (isExpired(timestamp, entry.getValue()) || !isValidReceiver(entry.getKey())) {
+            if (isExpired(timestamp, entry.getValue())) {
                 iterator.remove();
                 continue;
             }
             HbmFluidReceiver receiver = entry.getKey();
+            if (receiver instanceof ForgeFluidReceiver external) {
+                if (hasSupply && receiverCount > 1) {
+                    // A Forge simulation may reconfigure a neighbour and retire several
+                    // faces. Finish traversing the live map before invoking any of them.
+                    if (forgePriority == null) {
+                        forgePriority = standard.priority(external.getFluidPriority(), receiverCount);
+                        standard.mixedExternal = true;
+                    }
+                    // NORMAL at 0 PU always reserves space for all subscribers.
+                    forgePriority.receivers[forgePriority.size++] = external;
+                } else if (!isValidReceiver(external)) {
+                    iterator.remove();
+                } else if (hasSupply) {
+                    // A lone sink never shares a budget. Avoid simulating an unbounded
+                    // fill on virtual storage, and reuse this offer for its commit.
+                    standard.offer = external.simulate(standard.available);
+                    standard.totalDemand = standard.offer.getAmount();
+                    standard.singleReceiver = external;
+                }
+                continue;
+            }
+            if (!isValidReceiver(receiver)) {
+                iterator.remove();
+                continue;
+            }
+            onlyExternal = false;
             int[] range = pressureRange(receiver.getReceivingPressureRange(type));
             HbmEnergyReceiver.ConnectionPriority priority = receiver.getFluidPriority();
-            for (int pressure = range[0]; pressure <= range[1]; pressure++) {
+            for (int pressure = range[0], high = range[1]; pressure <= high; pressure++) {
                 long demand = Math.min(Math.max(0L, receiver.getDemand(type, pressure)),
                         Math.max(0L, receiver.getReceiverSpeed(type, pressure)));
-                result.receivers[pressure].get(priority).add(new Entry<>(receiver, demand));
-                result.demand[pressure].put(priority, result.demand[pressure].get(priority) + demand);
-                result.totalDemand[pressure] += demand;
+                PressureGroup group = groups[pressure];
+                if (group != null && group.available > 0L) {
+                    if (receiverCount == 1) {
+                        group.singleReceiver = receiver;
+                    } else {
+                        group.priority(priority, receiverCount).add(receiver, demand);
+                    }
+                    group.totalDemand += demand;
+                }
             }
         }
-        return result;
+        // The last native subscriber may have left or timed out. The next update
+        // can use the flat Forge snapshot again without waiting for an empty net.
+        forgeInputsOnly = onlyExternal;
+        if (forgePriority != null) {
+            // The common priority snapshot preserves native and Forge delivery order.
+            // Each face is checked after any preceding simulation has run.
+            long additionalDemand = 0L;
+            HbmFluidReceiver[] receivers = forgePriority.receivers;
+            long[] amounts = forgePriority.amounts;
+            for (int i = 0, size = forgePriority.size; i < size; i++) {
+                if (receivers[i] instanceof ForgeFluidReceiver external) {
+                    if (!isValidReceiver(external)) {
+                        removeReceiver(external);
+                        continue;
+                    }
+                    long demand = external.simulateDemand();
+                    amounts[i] = demand;
+                    additionalDemand += demand;
+                }
+            }
+            forgePriority.demand += additionalDemand;
+            standard.totalDemand += additionalDemand;
+        }
     }
 
-    private long distributePressure(PressureDemand receivers, int pressure, long toTransfer) {
+    private long distributePressure(PressureGroup group, int pressure, long toTransfer) {
+        if (group.forgeInputs != null) {
+            return group.forgeInputs.deliver(this, group.totalDemand, toTransfer);
+        }
+        if (group.singleReceiver instanceof ForgeFluidReceiver external) {
+            if (group.offer.getAmount() > toTransfer) {
+                group.offer.setAmount((int) toTransfer);
+            }
+            return external.acceptOffer(this, group.offer);
+        }
+        if (group.singleReceiver != null) {
+            // A sole receiver has weight one. Keep legacy double rounding above 2^53.
+            long offer = (long) (double) toTransfer;
+            return offer - group.singleReceiver.transferFluid(type, pressure, offer);
+        }
         long used = 0L;
-        HbmEnergyReceiver.ConnectionPriority[] priorities = HbmEnergyReceiver.ConnectionPriority.values();
-        for (int i = priorities.length - 1; i >= 0; i--) {
-            HbmEnergyReceiver.ConnectionPriority priority = priorities[i];
-            List<Entry<HbmFluidReceiver>> priorityReceivers = receivers.receivers[pressure].get(priority);
-            long priorityDemand = receivers.demand[pressure].get(priority);
-            if (priorityReceivers.isEmpty() || priorityDemand <= 0L || toTransfer <= 0L) {
+        for (int i = PRIORITY_COUNT - 1; i >= 0 && toTransfer > 0L; i--) {
+            PriorityGroup priority = group.priorities[i];
+            if (priority == null || priority.demand <= 0L) {
                 continue;
             }
 
+            long priorityDemand = priority.demand;
             long priorityBudget = Math.min(priorityDemand, toTransfer);
-            for (Entry<HbmFluidReceiver> entry : priorityReceivers) {
-                double weight = (double) entry.amount / (double) priorityDemand;
-                long toSend = (long) Math.max(priorityBudget * weight, 0D);
-                long accepted = toSend - entry.value.transferFluid(type, pressure, toSend);
-                used += accepted;
+            HbmFluidReceiver[] receivers = priority.receivers;
+            long[] amounts = priority.amounts;
+            // Tanks with the same filter, capacity or transfer limit often report
+            // identical demand. Compute their share once within this priority pass.
+            long lastForgeDemand = -1L;
+            int lastForgeShare = 0;
+            for (int index = 0, size = priority.size; index < size; index++) {
+                HbmFluidReceiver receiver = receivers[index];
+                long demand = amounts[index];
+                // A Forge offer is already expressed in whole mB. With enough supply,
+                // avoid losing the final mB to double rounding (e.g. 13 / 23 * 23).
+                if (receiver instanceof ForgeFluidReceiver external) {
+                    if (demand != lastForgeDemand) {
+                        lastForgeDemand = demand;
+                        lastForgeShare = priorityBudget == priorityDemand ? (int) demand
+                                : (int) (priorityBudget * ((double) demand / priorityDemand));
+                    }
+                    used += external.acceptShare(this, lastForgeShare);
+                } else {
+                    long toSend = (long) Math.max(priorityBudget * ((double) demand / priorityDemand), 0D);
+                    used += toSend - receiver.transferFluid(type, pressure, toSend);
+                }
             }
 
             toTransfer -= used;
@@ -371,22 +747,31 @@ public class HbmFluidNet extends HbmNodeNet<HbmFluidReceiver, HbmFluidProvider, 
         return used;
     }
 
-    private long removeFromProviders(List<Entry<HbmFluidProvider>> providers, long available, long used, int pressure) {
-        long leftover = used;
-        for (Entry<HbmFluidProvider> entry : providers) {
-            double weight = available > 0L ? (double) entry.amount / (double) available : 0D;
-            long toUse = (long) Math.max(used * weight, 0D);
-            entry.value.useUpFluid(type, pressure, toUse);
+    private long removeFromProviders(PressureGroup group, int pressure) {
+        if (group.providers == null) {
+            // Preserve both the zero-amount callback and MK2's double conversion.
+            long toUse = (long) Math.max((double) group.received, 0D);
+            group.firstProvider.useUpFluid(type, pressure, toUse);
+            return group.received - toUse;
+        }
+        long leftover = group.received;
+        for (ProviderEntry entry : group.providers) {
+            double weight = group.available > 0L ? (double) entry.amount / group.available : 0D;
+            long toUse = (long) Math.max(group.received * weight, 0D);
+            entry.provider.useUpFluid(type, pressure, toUse);
             leftover -= toUse;
         }
         return leftover;
     }
 
-    private long removeProviderRemainder(List<Entry<HbmFluidProvider>> providers, long leftover, int pressure) {
+    private long removeProviderRemainder(PressureGroup group, int pressure) {
+        long leftover = group.leftover;
         int iterationsLeft = 100;
-        while (iterationsLeft > 0 && leftover > 0L && !providers.isEmpty()) {
+        while (iterationsLeft > 0 && leftover > 0L) {
             iterationsLeft--;
-            HbmFluidProvider provider = providers.get(rand.nextInt(providers.size())).value;
+            // Even a single provider consumes a random draw for a rounding remainder.
+            int index = rand.nextInt(group.providers == null ? 1 : group.providers.size());
+            HbmFluidProvider provider = group.providers == null ? group.firstProvider : group.providers.get(index).provider;
             long toUse = Math.min(leftover, provider.getFluidAvailable(type, pressure));
             provider.useUpFluid(type, pressure, toUse);
             leftover -= toUse;
@@ -408,7 +793,7 @@ public class HbmFluidNet extends HbmNodeNet<HbmFluidReceiver, HbmFluidProvider, 
     }
 
     protected boolean isValidReceiver(HbmFluidReceiver receiver) {
-        return isValidSubscriber(receiver);
+        return receiver instanceof ForgeFluidReceiver input ? input.isLoaded(this) : isValidSubscriber(receiver);
     }
 
     private static boolean isValidSubscriber(Object subscriber) {
@@ -426,20 +811,15 @@ public class HbmFluidNet extends HbmNodeNet<HbmFluidReceiver, HbmFluidProvider, 
         if (range == null || range.length < 2) {
             return HbmFluidUser.DEFAULT_PRESSURE_RANGE;
         }
+        if (range[0] >= 0 && range[0] <= range[1] && range[1] < PRESSURE_COUNT) {
+            return range;
+        }
         int low = HbmFluidTank.clampPressure(Math.min(range[0], range[1]));
         int high = HbmFluidTank.clampPressure(Math.max(range[0], range[1]));
         return new int[] {low, high};
     }
 
-    private static final class Entry<T> {
-        private final T value;
-        private final long amount;
-
-        private Entry(T value, long amount) {
-            this.value = value;
-            this.amount = amount;
-        }
-    }
+    private record ProviderEntry(HbmFluidProvider provider, long amount) {}
 
     public record DebugSnapshot(
             boolean valid,
@@ -602,35 +982,147 @@ public class HbmFluidNet extends HbmNodeNet<HbmFluidReceiver, HbmFluidProvider, 
         return Map.copyOf(copy);
     }
 
-    @SuppressWarnings("unchecked")
-    private static final class PressureDistribution {
-        private final long[] available = new long[HbmFluidUser.HIGHEST_VALID_PRESSURE + 1];
-        private final List<Entry<HbmFluidProvider>>[] providers = new List[HbmFluidUser.HIGHEST_VALID_PRESSURE + 1];
+    // Per-update snapshots stay local so callbacks may inspect or change subscriptions.
+    // Allocate only pressures and priorities participating in this transfer.
+    private static final class PressureGroup {
+        HbmFluidProvider firstProvider;
+        List<ProviderEntry> providers;
+        PriorityGroup[] priorities;
+        HbmFluidReceiver singleReceiver;
+        ForgeInputs forgeInputs;
+        FluidStack offer;
+        long available;
+        long totalDemand;
+        long received;
+        long leftover;
+        final boolean standardPressure;
+        boolean mixedExternal;
 
-        private PressureDistribution() {
-            for (int i = 0; i < providers.length; i++) {
-                providers[i] = new ArrayList<>();
+        PressureGroup(boolean standardPressure) {
+            this.standardPressure = standardPressure;
+        }
+
+        boolean hasExternalInputs() {
+            return mixedExternal || forgeInputs != null || singleReceiver instanceof ForgeFluidReceiver;
+        }
+
+        void addProvider(HbmFluidProvider provider, long amount) {
+            if (firstProvider == null) {
+                firstProvider = provider;
+            } else {
+                if (providers == null) {
+                    providers = new ArrayList<>(2);
+                    providers.add(new ProviderEntry(firstProvider, available));
+                }
+                providers.add(new ProviderEntry(provider, amount));
             }
+            available += amount;
+        }
+
+        PriorityGroup priority(HbmEnergyReceiver.ConnectionPriority priority, int receiverCount) {
+            if (priorities == null) {
+                priorities = new PriorityGroup[PRIORITY_COUNT];
+            }
+            int index = priority.ordinal();
+            PriorityGroup group = priorities[index];
+            if (group == null) {
+                // A mixed network can have up to six pressures and five priorities.
+                // Reserve the full array once, for the common standard-pressure group.
+                priorities[index] = group = new PriorityGroup(priority == HbmEnergyReceiver.ConnectionPriority.NORMAL
+                        && standardPressure ? receiverCount : Math.min(8, receiverCount));
+            }
+            return group;
         }
     }
 
-    @SuppressWarnings("unchecked")
-    private static final class PressureDemand {
-        private final long[] totalDemand = new long[HbmFluidUser.HIGHEST_VALID_PRESSURE + 1];
-        private final Map<HbmEnergyReceiver.ConnectionPriority, List<Entry<HbmFluidReceiver>>>[] receivers =
-                new Map[HbmFluidUser.HIGHEST_VALID_PRESSURE + 1];
-        private final Map<HbmEnergyReceiver.ConnectionPriority, Long>[] demand =
-                new Map[HbmFluidUser.HIGHEST_VALID_PRESSURE + 1];
+    /** Standard pressure and NORMAL priority only. No callbacks inside the map traversal. */
+    private static final class ForgeInputs implements java.util.function.BiConsumer<HbmFluidReceiver, Long> {
+        private final ForgeFluidReceiver[] inputs;
+        private final int[] amounts;
+        private long timestamp;
+        private final long timeout;
+        private int size;
+        private HbmFluidForgeMappings.ExportTemplate prototype;
+        private int revision;
 
-        private PressureDemand() {
-            for (int pressure = 0; pressure < receivers.length; pressure++) {
-                receivers[pressure] = new EnumMap<>(HbmEnergyReceiver.ConnectionPriority.class);
-                demand[pressure] = new EnumMap<>(HbmEnergyReceiver.ConnectionPriority.class);
-                for (HbmEnergyReceiver.ConnectionPriority priority : HbmEnergyReceiver.ConnectionPriority.values()) {
-                    receivers[pressure].put(priority, new ArrayList<>());
-                    demand[pressure].put(priority, 0L);
+        ForgeInputs(int count, long timeout) {
+            inputs = new ForgeFluidReceiver[count];
+            amounts = new int[count];
+            this.timeout = timeout;
+        }
+
+        @Override
+        public void accept(HbmFluidReceiver receiver, Long lastSeen) {
+            if (receiver instanceof ForgeFluidReceiver input && (timeout == 0L || timestamp - lastSeen <= timeout)) {
+                inputs[size++] = input;
+            }
+        }
+
+        long simulate(HbmFluidNet net) {
+            long demand = 0L;
+            for (int i = 0; i < inputs.length; i++) {
+                ForgeFluidReceiver input = inputs[i];
+                if (input.isLoaded(net)) {
+                    int amount = input.simulateDemand();
+                    amounts[i] = amount;
+                    demand += amount;
+                } else {
+                    amounts[i] = 0;
+                    net.removeReceiver(input);
                 }
             }
+            return demand;
+        }
+
+        long deliver(HbmFluidNet net, long demand, long budget) {
+            if (prototype == null || revision != HbmFluidForgeMappings.exportRevision()) {
+                var template = HbmFluidForgeMappings.exportTemplate(net.type);
+                if (template == null) return 0L;
+                prototype = template.duplicate();
+                revision = HbmFluidForgeMappings.exportRevision();
+            }
+            // This batch is single-fluid. Size one private prototype for each
+            // successive share, then hand every handler an independent copy.
+            var offer = prototype;
+            int last = -1;
+            // Each offer is bounded by one simulated Forge fill (int).
+            // Only the network totals and transfer budget need 64 bits.
+            int share = 0;
+            long used = 0L;
+            for (int i = 0; i < inputs.length; i++) {
+                int amount = amounts[i];
+                if (amount == 0) continue;
+                if (last != amount) {
+                    last = amount;
+                    share = budget == demand ? amount : (int) (budget * ((double) amount / demand));
+                    if (share > 0) offer.setAmount(share);
+                }
+                if (share > 0) used += inputs[i].acceptShare(net, offer, share);
+            }
+            return used;
+        }
+    }
+
+    private static final class PriorityGroup {
+        // One flat snapshot per active priority, with no boxed amount or allocation per face.
+        HbmFluidReceiver[] receivers;
+        long[] amounts;
+        int size;
+        long demand;
+
+        PriorityGroup(int receiverCount) {
+            receivers = new HbmFluidReceiver[receiverCount];
+            amounts = new long[receiverCount];
+        }
+
+        void add(HbmFluidReceiver receiver, long amount) {
+            if (size == receivers.length) {
+                receivers = Arrays.copyOf(receivers, size * 2);
+                amounts = Arrays.copyOf(amounts, size * 2);
+            }
+            receivers[size] = receiver;
+            amounts[size++] = amount;
+            demand += amount;
         }
     }
 }

@@ -1,26 +1,36 @@
 package com.hbm.ntm.network;
 
 import com.hbm.ntm.api.tile.LoadedTile;
+import com.hbm.ntm.block.HbmFluidNodeBlock;
+import com.hbm.ntm.fluid.FluidType;
+import com.hbm.ntm.fluid.HbmFluidConnector;
+import com.hbm.ntm.fluid.HbmFluidUser;
+import com.hbm.ntm.fluid.HbmFluidUtil;
 import com.hbm.ntm.util.HbmMachinePerformanceCounters;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import java.lang.ref.WeakReference;
 import java.util.EnumMap;
-import java.util.HashMap;
-import java.util.Iterator;
+import java.util.IdentityHashMap;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.common.util.LazyOptional;
 import net.minecraftforge.energy.IEnergyStorage;
+import net.minecraftforge.fluids.FluidStack;
+import net.minecraftforge.fluids.capability.IFluidHandler;
 
 public final class LoadedTileAccessCache {
     public static final int NULL_CACHE_TICKS = 20;
     public static final int NONNULL_CACHE_TICKS = 60;
 
-    private static final Map<Key, Entry> CACHE = new HashMap<>();
+    // Keep the world identity separate from the packed block coordinate. A hot
+    // port can look up the same tile without allocating a composite key or pos.
+    private static final Map<ServerLevel, Long2ObjectOpenHashMap<Entry>> CACHE = new IdentityHashMap<>();
 
     private LoadedTileAccessCache() {
     }
@@ -38,24 +48,46 @@ public final class LoadedTileAccessCache {
         return lookup(level, pos, true);
     }
 
-    private static Entry lookup(ServerLevel level, BlockPos pos, boolean energyTarget) {
-        if (!isLoadedBlock(level, pos)) {
+    public static Entry lookupFluidTarget(ServerLevel level, BlockPos pos) {
+        return lookup(level, pos, true);
+    }
+
+    public static Entry lookupFluidTarget(ServerLevel level, int x, int y, int z) {
+        return lookup(level, x, y, z, true);
+    }
+
+    private static Entry lookup(ServerLevel level, BlockPos pos, boolean checkNewTarget) {
+        return pos == null ? null : lookup(level, pos.getX(), pos.getY(), pos.getZ(), checkNewTarget);
+    }
+
+    private static Entry lookup(ServerLevel level, int x, int y, int z, boolean checkNewTarget) {
+        if (level == null || level.isOutsideBuildHeight(y)) {
+            return null;
+        }
+        LevelChunk chunk = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
+        if (chunk == null) {
             return null;
         }
         long gameTime = level.getGameTime();
-        Key key = new Key(level, pos);
-        Entry entry = CACHE.get(key);
+        long key = BlockPos.asLong(x, y, z);
+        var tiles = CACHE.get(level);
+        if (tiles == null) {
+            tiles = new Long2ObjectOpenHashMap<>();
+            CACHE.put(level, tiles);
+        }
+        Entry entry = tiles.get(key);
         // Non-player placement may not fire Forge's place event. Do not let an old air
         // entry swallow the first output of a transient generator after a machine appears.
         if (entry != null && !entry.hasExpired(level, gameTime)
-                && !(energyTarget && entry.nullEntry && level.getBlockState(pos).hasBlockEntity())) {
+                && !(checkNewTarget && entry.nullEntry && chunk.getBlockState(entry.pos).hasBlockEntity())) {
             HbmMachinePerformanceCounters.tileCacheHit();
             return entry;
         }
         HbmMachinePerformanceCounters.tileCacheMiss();
-        BlockEntity blockEntity = level.getBlockEntity(pos);
-        entry = new Entry(blockEntity, gameTime + (blockEntity == null ? NULL_CACHE_TICKS : NONNULL_CACHE_TICKS));
-        CACHE.put(key, entry);
+        BlockPos pos = entry == null ? new BlockPos(x, y, z) : entry.pos;
+        BlockEntity blockEntity = chunk.getBlockEntity(pos);
+        entry = new Entry(pos, blockEntity, gameTime + (blockEntity == null ? NULL_CACHE_TICKS : NONNULL_CACHE_TICKS));
+        tiles.put(key, entry);
         return entry;
     }
 
@@ -63,18 +95,16 @@ public final class LoadedTileAccessCache {
         if (!(level instanceof ServerLevel serverLevel) || pos == null) {
             return;
         }
-        if (CACHE.remove(new Key(serverLevel, pos)) != null) {
+        var tiles = CACHE.get(serverLevel);
+        if (tiles != null && !level.isOutsideBuildHeight(pos) && tiles.remove(pos.asLong()) != null) {
             HbmMachinePerformanceCounters.tileCacheInvalidation();
         }
     }
 
     public static void clearLevel(Level level) {
-        if (!(level instanceof ServerLevel)) {
-            return;
-        }
-        for (Iterator<Key> iterator = CACHE.keySet().iterator(); iterator.hasNext();) {
-            if (iterator.next().level() == level) {
-                iterator.remove();
+        var tiles = CACHE.remove(level);
+        if (tiles != null && HbmMachinePerformanceCounters.isEnabled()) {
+            for (int i = tiles.size(); i > 0; --i) {
                 HbmMachinePerformanceCounters.tileCacheInvalidation();
             }
         }
@@ -82,7 +112,7 @@ public final class LoadedTileAccessCache {
 
     public static void clearAll() {
         if (HbmMachinePerformanceCounters.isEnabled()) {
-            for (int i = 0; i < CACHE.size(); i++) {
+            for (int i = size(); i > 0; --i) {
                 HbmMachinePerformanceCounters.tileCacheInvalidation();
             }
         }
@@ -90,29 +120,36 @@ public final class LoadedTileAccessCache {
     }
 
     public static int size() {
-        return CACHE.size();
+        int count = 0;
+        for (var tiles : CACHE.values()) {
+            count += tiles.size();
+        }
+        return count;
     }
 
     private static boolean isLoadedBlock(Level level, BlockPos pos) {
         return com.hbm.ntm.util.HbmRegistryUtil.isBlockLoaded(level, pos);
     }
 
-    private record Key(ServerLevel level, BlockPos pos) {
-        private Key {
-            pos = pos.immutable();
-        }
-    }
-
     public static final class Entry {
+        private final BlockPos pos;
         private EnumMap<Direction, WeakReference<LazyOptional<IEnergyStorage>>> energyViews;
+        private EnumMap<Direction, FluidFace> fluidViews;
         private final WeakReference<BlockEntity> blockEntity;
         private final boolean nullEntry;
+        private final boolean checksLoaded;
         private final long expiresOn;
 
-        private Entry(BlockEntity blockEntity, long expiresOn) {
+        private Entry(BlockPos pos, BlockEntity blockEntity, long expiresOn) {
+            this.pos = pos;
             this.blockEntity = blockEntity == null ? null : new WeakReference<>(blockEntity);
             this.nullEntry = blockEntity == null;
+            this.checksLoaded = blockEntity instanceof LoadedTile;
             this.expiresOn = expiresOn;
+        }
+
+        public BlockPos pos() {
+            return pos;
         }
 
         private boolean hasExpired(Level level, long gameTime) {
@@ -126,14 +163,19 @@ public final class LoadedTileAccessCache {
             if (current == null || current.isRemoved() || current.getLevel() != level) {
                 return true;
             }
-            return current instanceof LoadedTile loadedTile && !loadedTile.isLoaded();
+            return checksLoaded && !((LoadedTile) current).isLoaded();
         }
 
         /** Keep capability lifetime bounded by both the original weak tile entry and Forge invalidation. */
         public IEnergyStorage energyView(Direction side) {
+            return energyCapability(side).orElse(null);
+        }
+
+        /** Preserve the optional's lifetime across simulation callbacks as well as its resolved value. */
+        public LazyOptional<IEnergyStorage> energyCapability(Direction side) {
             BlockEntity target = blockEntity();
             if (target == null || target.isRemoved()) {
-                return null;
+                return LazyOptional.empty();
             }
             if (energyViews == null) {
                 energyViews = new EnumMap<>(Direction.class);
@@ -146,7 +188,70 @@ public final class LoadedTileAccessCache {
                     energyViews.put(side, new WeakReference<>(view));
                 }
             }
-            return view.orElse(null);
+            return view;
+        }
+
+        /** A replaced duct may still have a visual subscription to remove on the first visit. */
+        public FluidFace externalFluidFace(Direction side, FluidType subscription) {
+            if (fluidViews == null) {
+                return null;
+            }
+            FluidFace face = fluidViews.get(side);
+            if (face == null) return null;
+            if (subscription != null && face.unlinked != subscription) {
+                BlockEntity tile = blockEntity();
+                if (tile == null || HbmFluidUtil.hasRemoteVisualPortConnection(
+                        tile.getLevel(), tile.getBlockPos(), subscription, side)) {
+                    return null;
+                }
+                // Only a native connector can add a visual subscription. Replacing
+                // this Forge-only tile also replaces the entry and its face cache.
+                face.unlinked = subscription;
+            }
+            return face;
+        }
+
+        /** Only a plain Forge endpoint can bypass the native connector and receiver tests. */
+        public static final class FluidFace extends WeakReference<LazyOptional<IFluidHandler>> {
+            private FluidType unlinked;
+            private FluidStack rejectedProbe;
+
+            private FluidFace(LazyOptional<IFluidHandler> view) {
+                super(view);
+            }
+
+            /** Remove before invoking callbacks. A nested offer needs its own stack. */
+            public FluidStack takeProbe() {
+                FluidStack probe = rejectedProbe;
+                rejectedProbe = null;
+                return probe;
+            }
+
+            /** Only a failed simulation may return its argument. Never cache a fill result. */
+            public void returnRejectedProbe(FluidStack probe) {
+                if (!probe.hasTag() && !probe.isEmpty()) rejectedProbe = probe;
+            }
+        }
+
+        public LazyOptional<IFluidHandler> fluidView(Direction side) {
+            BlockEntity target = blockEntity();
+            if (target == null || target.isRemoved() || side == null) {
+                return LazyOptional.empty();
+            }
+            var face = externalFluidFace(side, null);
+            var cached = face == null ? null : face.get();
+            if (cached != null && cached.isPresent()) {
+                return cached;
+            }
+            var view = target.getCapability(ForgeCapabilities.FLUID_HANDLER, side);
+            if (view.isPresent() && !(target instanceof HbmFluidConnector) && !(target instanceof HbmFluidUser)
+                    && !(target.getBlockState().getBlock() instanceof HbmFluidNodeBlock)) {
+                if (fluidViews == null) {
+                    fluidViews = new EnumMap<>(Direction.class);
+                }
+                fluidViews.put(side, new FluidFace(view));
+            }
+            return view;
         }
 
         public BlockEntity blockEntity() {

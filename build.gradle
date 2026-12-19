@@ -71,6 +71,7 @@ tasks.withType(JavaCompile).configureEach {
 
 apply from: 'gradle/resource-aliases.gradle'
 apply from: 'gradle/obj-model-views.gradle'
+apply from: 'gradle/plumes.gradle'
 
 minecraft {
     mappings channel: mapping_channel, version: mapping_version
@@ -92,6 +93,11 @@ minecraft {
         }
 
         client {
+            mods {
+                waterfall_plumes {
+                    source sourceSets.plumes
+                }
+            }
             // Keep interactive development on run/, while allowing automated
             // client resource verification to avoid a user's active world and log.
             if (project.hasProperty('clientRunDir')) {
@@ -350,6 +356,7 @@ tasks.register('prepareEmbeddiumOculusProfile', Sync) {
     dependsOn publishReleaseJar
     from(configurations.renderCompatibilityMods)
     from(publishedReleaseJar)
+    from(tasks.named('publishPlumesJar'))
     into(layout.projectDirectory.dir('run-embeddium-oculus/mods'))
 }
 

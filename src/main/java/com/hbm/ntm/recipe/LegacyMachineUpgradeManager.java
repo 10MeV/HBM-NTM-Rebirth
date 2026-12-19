@@ -23,6 +23,7 @@ public final class LegacyMachineUpgradeManager {
         int shredder = 0;
         int centrifuge = 0;
         int crystallizer = 0;
+        int screm = 0;
         for (int slot = startSlot; slot <= endSlot; slot++) {
             ItemStack stack = items.getStackInSlot(slot);
             if (!(stack.getItem() instanceof ItemMachineUpgrade upgrade)) {
@@ -46,16 +47,17 @@ public final class LegacyMachineUpgradeManager {
                 case SHREDDER -> shredder = cappedLevel(shredder, tier, maxLevel);
                 case CENTRIFUGE -> centrifuge = cappedLevel(centrifuge, tier, maxLevel);
                 case CRYSTALLIZER -> crystallizer = cappedLevel(crystallizer, tier, maxLevel);
+                case SCREM -> screm = cappedLevel(screm, tier, maxLevel);
                 case STACK, EJECTOR, GAS_CENTRIFUGE -> {
                 }
             }
         }
         if ((speed | effect | power | overdrive | afterburn | fortune | smelter | nullifier | shredder
-                | centrifuge | crystallizer) == 0) {
+                | centrifuge | crystallizer | screm) == 0) {
             return Levels.EMPTY;
         }
         return new Levels(speed, effect, power, overdrive, afterburn, fortune, smelter, nullifier, shredder,
-                centrifuge, crystallizer);
+                centrifuge, crystallizer, screm);
     }
 
     /** Source-backed assembly/chemical factory factors; operation order preserves floating-point results. */
@@ -125,7 +127,7 @@ public final class LegacyMachineUpgradeManager {
     }
 
     public static final class Levels {
-        private static final Levels EMPTY = new Levels(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+        private static final Levels EMPTY = new Levels(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
 
         private final int speed;
         private final int effect;
@@ -138,9 +140,10 @@ public final class LegacyMachineUpgradeManager {
         private final int shredder;
         private final int centrifuge;
         private final int crystallizer;
+        private final int screm;
 
         private Levels(int speed, int effect, int power, int overdrive, int afterburn, int fortune, int smelter,
-                int nullifier, int shredder, int centrifuge, int crystallizer) {
+                int nullifier, int shredder, int centrifuge, int crystallizer, int screm) {
             this.speed = speed;
             this.effect = effect;
             this.power = power;
@@ -152,6 +155,7 @@ public final class LegacyMachineUpgradeManager {
             this.shredder = shredder;
             this.centrifuge = centrifuge;
             this.crystallizer = crystallizer;
+            this.screm = screm;
         }
 
         public int getLevel(UpgradeType type) {
@@ -167,6 +171,7 @@ public final class LegacyMachineUpgradeManager {
                 case SHREDDER -> shredder;
                 case CENTRIFUGE -> centrifuge;
                 case CRYSTALLIZER -> crystallizer;
+                case SCREM -> screm;
                 case STACK, EJECTOR, GAS_CENTRIFUGE -> 0;
             };
         }
@@ -187,6 +192,7 @@ public final class LegacyMachineUpgradeManager {
             putNonZero(levels, UpgradeType.SHREDDER, shredder);
             putNonZero(levels, UpgradeType.CENTRIFUGE, centrifuge);
             putNonZero(levels, UpgradeType.CRYSTALLIZER, crystallizer);
+            putNonZero(levels, UpgradeType.SCREM, screm);
             return Map.copyOf(levels);
         }
 

@@ -77,9 +77,9 @@ public class HephaestusBlockEntity extends HbmFluidBlockEntity implements HbmSta
         FluidType oldOutputType = hephaestus.outputTank.getTankType();
 
         boolean changed = hephaestus.setupTanks();
-        if (level.getGameTime() % 20L == 0L) {
-            hephaestus.refreshTrackedTransceiverFluidPorts(
-                    hephaestus.getReceivingTanks(), hephaestus.getSendingTanks(), hephaestus);
+        boolean refreshConnections = level.getGameTime() % 20L == 0L;
+        if (refreshConnections) {
+            hephaestus.refreshTrackedReceiverFluidPorts(hephaestus.inputTank, hephaestus);
         }
 
         hephaestus.scanHeatLayer(level);
@@ -91,7 +91,10 @@ public class HephaestusBlockEntity extends HbmFluidBlockEntity implements HbmSta
             hephaestus.onFluidContentsChanged();
         }
 
-        if (hephaestus.outputTank.getFill() > 0) {
+        // TileEntityMachineHephaestus sends once, after heating, even on the connection tick.
+        if (refreshConnections) {
+            hephaestus.refreshTrackedProviderFluidPorts(hephaestus.outputTank, hephaestus);
+        } else if (hephaestus.outputTank.getFill() > 0) {
             hephaestus.tryProvideFluidToPorts(hephaestus.outputTank.getTankType(),
                     hephaestus.outputTank.getPressure(), hephaestus);
         }

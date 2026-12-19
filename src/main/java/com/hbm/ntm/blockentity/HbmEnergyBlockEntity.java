@@ -69,6 +69,11 @@ public abstract class HbmEnergyBlockEntity extends BlockEntity implements HbmEne
     }
 
     @Override
+    public Object energyStorageIdentity() {
+        return energy;
+    }
+
+    @Override
     public HbmLegacyLoadedTileState getLegacyLoadedTileState() {
         return legacyLoadedTile;
     }

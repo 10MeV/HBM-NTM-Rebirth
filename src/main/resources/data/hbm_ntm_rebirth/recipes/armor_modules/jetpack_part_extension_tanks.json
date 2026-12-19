@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "I": {
+      "tag": "forge:ingots/any_resistant_alloy"
+    },
+    "R": {
+      "tag": "forge:pipes/rubber"
+    },
+    "T": {
+      "item": "hbm_ntm_rebirth:gas_empty"
+    }
+  },
+  "pattern": [
+    "RRR",
+    "TTT",
+    "III"
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:jetpack_part_extension_tanks"
+  },
+  "show_notification": true
+}

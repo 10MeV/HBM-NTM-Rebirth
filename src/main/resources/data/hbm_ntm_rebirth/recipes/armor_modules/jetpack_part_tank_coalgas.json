@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "C": {
+      "tag": "forge:pipes/copper"
+    },
+    "G": {
+      "tag": "forge:plates/gunmetal"
+    },
+    "T": {
+      "item": "hbm_ntm_rebirth:gas_empty"
+    }
+  },
+  "pattern": [
+    " C ",
+    "GTG"
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:jetpack_part_tank_coalgas"
+  },
+  "show_notification": true
+}

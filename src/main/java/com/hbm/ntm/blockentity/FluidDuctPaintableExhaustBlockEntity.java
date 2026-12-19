@@ -4,8 +4,9 @@ import com.hbm.ntm.api.block.LegacyLookOverlay;
 import com.hbm.ntm.api.block.LegacyLookOverlayLines;
 import com.hbm.ntm.api.block.LegacyLookOverlayProvider;
 import com.hbm.ntm.client.ClientGeometryInvalidationBridge;
+import com.hbm.ntm.block.HbmFluidNodeBlock;
+import com.hbm.ntm.block.NetworkBlockUpdates;
 import com.hbm.ntm.fluid.FluidType;
-import com.hbm.ntm.fluid.HbmFluidConnectionUtil;
 import com.hbm.ntm.fluid.HbmFluidConnector;
 import com.hbm.ntm.fluid.HbmFluidCopiable;
 import com.hbm.ntm.fluid.HbmFluidNet;
@@ -27,12 +28,14 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraftforge.common.capabilities.Capability;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.minecraftforge.common.util.LazyOptional;
+import net.minecraftforge.fluids.capability.IFluidHandler;
 import net.minecraftforge.client.model.data.ModelData;
 import net.minecraftforge.registries.ForgeRegistries;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-
-import java.util.Set;
 
 public class FluidDuctPaintableExhaustBlockEntity extends BlockEntity
         implements HbmFluidConnector, HbmFluidNodeHost, HbmFluidCopiable,
@@ -54,6 +57,15 @@ public class FluidDuctPaintableExhaustBlockEntity extends BlockEntity
             FluidDuctPaintableExhaustBlockEntity exhaust) {
         if (!level.isClientSide) {
             exhaust.ensureFluidNodes();
+            boolean changed = false;
+            for (HbmFluidNode node : exhaust.nodes) {
+                if (node != null) {
+                    changed |= node.refreshExternalInputs(level, exhaust, true);
+                }
+            }
+            if (changed && state.getBlock() instanceof HbmFluidNodeBlock block) {
+                block.updateConnectionState(level, pos);
+            }
         }
     }
 
@@ -111,6 +123,11 @@ public class FluidDuctPaintableExhaustBlockEntity extends BlockEntity
             lines.addAll(LegacyLookOverlayLines.fluidNames(SmokeExhaustPollution.SMOKES));
         }
         return lines;
+    }
+
+    @Override
+    public void setChanged() {
+        NetworkBlockUpdates.markChanged(this);
     }
 
     @Override
@@ -259,6 +276,31 @@ public class FluidDuctPaintableExhaustBlockEntity extends BlockEntity
                 return;
             }
         }
+    }
+
+    @Override
+    public <T> @NotNull LazyOptional<T> getCapability(@NotNull Capability<T> capability, @Nullable Direction side) {
+        if (capability == ForgeCapabilities.FLUID_HANDLER && side != null && !isRemoved()) {
+            for (HbmFluidNode node : nodes) {
+                if (node != null) {
+                    LazyOptional<IFluidHandler> output = node.pipeOutput(side);
+                    if (output.isPresent()) {
+                        return output.cast();
+                    }
+                }
+            }
+        }
+        return super.getCapability(capability, side);
+    }
+
+    @Override
+    public void invalidateCaps() {
+        for (HbmFluidNode node : nodes) {
+            if (node != null) {
+                node.detachExternalInputs();
+            }
+        }
+        super.invalidateCaps();
     }
 
     @Override

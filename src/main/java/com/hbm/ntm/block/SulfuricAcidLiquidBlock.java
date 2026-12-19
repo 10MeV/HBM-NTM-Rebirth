@@ -5,6 +5,7 @@ import com.hbm.ntm.radiation.ModDamageSources;
 import com.hbm.ntm.util.AchievementHandler;
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -13,11 +14,16 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FlowingFluid;
+import net.minecraft.world.level.material.Fluid;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.fluids.ForgeFlowingFluid;
 
 public class SulfuricAcidLiquidBlock extends LiquidBlock {
     private static final float ENTITY_DAMAGE = 5.0F;
@@ -25,6 +31,30 @@ public class SulfuricAcidLiquidBlock extends LiquidBlock {
 
     public SulfuricAcidLiquidBlock(Supplier<? extends FlowingFluid> fluid, Properties properties) {
         super(fluid, properties);
+    }
+
+    // The old GenericFluidBlock used Material.water. Falling water could not replace either
+    // form of sulfuric acid, but it is still a distinct fluid for buckets and machines.
+    public static final class Source extends ForgeFlowingFluid.Source {
+        public Source(ForgeFlowingFluid.Properties properties) {
+            super(properties);
+        }
+
+        @Override
+        protected boolean canBeReplacedWith(FluidState state, BlockGetter level, BlockPos pos, Fluid fluid, Direction side) {
+            return !Fluids.WATER.isSame(fluid) && super.canBeReplacedWith(state, level, pos, fluid, side);
+        }
+    }
+
+    public static final class Flowing extends ForgeFlowingFluid.Flowing {
+        public Flowing(ForgeFlowingFluid.Properties properties) {
+            super(properties);
+        }
+
+        @Override
+        protected boolean canBeReplacedWith(FluidState state, BlockGetter level, BlockPos pos, Fluid fluid, Direction side) {
+            return !Fluids.WATER.isSame(fluid) && super.canBeReplacedWith(state, level, pos, fluid, side);
+        }
     }
 
     @Override

@@ -635,6 +635,12 @@ public class BulletProjectileEntity extends Entity implements RadarDetectable, I
         entityData.set(HOMING_TARGET, BulletHomingStateUtil.targetId(target));
     }
 
+    /** JetpackGuns.fireRocket starts the ML motor at the legacy accel value 4. */
+    public void launchFromJetpack(@Nullable Entity target) {
+        acceleration = 4;
+        if (target != null) setHomingTargetEntity(target);
+    }
+
     public void setHomingTargetEntity(@Nullable Entity target) {
         setHomingTarget(target);
     }

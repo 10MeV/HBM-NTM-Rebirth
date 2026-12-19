@@ -70,6 +70,11 @@ public abstract class HbmFluidNodeBlock extends BaseEntityBlock implements HbmFl
         super.neighborChanged(state, level, pos, block, neighborPos, movedByPiston);
         if (level.isClientSide) {
             ClientGeometryInvalidationBridge.schedule(pos);
+        } else if (!movedByPiston && level.getBlockEntity(pos) instanceof HbmFluidNodeHost host) {
+            var node = host.getFluidNode();
+            // An ME chest can blink its cell indicator from inside fill(). The
+            // same external machine updating its state is not a topology change.
+            if (node != null && node.onExternalInputChanged(level, neighborPos)) return;
         }
         updateConnectionState(level, pos);
         refreshNode(level, pos);
@@ -106,7 +111,7 @@ public abstract class HbmFluidNodeBlock extends BaseEntityBlock implements HbmFl
         return result;
     }
 
-    protected void updateConnectionState(Level level, BlockPos pos) {
+    public void updateConnectionState(Level level, BlockPos pos) {
         if (level.isClientSide) {
             return;
         }

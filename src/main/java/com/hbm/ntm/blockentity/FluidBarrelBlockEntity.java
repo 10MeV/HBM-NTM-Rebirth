@@ -190,7 +190,7 @@ public class FluidBarrelBlockEntity extends FluidTankBlockEntity {
         if (level != null) {
             refreshFluidNodeState();
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
-            level.updateNeighborsAt(worldPosition, getBlockState().getBlock());
+            notifyFluidNeighbors();
         }
     }
 

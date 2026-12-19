@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "M": {
+      "item": "hbm_ntm_rebirth:motor"
+    },
+    "P": {
+      "tag": "forge:pipes/copper"
+    },
+    "S": {
+      "tag": "forge:plates/steel"
+    },
+    "T": {
+      "item": "hbm_ntm_rebirth:thruster_small"
+    }
+  },
+  "pattern": [
+    "S S",
+    "MPM",
+    "T T"
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:jetpack_part_thrusters"
+  },
+  "show_notification": true
+}

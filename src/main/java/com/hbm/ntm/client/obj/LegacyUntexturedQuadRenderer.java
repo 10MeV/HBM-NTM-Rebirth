@@ -1,5 +1,6 @@
 package com.hbm.ntm.client.obj;
 
+import com.hbm.ntm.client.plume.PlumeOcclusion;
 import com.hbm.ntm.client.render.HbmOptimizedRenderShaders;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -283,11 +284,17 @@ public final class LegacyUntexturedQuadRenderer {
     }
 
     public static VertexConsumer translucent(MultiBufferSource buffer) {
-        return buffer.getBuffer(LEGACY_TRANSLUCENT_NO_CULL);
+        return consumer(buffer, LegacyTexturedRenderMode.TRANSLUCENT_NO_DEPTH_WRITE, 255);
     }
 
     public static VertexConsumer consumer(MultiBufferSource buffer, LegacyTexturedRenderMode renderMode, int alpha) {
-        return buffer.getBuffer(type(renderMode, alpha));
+        return consumer(buffer, renderMode, alpha, VertexFormat.Mode.QUADS);
+    }
+
+    private static VertexConsumer consumer(MultiBufferSource buffer, LegacyTexturedRenderMode renderMode, int alpha,
+            VertexFormat.Mode primitive) {
+        VertexConsumer consumer = buffer.getBuffer(type(renderMode, alpha, primitive));
+        return PlumeOcclusion.track(consumer, null, renderMode.withAlpha(alpha), primitive);
     }
 
     public static RenderType additiveNoCullType() {
@@ -689,7 +696,7 @@ public final class LegacyUntexturedQuadRenderer {
 
         private DirectTriangleBatch(PoseStack poseStack, MultiBufferSource buffer, LegacyTexturedRenderMode renderMode,
                 int renderAlpha) {
-            this.consumer = buffer.getBuffer(type(renderMode, renderAlpha, VertexFormat.Mode.TRIANGLES));
+            this.consumer = consumer(buffer, renderMode, renderAlpha, VertexFormat.Mode.TRIANGLES);
             this.pose = poseStack.last();
         }
     }
@@ -785,8 +792,7 @@ public final class LegacyUntexturedQuadRenderer {
         int a0 = clampAlpha(alpha0);
         int a1 = clampAlpha(alpha1);
         int a2 = clampAlpha(alpha2);
-        VertexConsumer consumer = buffer.getBuffer(type(renderMode, minimumAlpha(a0, a1, a2),
-                VertexFormat.Mode.TRIANGLES));
+        VertexConsumer consumer = consumer(buffer, renderMode, minimumAlpha(a0, a1, a2), VertexFormat.Mode.TRIANGLES);
         PoseStack.Pose pose = poseStack.last();
         vertex(consumer, pose, x0, y0, z0, color0, a0);
         vertex(consumer, pose, x1, y1, z1, color1, a1);

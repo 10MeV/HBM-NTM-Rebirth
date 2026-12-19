@@ -3,8 +3,9 @@ package com.hbm.ntm.blockentity;
 import com.hbm.ntm.api.block.LegacyLookOverlay;
 import com.hbm.ntm.api.block.LegacyLookOverlayLines;
 import com.hbm.ntm.api.block.LegacyLookOverlayProvider;
+import com.hbm.ntm.block.HbmFluidNodeBlock;
+import com.hbm.ntm.block.NetworkBlockUpdates;
 import com.hbm.ntm.fluid.FluidType;
-import com.hbm.ntm.fluid.HbmFluidConnectionUtil;
 import com.hbm.ntm.fluid.HbmFluidConnector;
 import com.hbm.ntm.fluid.HbmFluidNet;
 import com.hbm.ntm.fluid.HbmFluidNode;
@@ -17,8 +18,12 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-
-import java.util.Set;
+import net.minecraftforge.common.capabilities.Capability;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.minecraftforge.common.util.LazyOptional;
+import net.minecraftforge.fluids.capability.IFluidHandler;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 public class FluidDuctExhaustBlockEntity extends BlockEntity implements HbmFluidConnector, HbmFluidNodeHost,
         LegacyLookOverlayProvider {
@@ -31,7 +36,21 @@ public class FluidDuctExhaustBlockEntity extends BlockEntity implements HbmFluid
     public static void serverTick(Level level, BlockPos pos, BlockState state, FluidDuctExhaustBlockEntity exhaust) {
         if (!level.isClientSide) {
             exhaust.ensureFluidNodes();
+            boolean changed = false;
+            for (HbmFluidNode node : exhaust.nodes) {
+                if (node != null) {
+                    changed |= node.refreshExternalInputs(level, exhaust, true);
+                }
+            }
+            if (changed && state.getBlock() instanceof HbmFluidNodeBlock block) {
+                block.updateConnectionState(level, pos);
+            }
         }
+    }
+
+    @Override
+    public void setChanged() {
+        NetworkBlockUpdates.markChanged(this);
     }
 
     @Override
@@ -100,6 +119,31 @@ public class FluidDuctExhaustBlockEntity extends BlockEntity implements HbmFluid
                 return;
             }
         }
+    }
+
+    @Override
+    public <T> @NotNull LazyOptional<T> getCapability(@NotNull Capability<T> capability, @Nullable Direction side) {
+        if (capability == ForgeCapabilities.FLUID_HANDLER && side != null && !isRemoved()) {
+            for (HbmFluidNode node : nodes) {
+                if (node != null) {
+                    LazyOptional<IFluidHandler> output = node.pipeOutput(side);
+                    if (output.isPresent()) {
+                        return output.cast();
+                    }
+                }
+            }
+        }
+        return super.getCapability(capability, side);
+    }
+
+    @Override
+    public void invalidateCaps() {
+        for (HbmFluidNode node : nodes) {
+            if (node != null) {
+                node.detachExternalInputs();
+            }
+        }
+        super.invalidateCaps();
     }
 
     @Override

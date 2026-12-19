@@ -15,6 +15,7 @@ import com.hbm.ntm.blockentity.RotaryFurnaceBlockEntity;
 import com.hbm.ntm.blockentity.ShredderBlockEntity;
 import com.hbm.ntm.network.HbmNetworkActions;
 import com.hbm.ntm.recipe.BlastFurnaceRecipe;
+import com.hbm.ntm.recipe.AmmoPressRecipe;
 import com.hbm.ntm.recipe.ElectrolyserMetalRecipe;
 import com.hbm.ntm.recipe.GenericMachineRecipe;
 import com.hbm.ntm.recipe.GenericMachineRecipe.Machine;
@@ -26,6 +27,7 @@ import com.hbm.ntm.recipe.MixerRecipe;
 import com.hbm.ntm.recipe.PyroOvenRecipe;
 import com.hbm.ntm.recipe.RotaryFurnaceRecipe;
 import java.util.List;
+import java.util.ArrayList;
 import java.util.stream.IntStream;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
@@ -44,6 +46,23 @@ public interface IndustrialRecipeTransfer extends RecipeTransferMenu {
         if (player.isSpectator() || !(this instanceof AbstractContainerMenu menu)) return Result.UNAVAILABLE;
         var recipe = RecipeTransferMenu.currentRecipe(player, request);
         boolean max = request.getBoolean("Max");
+        if (menu instanceof AmmoPressMenu press && recipe instanceof AmmoPressRecipe ammo) {
+            // The NEI-style display omits empty cells; the machine uses a fixed 3x3 grid.
+            // Preserve the explicit selector and reserve a complete counted batch.
+            if (press.getBlockEntity().getSelectedRecipe() != ammo) return Result.UNAVAILABLE;
+            var inputs = new ArrayList<com.hbm.ntm.recipe.HbmIngredient>();
+            var slots = new ArrayList<Integer>();
+            for (int slot = 0; slot < AmmoPressRecipe.INPUT_SLOTS; slot++) {
+                if (ammo.input(slot) == null) {
+                    if (menu.getSlot(slot).hasItem()) return Result.OCCUPIED;
+                } else {
+                    inputs.add(ammo.input(slot));
+                    slots.add(slot);
+                }
+            }
+            return CountedRecipeTransfer.fill(menu, inputs, slots.stream().mapToInt(Integer::intValue).toArray(),
+                    player, max, commit);
+        }
         if (recipe instanceof GenericMachineRecipe generic) {
             if (menu instanceof ArcWelderMenu && generic.getMachine() == Machine.ARC_WELDER
                     && generic.getItemOutputEntries().size() == 1 && generic.getPools().isEmpty()) {

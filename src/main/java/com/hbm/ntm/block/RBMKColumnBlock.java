@@ -254,7 +254,7 @@ public class RBMKColumnBlock extends BaseEntityBlock
         Kind coreKind = core.block().kind();
         if (coreKind.rod() && held.getItem() instanceof RBMKFuelRodItem && core.entity().isFuelSlotEmpty()) {
             if (!level.isClientSide && core.entity().loadFuelRod(held)) {
-                LegacySoundPlayer.playLegacyUpgradePlug(level, core.pos(), SoundSource.BLOCKS, 1.0F, 1.0F);
+                LegacySoundPlayer.playLegacyUpgradePlug(level, pos, SoundSource.BLOCKS, 1.0F, 1.0F);
                 if (!player.getAbilities().instabuild) {
                     held.shrink(1);
                 }
@@ -333,7 +333,7 @@ public class RBMKColumnBlock extends BaseEntityBlock
         }
         if (!level.isClientSide) {
             setLid(level, core.pos(), core.state(), lid);
-            level.playSound(null, core.pos(), lid == LidType.GLASS ? SoundType.GLASS.getPlaceSound()
+            level.playSound(null, pos, lid == LidType.GLASS ? SoundType.GLASS.getPlaceSound()
                     : SoundType.STONE.getPlaceSound(), SoundSource.BLOCKS, 1.0F, 0.8F);
             if (!player.getAbilities().instabuild) {
                 held.shrink(1);

@@ -229,9 +229,14 @@ public final class HbmFluidContainerRegistry {
         return item == null ? ItemStack.EMPTY : new ItemStack(item.get());
     }
 
-    public static ItemStack fullContainer(HbmFluidContainerRules.ContainerKind kind, FluidType type) {
+    static @Nullable HbmFluidContainerItem filledItem(HbmFluidContainerRules.ContainerKind kind) {
         RegistryObject<Item> item = FULL_ITEMS.get(kind);
-        if (item == null || !(item.get() instanceof HbmFluidContainerItem container)) {
+        return item != null && item.get() instanceof HbmFluidContainerItem container ? container : null;
+    }
+
+    public static ItemStack fullContainer(HbmFluidContainerRules.ContainerKind kind, FluidType type) {
+        HbmFluidContainerItem container = filledItem(kind);
+        if (container == null) {
             return ItemStack.EMPTY;
         }
         return container.createFilledStack(type, HbmFluidContainerRules.capacity(kind), 0);

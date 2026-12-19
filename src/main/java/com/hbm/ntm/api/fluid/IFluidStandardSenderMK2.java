@@ -50,9 +50,8 @@ public interface IFluidStandardSenderMK2 extends IFluidProviderMK2, HbmStandardF
             return false;
         }
         BlockPos origin = connectorPos.relative(directionFromSender.getOpposite());
-        return HbmFluidUtil.tryProvideToPorts(level, origin,
-                List.of(HbmFluidPortLayouts.adjacent(directionFromSender)),
-                type, pressure, this) > 0;
+        return HbmFluidUtil.tryProvideToPort(level, origin, HbmFluidPortLayouts.adjacent(directionFromSender),
+                type, pressure, this);
     }
 
     default int tryProvideToAll(HbmFluidTank tank, BlockEntity blockEntity) {

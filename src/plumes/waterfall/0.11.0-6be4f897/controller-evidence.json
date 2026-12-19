@@ -1,0 +1,770 @@
+{
+  "waterfall-methalox-lower-raptor-1": [
+    {
+      "source": "CryoEngines/Patches/Waterfall/CryoEnginesWaterfallMethalox.cfg",
+      "sourceSha256": "2c2ab4bccaf0a4aeefce05fc0a5a7ca84a7a1b2558a39c7aaf2bf209702e68d5",
+      "definitions": [
+        {
+          "type": "CONTROLLER",
+          "values": {
+            "name": [
+              "atmosphereDepth"
+            ],
+            "linkedTo": [
+              "atmosphere_density"
+            ]
+          },
+          "children": []
+        },
+        {
+          "type": "CONTROLLER",
+          "values": {
+            "name": [
+              "throttle"
+            ],
+            "linkedTo": [
+              "throttle"
+            ]
+          },
+          "children": []
+        },
+        {
+          "type": "CONTROLLER",
+          "values": {
+            "name": [
+              "random"
+            ],
+            "linkedTo": [
+              "random"
+            ],
+            "range": [
+              "-1,1"
+            ]
+          },
+          "children": []
+        }
+      ]
+    },
+    {
+      "source": "CryoEngines/Patches/Waterfall/CryoEnginesWaterfallMethalox.cfg",
+      "sourceSha256": "2c2ab4bccaf0a4aeefce05fc0a5a7ca84a7a1b2558a39c7aaf2bf209702e68d5",
+      "definitions": [
+        {
+          "type": "CONTROLLER",
+          "values": {
+            "name": [
+              "atmosphereDepth"
+            ],
+            "linkedTo": [
+              "atmosphere_density"
+            ]
+          },
+          "children": []
+        },
+        {
+          "type": "CONTROLLER",
+          "values": {
+            "name": [
+              "throttle"
+            ],
+            "linkedTo": [
+              "throttle"
+            ]
+          },
+          "children": []
+        },
+        {
+          "type": "CONTROLLER",
+          "values": {
+            "name": [
+              "random"
+            ],
+            "linkedTo": [
+              "random"
+            ],
+            "range": [
+              "-1,1"
+            ]
+          },
+          "children": []
+        }
+      ]
+    },
+    {
+      "source": "CryoEngines/Patches/Waterfall/CryoEnginesWaterfallMethalox.cfg",
+      "sourceSha256": "2c2ab4bccaf0a4aeefce05fc0a5a7ca84a7a1b2558a39c7aaf2bf209702e68d5",
+      "definitions": [
+        {
+          "type": "CONTROLLER",
+          "values": {
+            "name": [
+              "atmosphereDepth"
+            ],
+            "linkedTo": [
+              "atmosphere_density"
+            ]
+          },
+          "children": []
+        },
+        {
+          "type": "CONTROLLER",
+          "values": {
+            "name": [
+              "throttle"
+            ],
+            "linkedTo": [
+              "throttle"
+            ]
+          },
+          "children": []
+        },
+        {
+          "type": "CONTROLLER",
+          "values": {
+            "name": [
+              "random"
+            ],
+            "linkedTo": [
+              "random"
+            ],
+            "range": [
+              "-1,1"
+            ]
+          },
+          "children": []
+        }
+      ]
+    }
+  ],
+  "waterfall-methalox-upper-raptor-1": [
+    {
+      "source": "CryoEngines/Patches/Waterfall/CryoEnginesWaterfallMethalox.cfg",
+      "sourceSha256": "2c2ab4bccaf0a4aeefce05fc0a5a7ca84a7a1b2558a39c7aaf2bf209702e68d5",
+      "definitions": [
+        {
+          "type": "CONTROLLER",
+          "values": {
+            "name": [
+              "atmosphereDepth"
+            ],
+            "linkedTo": [
+              "atmosphere_density"
+            ]
+          },
+          "children": []
+        },
+        {
+          "type": "CONTROLLER",
+          "values": {
+            "name": [
+              "throttle"
+            ],
+            "linkedTo": [
+              "throttle"
+            ]
+          },
+          "children": []
+        },
+        {
+          "type": "CONTROLLER",
+          "values": {
+            "name": [
+              "random"
+            ],
+            "linkedTo": [
+              "random"
+            ],
+            "range": [
+              "-1,1"
+            ]
+          },
+          "children": []
+        }
+      ]
+    }
+  ],
+  "waterfall-kerolox-lower-5": [
+    {
+      "source": "NearFutureLaunchVehicles/Patches/Waterfall/NFLaunchVehiclesWaterfallLower.cfg",
+      "sourceSha256": "97aff2a6360d9b3d0093bf635add8ff1e86af42019d8f615bfcdc8bfe723e036",
+      "definitions": [
+        {
+          "type": "CONTROLLER",
+          "values": {
+            "name": [
+              "atmosphereDepth"
+            ],
+            "linkedTo": [
+              "atmosphere_density"
+            ]
+          },
+          "children": []
+        },
+        {
+          "type": "CONTROLLER",
+          "values": {
+            "name": [
+              "throttle"
+            ],
+            "linkedTo": [
+              "throttle"
+            ]
+          },
+          "children": []
+        },
+        {
+          "type": "CONTROLLER",
+          "values": {
+            "name": [
+              "random"
+            ],
+            "linkedTo": [
+              "random"
+            ],
+            "range": [
+              "-1,1"
+            ]
+          },
+          "children": []
+        }
+      ]
+    },
+    {
+      "source": "NearFutureLaunchVehicles/Patches/Waterfall/NFLaunchVehiclesWaterfallLower.cfg",
+      "sourceSha256": "97aff2a6360d9b3d0093bf635add8ff1e86af42019d8f615bfcdc8bfe723e036",
+      "definitions": [
+        {
+          "type": "CONTROLLER",
+          "values": {
+            "name": [
+              "atmosphereDepth"
+            ],
+            "linkedTo": [
+              "atmosphere_density"
+            ]
+          },
+          "children": []
+        },
+        {
+          "type": "CONTROLLER",
+          "values": {
+            "name": [
+              "throttle"
+            ],
+            "linkedTo": [
+              "throttle"
+            ]
+          },
+          "children": []
+        },
+        {
+          "type": "CONTROLLER",
+          "values": {
+            "name": [
+              "random"
+            ],
+            "linkedTo": [
+              "random"
+            ],
+            "range": [
+              "-1,1"
+            ]
+          },
+          "children": []
+        }
+      ]
+    },
+    {
+      "source": "NearFutureLaunchVehicles/Patches/Waterfall/NFLaunchVehiclesWaterfallLower.cfg",
+      "sourceSha256": "97aff2a6360d9b3d0093bf635add8ff1e86af42019d8f615bfcdc8bfe723e036",
+      "definitions": [
+        {
+          "type": "CONTROLLER",
+          "values": {
+            "name": [
+              "atmosphereDepth"
+            ],
+            "linkedTo": [
+              "atmosphere_density"
+            ]
+          },
+          "children": []
+        },
+        {
+          "type": "CONTROLLER",
+          "values": {
+            "name": [
+              "throttle"
+            ],
+            "linkedTo": [
+              "throttle"
+            ]
+          },
+          "children": []
+        },
+        {
+          "type": "CONTROLLER",
+          "values": {
+            "name": [
+              "random"
+            ],
+            "linkedTo": [
+              "random"
+            ],
+            "range": [
+              "-1,1"
+            ]
+          },
+          "children": []
+        }
+      ]
+    },
+    {
+      "source": "WaterfallRestock/Patches/RestockPlus/RestockPlusBoar.cfg",
+      "sourceSha256": "58fbe9e864907486aab32b454a165f94e875b490ec949377512eb32e69ad9407",
+      "definitions": [
+        {
+          "type": "CONTROLLER",
+          "values": {
+            "name": [
+              "atmosphereDepth"
+            ],
+            "linkedTo": [
+              "atmosphere_density"
+            ]
+          },
+          "children": []
+        },
+        {
+          "type": "CONTROLLER",
+          "values": {
+            "name": [
+              "throttle"
+            ],
+            "linkedTo": [
+              "throttle"
+            ]
+          },
+          "children": []
+        },
+        {
+          "type": "CONTROLLER",
+          "values": {
+            "name": [
+              "random"
+            ],
+            "linkedTo": [
+              "random"
+            ],
+            "range": [
+              "-1,1"
+            ]
+          },
+          "children": []
+        }
+      ]
+    },
+    {
+      "source": "WaterfallRestock/Patches/Squad/liquidEngineReliant.cfg",
+      "sourceSha256": "caf4b6c9e0e2f01980282ef5677a30a0652c96b5396dde16367cd72dd686cdfc",
+      "definitions": [
+        {
+          "type": "CONTROLLER",
+          "values": {
+            "name": [
+              "atmosphereDepth"
+            ],
+            "linkedTo": [
+              "atmosphere_density"
+            ]
+          },
+          "children": []
+        },
+        {
+          "type": "CONTROLLER",
+          "values": {
+            "name": [
+              "throttle"
+            ],
+            "linkedTo": [
+              "throttle"
+            ]
+          },
+          "children": []
+        },
+        {
+          "type": "CONTROLLER",
+          "values": {
+            "name": [
+              "random"
+            ],
+            "linkedTo": [
+              "random"
+            ],
+            "range": [
+              "-1,1"
+            ]
+          },
+          "children": []
+        }
+      ]
+    },
+    {
+      "source": "WaterfallRestock/Patches/Squad/liquidEngineTwinBoar.cfg",
+      "sourceSha256": "93e5977de805c275c6d19ce26c1b264efbbcebde540208329e62354d1be411e3",
+      "definitions": [
+        {
+          "type": "CONTROLLER",
+          "values": {
+            "name": [
+              "atmosphereDepth"
+            ],
+            "linkedTo": [
+              "atmosphere_density"
+            ]
+          },
+          "children": []
+        },
+        {
+          "type": "CONTROLLER",
+          "values": {
+            "name": [
+              "throttle"
+            ],
+            "linkedTo": [
+              "throttle"
+            ]
+          },
+          "children": []
+        },
+        {
+          "type": "CONTROLLER",
+          "values": {
+            "name": [
+              "random"
+            ],
+            "linkedTo": [
+              "random"
+            ],
+            "range": [
+              "-1,1"
+            ]
+          },
+          "children": []
+        }
+      ]
+    },
+    {
+      "source": "WaterfallRestock/Patches/Squad/liquidEngineTwinBoar_v2.cfg",
+      "sourceSha256": "bcefd6ebd8d9918232393f597358e841b738cc5801a30e0ca95c9ee135b18d1f",
+      "definitions": [
+        {
+          "type": "CONTROLLER",
+          "values": {
+            "name": [
+              "atmosphereDepth"
+            ],
+            "linkedTo": [
+              "atmosphere_density"
+            ]
+          },
+          "children": []
+        },
+        {
+          "type": "CONTROLLER",
+          "values": {
+            "name": [
+              "throttle"
+            ],
+            "linkedTo": [
+              "throttle"
+            ]
+          },
+          "children": []
+        },
+        {
+          "type": "CONTROLLER",
+          "values": {
+            "name": [
+              "random"
+            ],
+            "linkedTo": [
+              "random"
+            ],
+            "range": [
+              "-1,1"
+            ]
+          },
+          "children": []
+        }
+      ]
+    }
+  ],
+  "waterfall-kerolox-lower-5-film-cooled": [
+    {
+      "source": "WaterfallRestock/Patches/RestockPlus/RestockPlusGalleon.cfg",
+      "sourceSha256": "5dd59390c32888922ae7eedfe675bed20ba42751aa34df4fe9fbdcbcc30864aa",
+      "definitions": [
+        {
+          "type": "CONTROLLER",
+          "values": {
+            "name": [
+              "atmosphereDepth"
+            ],
+            "linkedTo": [
+              "atmosphere_density"
+            ]
+          },
+          "children": []
+        },
+        {
+          "type": "CONTROLLER",
+          "values": {
+            "name": [
+              "throttle"
+            ],
+            "linkedTo": [
+              "throttle"
+            ]
+          },
+          "children": []
+        },
+        {
+          "type": "CONTROLLER",
+          "values": {
+            "name": [
+              "random"
+            ],
+            "linkedTo": [
+              "random"
+            ],
+            "range": [
+              "-1,1"
+            ]
+          },
+          "children": []
+        }
+      ]
+    },
+    {
+      "source": "WaterfallRestock/Patches/Squad/LiquidEngineKE-1.cfg",
+      "sourceSha256": "9af2a5edb068b3afa3e1c30380c8d0513ca4f7e3f8988d5b5c94fd15d7d89f64",
+      "definitions": [
+        {
+          "type": "CONTROLLER",
+          "values": {
+            "name": [
+              "atmosphereDepth"
+            ],
+            "linkedTo": [
+              "atmosphere_density"
+            ]
+          },
+          "children": []
+        },
+        {
+          "type": "CONTROLLER",
+          "values": {
+            "name": [
+              "throttle"
+            ],
+            "linkedTo": [
+              "throttle"
+            ]
+          },
+          "children": []
+        },
+        {
+          "type": "CONTROLLER",
+          "values": {
+            "name": [
+              "random"
+            ],
+            "linkedTo": [
+              "random"
+            ],
+            "range": [
+              "-1,1"
+            ]
+          },
+          "children": []
+        }
+      ]
+    }
+  ],
+  "waterfall-kerolox-upper-2": [
+    {
+      "source": "WaterfallRestock/Patches/RestockPlus/RestockPlusSchnauzer.cfg",
+      "sourceSha256": "dab4251cab0a1318c26d24c438a835a031c1d63f1dbe37ce658fda973f8e1423",
+      "definitions": [
+        {
+          "type": "CONTROLLER",
+          "values": {
+            "name": [
+              "atmosphereDepth"
+            ],
+            "linkedTo": [
+              "atmosphere_density"
+            ]
+          },
+          "children": []
+        },
+        {
+          "type": "CONTROLLER",
+          "values": {
+            "name": [
+              "throttle"
+            ],
+            "linkedTo": [
+              "throttle"
+            ]
+          },
+          "children": []
+        },
+        {
+          "type": "CONTROLLER",
+          "values": {
+            "name": [
+              "random"
+            ],
+            "linkedTo": [
+              "random"
+            ],
+            "range": [
+              "-1,1"
+            ]
+          },
+          "children": []
+        }
+      ]
+    }
+  ],
+  "waterfall-hydrolox-rs25-1": [
+    {
+      "source": "WaterfallRestock/Patches/Squad/Size3EngineCluster.cfg",
+      "sourceSha256": "a79ab1dfb78c24917077c8eb8ed040860f9bdce83e341a7ed087e0e0137a5fe8",
+      "definitions": [
+        {
+          "type": "CONTROLLER",
+          "values": {
+            "name": [
+              "atmosphereDepth"
+            ],
+            "linkedTo": [
+              "atmosphere_density"
+            ]
+          },
+          "children": []
+        },
+        {
+          "type": "CONTROLLER",
+          "values": {
+            "name": [
+              "throttle"
+            ],
+            "linkedTo": [
+              "throttle"
+            ]
+          },
+          "children": []
+        },
+        {
+          "type": "CONTROLLER",
+          "values": {
+            "name": [
+              "randomshock1"
+            ],
+            "linkedTo": [
+              "random"
+            ],
+            "noiseType": [
+              "perlin"
+            ],
+            "scale": [
+              "1"
+            ],
+            "speed": [
+              "5"
+            ],
+            "seed": [
+              "1"
+            ]
+          },
+          "children": []
+        },
+        {
+          "type": "CONTROLLER",
+          "values": {
+            "name": [
+              "randomshock2"
+            ],
+            "linkedTo": [
+              "random"
+            ],
+            "noiseType": [
+              "perlin"
+            ],
+            "scale": [
+              "1"
+            ],
+            "speed": [
+              "8"
+            ],
+            "seed": [
+              "10"
+            ]
+          },
+          "children": []
+        },
+        {
+          "type": "CONTROLLER",
+          "values": {
+            "name": [
+              "randomshock3"
+            ],
+            "linkedTo": [
+              "random"
+            ],
+            "noiseType": [
+              "perlin"
+            ],
+            "scale": [
+              "1"
+            ],
+            "speed": [
+              "5"
+            ],
+            "seed": [
+              "100"
+            ]
+          },
+          "children": []
+        },
+        {
+          "type": "CONTROLLER",
+          "values": {
+            "name": [
+              "randomshock4"
+            ],
+            "linkedTo": [
+              "random"
+            ],
+            "noiseType": [
+              "perlin"
+            ],
+            "scale": [
+              "1"
+            ],
+            "speed": [
+              "8"
+            ],
+            "seed": [
+              "1000"
+            ]
+          },
+          "children": []
+        }
+      ]
+    }
+  ]
+}

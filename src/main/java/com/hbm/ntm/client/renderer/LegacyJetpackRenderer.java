@@ -1,7 +1,6 @@
 package com.hbm.ntm.client.renderer;
 
 import com.hbm.ntm.HbmNtm;
-import com.hbm.ntm.armor.ArmorModHandler;
 import com.hbm.ntm.armor.ArmorModItems;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -16,9 +15,6 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ItemStack;
 
 public final class LegacyJetpackRenderer {
     private static final ResourceLocation JETPACK_RED_TEXTURE =
@@ -31,30 +27,13 @@ public final class LegacyJetpackRenderer {
             new ResourceLocation(HbmNtm.MOD_ID, "textures/models/jetpack.png");
     private static final ModelPart JETPACK = jetpackLayer().bakeRoot().getChild("jetpack");
 
-    public static void renderEquippedJetpack(Player player, HumanoidModel<?> humanoid, PoseStack poseStack,
+    public static void renderEquippedJetpack(ArmorModItems.Jetpack jetpack, HumanoidModel<?> humanoid, PoseStack poseStack,
                                              MultiBufferSource buffer, int packedLight) {
-        ArmorModItems.Jetpack jetpack = directOrInstalledJetpack(player);
-        if (jetpack == null) {
-            return;
-        }
-
         poseStack.pushPose();
         humanoid.body.translateAndRotate(poseStack);
         VertexConsumer consumer = buffer.getBuffer(RenderType.entityCutoutNoCull(textureFor(jetpack)));
         JETPACK.render(poseStack, consumer, packedLight, OverlayTexture.NO_OVERLAY);
         poseStack.popPose();
-    }
-
-    private static ArmorModItems.Jetpack directOrInstalledJetpack(Player player) {
-        ItemStack chest = player.getItemBySlot(EquipmentSlot.CHEST);
-        if (chest.getItem() instanceof ArmorModItems.Jetpack jetpack) {
-            return jetpack;
-        }
-        if (!ArmorModHandler.hasMods(chest)) {
-            return null;
-        }
-        ItemStack mod = ArmorModHandler.pryMod(chest, ArmorModHandler.plate_only);
-        return mod.getItem() instanceof ArmorModItems.Jetpack jetpack ? jetpack : null;
     }
 
     private static ResourceLocation textureFor(ArmorModItems.Jetpack jetpack) {

@@ -5,7 +5,9 @@ import com.hbm.ntm.api.block.LegacyLookOverlayBlockProvider;
 import com.hbm.ntm.api.block.LegacyLookOverlayProvider;
 import com.hbm.ntm.api.entity.LegacyLookOverlayEntityProvider;
 import com.hbm.ntm.api.item.LegacyLookOverlayItemProvider;
+import com.hbm.ntm.client.HudLayout;
 import com.hbm.ntm.config.HbmClientConfig;
+import com.hbm.ntm.config.HudPanel;
 import com.hbm.ntm.multiblock.MultiblockHelper;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -27,7 +29,7 @@ import java.util.List;
 public final class LegacyLookOverlayRenderer {
     public static void render(RenderGuiOverlayEvent.Post event) {
         Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.level == null || minecraft.player == null || minecraft.screen != null) {
+        if (minecraft.level == null || minecraft.player == null || (minecraft.screen != null && !HudLayout.editing())) {
             return;
         }
         if (!HbmClientConfig.legacyLookOverlay()) {
@@ -41,7 +43,7 @@ public final class LegacyLookOverlayRenderer {
         LegacyLookOverlay overlay = resolveOverlay(minecraft, hitResult);
         if (overlay != null) {
             renderPanel(event.getGuiGraphics(), event.getWindow().getGuiScaledWidth(),
-                    event.getWindow().getGuiScaledHeight(), overlay);
+                    event.getWindow().getGuiScaledHeight(), HudPanel.LOOK, overlay);
         }
 
         // Keep the legacy event ordering: the optional block-state diagnostic was
@@ -49,7 +51,7 @@ public final class LegacyLookOverlayRenderer {
         if (hitResult instanceof BlockHitResult blockHit && blockHit.getType() == HitResult.Type.BLOCK
                 && HbmClientConfig.showBlockStateOverlay()) {
             renderPanel(event.getGuiGraphics(), event.getWindow().getGuiScaledWidth(),
-                    event.getWindow().getGuiScaledHeight(),
+                    event.getWindow().getGuiScaledHeight(), HudPanel.BLOCK_STATE,
                     debugBlockStateOverlay(minecraft.level.getBlockState(blockHit.getBlockPos())));
         }
     }
@@ -120,10 +122,18 @@ public final class LegacyLookOverlayRenderer {
         return null;
     }
 
-    private static void renderPanel(GuiGraphics graphics, int width, int height, LegacyLookOverlay overlay) {
+    public static void renderPanel(GuiGraphics graphics, int width, int height, HudPanel panel, LegacyLookOverlay overlay) {
         Font font = Minecraft.getInstance().font;
         int x = width / 2 + 8;
         int y = height / 2;
+        if (HudLayout.needsLayout(panel)) {
+            int longest = font.width(overlay.title());
+            for (Component line : overlay.lines()) longest = Math.max(longest, font.width(line));
+            HudLayout.Box box = HudLayout.place(panel, width, height, x, y - 10,
+                    longest + 1, (overlay.lines().size() + 1) * 10);
+            x = box.x();
+            y = box.y() + 10;
+        }
         graphics.drawString(font, overlay.title(), x + 1, y - 9, overlay.titleShadowColor(), false);
         graphics.drawString(font, overlay.title(), x, y - 10, overlay.titleColor(), false);
         for (net.minecraft.network.chat.Component line : overlay.lines()) {

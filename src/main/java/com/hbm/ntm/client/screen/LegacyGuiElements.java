@@ -951,6 +951,7 @@ public final class LegacyGuiElements {
             case SHREDDER -> Component.translatable("upgrade.gui.shredder");
             case CENTRIFUGE -> Component.translatable("upgrade.gui.centrifuge");
             case CRYSTALLIZER -> Component.translatable("upgrade.gui.crystallizer");
+            case SCREM -> Component.translatable("item.hbm_ntm_rebirth.upgrade_screm");
             case GAS_CENTRIFUGE -> Component.translatable("item.hbm_ntm_rebirth.upgrade_gc_speed");
             case STACK -> Component.translatable("upgrade.gui.stack", maxLevel);
             case EJECTOR -> Component.translatable("upgrade.gui.ejector", maxLevel);

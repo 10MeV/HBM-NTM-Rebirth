@@ -39,6 +39,8 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.MenuProvider;
@@ -495,7 +497,7 @@ public class OilDrillBlockEntity extends HbmEnergyAndFluidBlockEntity
         setChanged();
         if (level != null) {
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
-            level.updateNeighborsAt(worldPosition, getBlockState().getBlock());
+            notifyFluidNeighbors();
         }
     }
 
@@ -772,9 +774,9 @@ public class OilDrillBlockEntity extends HbmEnergyAndFluidBlockEntity
         return false;
     }
 
-    private void doSuck(Level level, BlockPos pos, BlockState state) {
+    private void doSuck(Level level, BlockPos deposit, BlockState state) {
         if (kind == Kind.FRACKING_TOWER) {
-            frackingSuck(level, pos, state);
+            frackingSuck(level, deposit, state);
         } else if (isLegacyBlock(state, "ore_oil")) {
             oilTank.setFill(Math.min(oilTank.getFill() + kind.oilPerDeposit(), oilTank.getMaxFill()));
             gasTank.setFill(Math.min(gasTank.getFill() + randomBetween(level, kind.gasMin(), kind.gasMax()),
@@ -782,10 +784,14 @@ public class OilDrillBlockEntity extends HbmEnergyAndFluidBlockEntity
             if (level.random.nextDouble() < kind.drainChance()) {
                 Block emptyOil = legacyBlock("ore_oil_empty");
                 if (emptyOil != Blocks.AIR) {
-                    level.setBlock(pos, emptyOil.defaultBlockState(), Block.UPDATE_ALL);
+                    level.setBlock(deposit, emptyOil.defaultBlockState(), Block.UPDATE_ALL);
                 }
             }
-            playSuckEffects(level, pos);
+            if (kind == Kind.WELL) {
+                // TileEntityMachineOilWell.onSuck plays at the derrick, even for a deep or lateral deposit.
+                level.playSound(null, worldPosition.getX(), worldPosition.getY(), worldPosition.getZ(),
+                        SoundEvents.GENERIC_SPLASH, SoundSource.BLOCKS, 2.0F, 0.5F);
+            }
         }
         onFluidContentsChanged();
     }
@@ -812,14 +818,6 @@ public class OilDrillBlockEntity extends HbmEnergyAndFluidBlockEntity
             frackingTank.setFill(Math.max(0, frackingTank.getFill() - Kind.FRACKING_TOWER.solutionRequired()));
         }
         OilSpot.generateOilSpot(level, worldPosition, Kind.FRACKING_TOWER.destructionRange(), 10);
-        playSuckEffects(level, pos);
-    }
-
-    private void playSuckEffects(Level level, BlockPos pos) {
-        if (kind == Kind.WELL) {
-            level.playSound(null, pos.getX(), pos.getY(), pos.getZ(), net.minecraft.sounds.SoundEvents.GENERIC_SPLASH,
-                    net.minecraft.sounds.SoundSource.BLOCKS, 2.0F, 0.5F);
-        }
     }
 
     private static int randomBetween(Level level, int min, int max) {

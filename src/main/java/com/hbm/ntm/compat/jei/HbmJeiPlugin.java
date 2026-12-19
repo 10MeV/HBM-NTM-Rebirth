@@ -683,8 +683,7 @@ public final class HbmJeiPlugin implements IModPlugin {
         HbmItemRecipeTransferHandler.register(registration, CombinationOvenMenu.class, COMBINATION_OVEN,
                 new int[] {0}, 4, 36);
         registerCountedTransfer(registration, MixerMenu.class, ModMenuTypes.MIXER, MIXER);
-        HbmItemRecipeTransferHandler.register(registration, AmmoPressMenu.class, AMMO_PRESS,
-                slots(0, 8), 10, 36);
+        registerCountedTransfer(registration, AmmoPressMenu.class, ModMenuTypes.AMMO_PRESS, AMMO_PRESS);
         HbmItemRecipeTransferHandler.register(registration, ProcessingMachineMenu.class, CENTRIFUGE,
                 new int[] {0}, 8, 36,
                 menu -> menu.getBlockEntity().kind() == com.hbm.ntm.blockentity.ProcessingMachineBlockEntity.Kind.CENTRIFUGE);

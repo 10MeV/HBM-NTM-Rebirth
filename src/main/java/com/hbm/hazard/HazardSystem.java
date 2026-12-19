@@ -23,13 +23,18 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
+import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.BiConsumer;
+import java.util.function.BiFunction;
 import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.function.Predicate;
 
 /**
  * Legacy package facade for the 1.7.10 item hazard system.
@@ -128,11 +133,8 @@ public final class HazardSystem {
         if (stackBlacklist.contains(comp)) {
             return true;
         }
-        if (com.hbm.ntm.radiation.HazardRegistry.isBlacklisted(stack)) {
-            stackBlacklist.add(comp);
-            return true;
-        }
-        return false;
+        // Tags can be unloaded or replaced. Only explicit stack bans belong in stackBlacklist.
+        return com.hbm.ntm.radiation.HazardRegistry.isBlacklisted(stack);
     }
 
     public static List<HazardEntry> getHazardsFromStack(ItemStack stack) {
@@ -209,14 +211,14 @@ public final class HazardSystem {
 
     public static com.hbm.ntm.radiation.HazardData mirrorTag(TagKey<Item> tag, com.hbm.ntm.radiation.HazardData data) {
         HazardData legacy = toLegacyData(data);
-        for (String oreName : LegacyOreDictionaryMappings.legacyNamesForTag(tag.location())) {
+        for (String oreName : LegacyOreDictionaryMappings.legacyHazardNamesForTag(tag.location())) {
             ((LegacyOreMap) oreMap).mirrorPut(oreName, legacy);
         }
         return legacy;
     }
 
     public static void unmirrorTag(TagKey<Item> tag) {
-        for (String oreName : LegacyOreDictionaryMappings.legacyNamesForTag(tag.location())) {
+        for (String oreName : LegacyOreDictionaryMappings.legacyHazardNamesForTag(tag.location())) {
             ((LegacyOreMap) oreMap).mirrorRemove(oreName);
         }
     }
@@ -233,22 +235,23 @@ public final class HazardSystem {
 
     public static com.hbm.ntm.radiation.HazardData mirrorStack(ItemStack stack, com.hbm.ntm.radiation.HazardData data) {
         HazardData legacy = toLegacyData(data);
-        ((LegacyStackMap) stackMap).mirrorPut(new ComparableStack(stack), legacy);
+        // Runtime keys are item + damage. Legacy lookups always make the key singular.
+        ((LegacyStackMap) stackMap).mirrorPut(new ComparableStack(stack).makeSingular(), legacy);
         return legacy;
     }
 
     public static void unmirrorStack(ItemStack stack) {
-        ((LegacyStackMap) stackMap).mirrorRemove(new ComparableStack(stack));
+        ((LegacyStackMap) stackMap).mirrorRemove(new ComparableStack(stack).makeSingular());
     }
 
     public static void mirrorTagBlacklist(TagKey<Item> tag) {
-        for (String oreName : LegacyOreDictionaryMappings.legacyNamesForTag(tag.location())) {
+        for (String oreName : LegacyOreDictionaryMappings.legacyHazardNamesForTag(tag.location())) {
             ((LegacyDictBlacklist) dictBlacklist).mirrorAdd(oreName);
         }
     }
 
     public static void unmirrorTagBlacklist(TagKey<Item> tag) {
-        for (String oreName : LegacyOreDictionaryMappings.legacyNamesForTag(tag.location())) {
+        for (String oreName : LegacyOreDictionaryMappings.legacyHazardNamesForTag(tag.location())) {
             ((LegacyDictBlacklist) dictBlacklist).mirrorRemove(oreName);
         }
     }
@@ -324,13 +327,42 @@ public final class HazardSystem {
         }
     }
 
-    private static <K> Set<Entry<K, HazardData>> liveHazardEntrySet(Set<Entry<K, HazardData>> backingEntries,
-                                                                    BiConsumer<K, HazardData> registerRuntime,
-                                                                    Consumer<K> removeRuntime) {
+    // One Forge tag can mirror several names (nugget/tiny, plateTriple/plateCast).
+    // Removing any one also removes its siblings. Walk a snapshot of the handles,
+    // but read live values and skip handles already retired by the last removal.
+    private static <T> Iterator<T> aliasIterator(Iterator<T> source, Predicate<T> present, Consumer<T> remove) {
+        List<T> snapshot = new ArrayList<>();
+        source.forEachRemaining(snapshot::add);
+        return new Iterator<>() {
+            private int index;
+            private T current;
+
+            @Override
+            public boolean hasNext() {
+                while (index < snapshot.size() && !present.test(snapshot.get(index))) index++;
+                return index < snapshot.size();
+            }
+
+            @Override
+            public T next() {
+                if (!hasNext()) throw new NoSuchElementException();
+                return current = snapshot.get(index++);
+            }
+
+            @Override
+            public void remove() {
+                if (current == null) throw new IllegalStateException();
+                remove.accept(current);
+                current = null;
+            }
+        };
+    }
+
+    private static <K> Set<Entry<K, HazardData>> liveHazardEntrySet(LegacyHazardMap<K> map) {
         return new AbstractSet<>() {
             @Override
             public Iterator<Entry<K, HazardData>> iterator() {
-                Iterator<Entry<K, HazardData>> iterator = backingEntries.iterator();
+                Iterator<Entry<K, HazardData>> iterator = map.mirrorIterator();
                 return new Iterator<>() {
                     private Entry<K, HazardData> current;
 
@@ -342,7 +374,7 @@ public final class HazardSystem {
                     @Override
                     public Entry<K, HazardData> next() {
                         current = iterator.next();
-                        return new LiveHazardEntry<>(current, registerRuntime);
+                        return new LiveHazardEntry<>(current, map::registerRuntime);
                     }
 
                     @Override
@@ -350,7 +382,7 @@ public final class HazardSystem {
                         K key = current == null ? null : current.getKey();
                         iterator.remove();
                         if (current != null) {
-                            removeRuntime.accept(key);
+                            map.removeRuntime(key);
                         }
                     }
                 };
@@ -358,7 +390,7 @@ public final class HazardSystem {
 
             @Override
             public int size() {
-                return backingEntries.size();
+                return map.size();
             }
         };
     }
@@ -417,6 +449,10 @@ public final class HazardSystem {
             super.remove(key);
         }
 
+        Iterator<Entry<K, HazardData>> mirrorIterator() {
+            return super.entrySet().iterator();
+        }
+
         void replaceMirror(Map<K, HazardData> mirror) {
             super.clear();
             super.putAll(mirror);
@@ -440,6 +476,73 @@ public final class HazardSystem {
             }
         }
 
+        // HashMap implements these operations directly on its nodes, bypassing put/remove.
+        @Override
+        public HazardData putIfAbsent(K key, HazardData value) {
+            HazardData current = get(key);
+            return current == null ? put(key, value) : current;
+        }
+
+        @Override
+        public boolean remove(Object key, Object value) {
+            if (!containsKey(key) || !Objects.equals(get(key), value)) return false;
+            remove(key);
+            return true;
+        }
+
+        @Override
+        public HazardData replace(K key, HazardData value) {
+            return containsKey(key) ? put(key, value) : null;
+        }
+
+        @Override
+        public boolean replace(K key, HazardData oldValue, HazardData newValue) {
+            if (!containsKey(key) || !Objects.equals(get(key), oldValue)) return false;
+            put(key, newValue);
+            return true;
+        }
+
+        @Override
+        public void replaceAll(BiFunction<? super K, ? super HazardData, ? extends HazardData> function) {
+            Objects.requireNonNull(function);
+            // Writes mirror into sibling aliases. Evaluate every key against the original
+            // value first, and don't let an unchanged alias undo another key's update.
+            Map<K, HazardData> replacements = new LinkedHashMap<>();
+            super.forEach((key, current) -> {
+                HazardData replacement = function.apply(key, current);
+                if (replacement != current) replacements.put(key, replacement);
+            });
+            putAll(replacements);
+        }
+
+        @Override
+        public HazardData computeIfAbsent(K key, Function<? super K, ? extends HazardData> function) {
+            return syncResult(key, get(key), super.computeIfAbsent(key, function));
+        }
+
+        @Override
+        public HazardData computeIfPresent(K key, BiFunction<? super K, ? super HazardData, ? extends HazardData> function) {
+            return syncResult(key, get(key), super.computeIfPresent(key, function));
+        }
+
+        @Override
+        public HazardData compute(K key, BiFunction<? super K, ? super HazardData, ? extends HazardData> function) {
+            return syncResult(key, get(key), super.compute(key, function));
+        }
+
+        @Override
+        public HazardData merge(K key, HazardData value, BiFunction<? super HazardData, ? super HazardData, ? extends HazardData> function) {
+            return syncResult(key, get(key), super.merge(key, value, function));
+        }
+
+        private HazardData syncResult(K key, HazardData previous, HazardData current) {
+            if (current != previous) {
+                if (current == null) removeRuntime(key);
+                else registerRuntime(key, current);
+            }
+            return current;
+        }
+
         @Override
         @SuppressWarnings("unchecked")
         public HazardData remove(Object key) {
@@ -460,7 +563,7 @@ public final class HazardSystem {
 
         @Override
         public Set<Entry<K, HazardData>> entrySet() {
-            return liveHazardEntrySet(super.entrySet(), this::registerRuntime, this::removeRuntime);
+            return liveHazardEntrySet(this);
         }
 
         @Override
@@ -559,6 +662,12 @@ public final class HazardSystem {
     }
 
     private static final class LegacyOreMap extends LegacyHazardMap<String> {
+        @Override
+        Iterator<Entry<String, HazardData>> mirrorIterator() {
+            return aliasIterator(super.mirrorIterator(), entry -> containsKey(entry.getKey()),
+                    entry -> mirrorRemove(entry.getKey()));
+        }
+
         @Override
         protected void registerRuntime(String oreName, HazardData data) {
             com.hbm.ntm.radiation.HazardRegistry.registerTag(legacyTag(oreName), data);
@@ -698,8 +807,9 @@ public final class HazardSystem {
             if (oreName == null) {
                 return false;
             }
+            boolean added = super.add(oreName);
             com.hbm.ntm.radiation.HazardRegistry.blacklist(legacyTag(oreName));
-            return super.add(oreName);
+            return added;
         }
 
         @Override
@@ -714,29 +824,7 @@ public final class HazardSystem {
 
         @Override
         public Iterator<String> iterator() {
-            Iterator<String> iterator = super.iterator();
-            return new Iterator<>() {
-                private String current;
-
-                @Override
-                public boolean hasNext() {
-                    return iterator.hasNext();
-                }
-
-                @Override
-                public String next() {
-                    current = iterator.next();
-                    return current;
-                }
-
-                @Override
-                public void remove() {
-                    iterator.remove();
-                    if (current != null) {
-                        com.hbm.ntm.radiation.HazardRegistry.unblacklist(legacyTag(current));
-                    }
-                }
-            };
+            return aliasIterator(super.iterator(), this::contains, this::remove);
         }
 
         @Override

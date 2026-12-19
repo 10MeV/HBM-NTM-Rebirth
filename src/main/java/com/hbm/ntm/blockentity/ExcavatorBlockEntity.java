@@ -6,6 +6,7 @@ import com.hbm.ntm.api.fluid.IFluidIdentifierItem;
 import com.hbm.ntm.api.tile.LegacyUpgradeInfoProvider;
 import com.hbm.ntm.block.HorizontalMachineBlock;
 import com.hbm.ntm.block.LegacyDepthBlock;
+import com.hbm.ntm.block.LegacyGasBlock;
 import com.hbm.ntm.entity.item.MovingItemEntity;
 import com.hbm.ntm.energy.HbmEnergySideMode;
 import com.hbm.ntm.energy.HbmEnergyStorage;
@@ -16,22 +17,25 @@ import com.hbm.ntm.fluid.HbmFluidSideMode;
 import com.hbm.ntm.fluid.HbmFluidTank;
 import com.hbm.ntm.fluid.HbmFluidUtil.FluidPort;
 import com.hbm.ntm.fluid.HbmFluids;
-import com.hbm.ntm.fluid.HbmStandardFluidReceiver;
 import com.hbm.ntm.fluid.LegacyFluidTankPacket;
+import com.hbm.ntm.fluid.MachineFluidReceiver;
 import com.hbm.ntm.item.BedrockOreBaseItem;
 import com.hbm.ntm.item.DrillbitItem;
 import com.hbm.ntm.item.ItemMachineUpgrade;
 import com.hbm.ntm.item.ItemMachineUpgrade.UpgradeType;
 import com.hbm.ntm.menu.ExcavatorMenu;
+import com.hbm.ntm.network.HbmGuiControlSecurity;
 import com.hbm.ntm.network.HbmLegacyControlReceiver;
 import com.hbm.ntm.recipe.ItemProcessingRecipe;
 import com.hbm.ntm.recipe.ItemProcessingRecipeRuntime;
 import com.hbm.ntm.recipe.LegacyMachineUpgradeManager;
+import com.hbm.ntm.recipe.LegacyOreDictionaryMappings;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.registry.ModBlocks;
 import com.hbm.ntm.registry.ModItems;
 import com.hbm.ntm.util.HbmBlockStateUtil;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
+import com.hbm.ntm.util.HbmInventoryUtil;
 import com.hbm.ntm.util.LegacyUpgradeSlotSound;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -61,10 +65,8 @@ import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.common.capabilities.Capability;
@@ -77,7 +79,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 public class ExcavatorBlockEntity extends HbmEnergyAndFluidBlockEntity
-        implements com.hbm.ntm.energy.HbmEnergyReceiver, MenuProvider, HbmStandardFluidReceiver, HbmLegacyControlReceiver, LegacyUpgradeInfoProvider {
+        implements com.hbm.ntm.energy.HbmEnergyReceiver, MenuProvider, MachineFluidReceiver, HbmLegacyControlReceiver, LegacyUpgradeInfoProvider {
     public static final long MAX_POWER = 1_000_000L;
     public static final long BASE_CONSUMPTION = 10_000L;
     public static final int TANK_CAPACITY = 16_000;
@@ -99,7 +101,7 @@ public class ExcavatorBlockEntity extends HbmEnergyAndFluidBlockEntity
     private static final String TAG_VEIN = "v";
     private static final String TAG_SILK = "s";
     private static final String TAG_TARGET_DEPTH = "t";
-    private static final String TAG_TICKS_WORKED = "ticksWorked";
+    private static final String TAG_PENDING_BEDROCK = "pendingBedrock";
     private static final String TAG_CHUTE = "chuteTimer";
     private static final String TAG_OPERATIONAL = "operational";
     private static final TagKey<Block> FORGE_ORES =
@@ -156,7 +158,9 @@ public class ExcavatorBlockEntity extends HbmEnergyAndFluidBlockEntity
     private boolean operational;
     private int ticksWorked;
     private int targetDepth;
-    private boolean bedrockDrilling;
+    private int workingRing;
+    @Nullable
+    private BlockPos workingDeposit;
     private ItemStack pendingBedrock = ItemStack.EMPTY;
     private int speedLevel;
     private int powerLevel;
@@ -175,6 +179,7 @@ public class ExcavatorBlockEntity extends HbmEnergyAndFluidBlockEntity
     public ExcavatorBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.EXCAVATOR.get(), pos, state, new HbmEnergyStorage(MAX_POWER, MAX_POWER, 0L),
                 List.of(new HbmFluidTank(HbmFluids.NONE, TANK_CAPACITY)));
+        energy.bindMachineReceiver(this);
         this.tank = getAllTanks().get(0);
     }
 
@@ -226,22 +231,30 @@ public class ExcavatorBlockEntity extends HbmEnergyAndFluidBlockEntity
 
         operational = false;
         DrillbitItem.Type drillType = getInstalledDrillType();
-        if (enableDrill && drillType != null && energy.getPower() >= getPowerConsumption()) {
+        int maxDepth = worldPosition.getY() - level.getMinBuildHeight() - 4;
+        if (enableDrill && maxDepth < 0) {
+            enableDrill = false;
+            changed = true;
+        }
+        if (targetDepth < 0 || targetDepth > maxDepth) {
+            // The last empty plane advances past the bottom. Retract even if a
+            // restart arrived before the first idle tick, without charging HE.
+            targetDepth = 0;
+            resetWork();
+        } else if (enableDrill && drillType != null && energy.getPower() >= getPowerConsumption()) {
             operational = true;
             energy.setPower(energy.getPower() - getPowerConsumption());
             changed = true;
 
-            int maxDepth = Math.max(0, worldPosition.getY() - level.getMinBuildHeight() - 4);
-            if ((bedrockDrilling || targetDepth <= maxDepth) && tryDrill(level, 1 + radiusLevel * 2)) {
+            if (tryDrill(level, 1 + radiusLevel * 2)) {
                 targetDepth++;
                 if (targetDepth > maxDepth) {
                     enableDrill = false;
                 }
             }
-        } else if (targetDepth != 0) {
+        } else {
             targetDepth = 0;
-            bedrockDrilling = false;
-            ticksWorked = 0;
+            resetWork();
         }
 
         return changed || oldOperational != operational || oldDepth != targetDepth || oldChute != chuteTimer;
@@ -277,51 +290,55 @@ public class ExcavatorBlockEntity extends HbmEnergyAndFluidBlockEntity
         }
     }
 
+    private void resetWork() {
+        ticksWorked = 0;
+        workingRing = 0;
+        workingDeposit = null;
+    }
+
     private boolean tryDrill(ServerLevel level, int radius) {
         int y = drillY(level);
-        int requestedRadius = radius;
-        if (targetDepth == 0) {
-            radius = 1;
-        }
-        boolean bedrockDepositInBottomDrillArea =
-                hasBedrockDepositInBottomDrillArea(level, worldPosition, requestedRadius);
-        if (y <= level.getMinBuildHeight() && !bedrockDepositInBottomDrillArea) {
+        int aboveBottom = y - level.getMinBuildHeight();
+        // LegacyOreSetFeature places stone_depth only in the six cover layers.
+        // Use the requested radius for offset deposits even on the narrow first plane.
+        boolean depositBelow = aboveBottom <= 6 && hasBedrockDepositInBottomDrillArea(level, worldPosition, radius);
+        if (targetDepth == 0 || (aboveBottom == 0 && !depositBelow)) {
             radius = 1;
         }
 
+        BlockPos.MutableBlockPos target = new BlockPos.MutableBlockPos();
         for (int ring = 1; ring <= radius; ring++) {
             boolean ignoreAll = true;
             float combinedHardness = 0.0F;
             BlockPos bedrockOre = null;
-            bedrockDrilling = false;
 
             for (int x = worldPosition.getX() - ring; x <= worldPosition.getX() + ring; x++) {
                 for (int z = worldPosition.getZ() - ring; z <= worldPosition.getZ() + ring; z++) {
                     if (!isRingEdge(ring, x, z)) {
                         continue;
                     }
-                    BlockPos target = new BlockPos(x, y, z);
+                    target.set(x, y, z);
                     BlockState state = level.getBlockState(target);
-                    if (state.is(ModBlocks.ORE_BEDROCK.get()) || state.is(ModBlocks.ORE_BEDROCK_COLTAN.get())) {
+                    if (isBedrockDeposit(state)) {
                         combinedHardness = 5.0F * 60.0F * 20.0F;
-                        bedrockOre = target;
-                        bedrockDrilling = true;
+                        bedrockOre = target.immutable();
                         enableCrusher = false;
                         ignoreAll = false;
                         break;
                     }
                     if (state.getBlock() instanceof LegacyDepthBlock) {
-                        if (bedrockDepositInBottomDrillArea) {
-                            bedrockDrilling = true;
-                        } else {
+                        if (aboveBottom <= 0 || !depositBelow || !state.is(ModBlocks.legacyBlock("stone_depth").get())) {
                             enableDrill = false;
+                            resetWork();
+                            return false;
                         }
+                        continue;
                     }
                     if (shouldIgnoreBlock(level, target, state)) {
                         continue;
                     }
                     ignoreAll = false;
-                    combinedHardness += Math.max(0.0F, com.hbm.ntm.util.HbmBlockStateUtil.destroySpeed(state, level, target));
+                    combinedHardness += HbmBlockStateUtil.destroySpeed(state, level, target);
                 }
                 if (bedrockOre != null) {
                     break;
@@ -329,6 +346,11 @@ public class ExcavatorBlockEntity extends HbmEnergyAndFluidBlockEntity
             }
 
             if (!ignoreAll) {
+                if (workingRing != ring || !java.util.Objects.equals(workingDeposit, bedrockOre)) {
+                    ticksWorked = 0;
+                    workingRing = ring;
+                    workingDeposit = bedrockOre;
+                }
                 ticksWorked++;
                 double drillSpeed = effectiveDrillSpeed();
                 int ticksToWork = (int) Math.ceil(combinedHardness / Math.max(0.01D, drillSpeed));
@@ -343,15 +365,16 @@ public class ExcavatorBlockEntity extends HbmEnergyAndFluidBlockEntity
                     } else {
                         collectBedrock(level, bedrockOre);
                     }
-                    ticksWorked = 0;
+                    resetWork();
                 }
                 return false;
             }
-            tryCollect(level, radius + 1);
+            // Every skipped ring has the same collection volume until blocks break.
+            if (ring == 1) tryCollect(level, radius + 1);
         }
 
         buildWall(level, radius + 1, enableWalling);
-        ticksWorked = 0;
+        resetWork();
         return true;
     }
 
@@ -413,7 +436,7 @@ public class ExcavatorBlockEntity extends HbmEnergyAndFluidBlockEntity
     }
 
     private void tryMineAtLocation(ServerLevel level, BlockPos pos, BlockState state) {
-        if (enableVeinMiner && canVeinMine() && isOre(state)) {
+        if (canVeinMine() && isOre(state)) {
             Set<BlockPos> visited = new HashSet<>();
             Bounds bounds = new Bounds(pos);
             Iterable<BlockPos> soundPositions = () -> java.util.stream.StreamSupport.stream(
@@ -440,28 +463,31 @@ public class ExcavatorBlockEntity extends HbmEnergyAndFluidBlockEntity
         for (Direction direction : Direction.values()) {
             breakRecursively(level, pos.relative(direction), block, depth - 1, visited, bounds);
         }
-        breakSingleBlock(level, pos, level.getBlockState(pos));
+        BlockState state = level.getBlockState(pos);
+        if (!state.is(block) || shouldIgnoreBlock(level, pos, state) || !breakSingleBlock(level, pos, state)) {
+            return;
+        }
         bounds.include(pos);
         if (enableWalling) {
             level.setBlock(pos, ModBlocks.BARRICADE.get().defaultBlockState(), Block.UPDATE_ALL);
         }
     }
 
-    private void breakSingleBlock(ServerLevel level, BlockPos pos, BlockState state) {
+    private boolean breakSingleBlock(ServerLevel level, BlockPos pos, BlockState state) {
         List<ItemStack> drops = blockDrops(level, pos, state);
         if (enableCrusher) {
             drops = crushDrops(level, drops);
         }
-        if (state.is(ModBlocks.BARRICADE.get())) {
-            drops = List.of();
+        if (!level.destroyBlock(pos, false)) {
+            return false;
         }
-        level.destroyBlock(pos, false);
         for (ItemStack drop : drops) {
             if (!drop.isEmpty()) {
                 level.addFreshEntity(new ItemEntity(level, pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D,
                         drop.copy()));
             }
         }
+        return true;
     }
 
     private List<ItemStack> blockDrops(ServerLevel level, BlockPos pos, BlockState state) {
@@ -487,9 +513,9 @@ public class ExcavatorBlockEntity extends HbmEnergyAndFluidBlockEntity
     private List<ItemStack> crushDrops(ServerLevel level, List<ItemStack> drops) {
         List<ItemStack> crushed = new ArrayList<>();
         for (ItemStack stack : drops) {
-            ItemProcessingRecipe recipe = ItemProcessingRecipeRuntime.find(level,
-                    ItemProcessingRecipe.Machine.SHREDDER, stack);
-            if (recipe == null || stack.getCount() < recipe.input().count()) {
+            ItemProcessingRecipe recipe = ItemProcessingRecipeRuntime.findForSlot(level,
+                    ItemProcessingRecipe.Machine.SHREDDER, stack, null, stack.getCount());
+            if (recipe == null) {
                 crushed.add(stack);
                 continue;
             }
@@ -502,7 +528,13 @@ public class ExcavatorBlockEntity extends HbmEnergyAndFluidBlockEntity
             int batchSize = recipe.input().count();
             int batches = stack.getCount() / batchSize;
             for (ItemStack output : outputs) {
-                crushed.add(output.copyWithCount(output.getCount() * batches));
+                // Item entities and NBT must never receive an oversized aggregate.
+                int count = output.getCount() * batches;
+                while (count > 0) {
+                    int size = Math.min(count, output.getMaxStackSize());
+                    crushed.add(output.copyWithCount(size));
+                    count -= size;
+                }
             }
             int remainder = stack.getCount() % batchSize;
             if (remainder > 0) {
@@ -570,26 +602,20 @@ public class ExcavatorBlockEntity extends HbmEnergyAndFluidBlockEntity
         AABB box = new AABB(
                 worldPosition.getX() - radius, y - 1, worldPosition.getZ() - radius,
                 worldPosition.getX() + radius + 1, y + 2, worldPosition.getZ() + radius + 1);
-        List<ItemEntity> entities = level.getEntitiesOfClass(ItemEntity.class, box);
-        List<ItemStack> stacks = new ArrayList<>();
-        for (ItemEntity entity : entities) {
-            if (entity.isAlive() && !entity.getItem().isEmpty()) {
-                stacks.add(entity.getItem());
-            }
-        }
-        supplyExternal(level, stacks);
-        for (ItemEntity entity : entities) {
-            if (!entity.isAlive() || entity.getItem().isEmpty()) {
-                entity.discard();
-                continue;
-            }
-            ItemStack remaining = insertIntoBuffer(entity.getItem().copy());
+        List<ItemEntity> entities = level.getEntitiesOfClass(ItemEntity.class, box,
+                entity -> entity.isAlive() && !entity.getItem().isEmpty());
+        if (entities.isEmpty()) return;
+        // Never shrink the entity's synced stack in place. A partial transfer to a
+        // chest must publish the new count even if the drill buffer is full.
+        List<ItemStack> stacks = entities.stream().map(entity -> entity.getItem().copy()).toList();
+        if (!supplyStacks(level, stacks)) return;
+        for (int i = 0; i < entities.size(); i++) {
+            ItemEntity entity = entities.get(i);
+            ItemStack remaining = stacks.get(i);
             if (remaining.isEmpty()) {
                 entity.discard();
-                chuteTimer = 40;
             } else if (remaining.getCount() != entity.getItem().getCount()) {
                 entity.setItem(remaining);
-                chuteTimer = 40;
             }
         }
     }
@@ -598,9 +624,10 @@ public class ExcavatorBlockEntity extends HbmEnergyAndFluidBlockEntity
         boolean moved = supplyExternal(level, stacks);
         for (ItemStack stack : stacks) {
             if (!stack.isEmpty()) {
-                ItemStack remaining = insertIntoBuffer(stack.copy());
+                ItemStack remaining = insertIntoBuffer(stack);
                 if (remaining.getCount() != stack.getCount()) {
                     stack.setCount(remaining.getCount());
+                    chuteTimer = 40;
                     moved = true;
                 }
             }
@@ -626,12 +653,12 @@ public class ExcavatorBlockEntity extends HbmEnergyAndFluidBlockEntity
             if (stack.isEmpty()) {
                 continue;
             }
-            ItemStack before = stack.copy();
+            int before = stack.getCount();
             ItemStack remaining = tile.getCapability(ForgeCapabilities.ITEM_HANDLER, side)
                     .map(handler -> ItemHandlerHelper.insertItem(handler, stack.copy(), false))
                     .orElse(stack);
             stack.setCount(remaining.getCount());
-            if (remaining.isEmpty() || remaining.getCount() != before.getCount()) {
+            if (remaining.getCount() != before) {
                 moved = true;
                 chuteTimer = 40;
             }
@@ -666,28 +693,7 @@ public class ExcavatorBlockEntity extends HbmEnergyAndFluidBlockEntity
     }
 
     private ItemStack insertIntoBuffer(ItemStack stack) {
-        ItemStack remaining = stack.copy();
-        for (int slot = SLOT_OUTPUT_START; slot <= SLOT_OUTPUT_END && !remaining.isEmpty(); slot++) {
-            ItemStack existing = items.getStackInSlot(slot);
-            if (!existing.isEmpty() && ItemHandlerHelper.canItemStacksStack(existing, remaining)) {
-                int add = Math.min(remaining.getCount(), existing.getMaxStackSize() - existing.getCount());
-                if (add > 0) {
-                    existing.grow(add);
-                    remaining.shrink(add);
-                    items.setStackInSlot(slot, existing);
-                }
-            }
-        }
-        for (int slot = SLOT_OUTPUT_START; slot <= SLOT_OUTPUT_END && !remaining.isEmpty(); slot++) {
-            if (items.getStackInSlot(slot).isEmpty()) {
-                int add = Math.min(remaining.getCount(), remaining.getMaxStackSize());
-                ItemStack copy = remaining.copy();
-                copy.setCount(add);
-                items.setStackInSlot(slot, copy);
-                remaining.shrink(add);
-            }
-        }
-        return remaining;
+        return HbmInventoryUtil.tryAddItemToHandlerUnchecked(items, SLOT_OUTPUT_START, SLOT_OUTPUT_END, stack);
     }
 
     private void compactOutputs(List<ItemStack> stacks) {
@@ -704,9 +710,9 @@ public class ExcavatorBlockEntity extends HbmEnergyAndFluidBlockEntity
         int oldRadius = radiusLevel;
         LegacyMachineUpgradeManager.Levels levels =
                 upgradeSlotCache.get(items, SLOT_UPGRADE_START, SLOT_UPGRADE_END, VALID_UPGRADES);
-        speedLevel = Math.min(levels.getLevel(UpgradeType.SPEED), 3);
-        powerLevel = Math.min(levels.getLevel(UpgradeType.POWER), 3);
-        radiusLevel = Math.min(levels.getLevel(UpgradeType.EFFECT), 3);
+        speedLevel = levels.getLevel(UpgradeType.SPEED);
+        powerLevel = levels.getLevel(UpgradeType.POWER);
+        radiusLevel = levels.getLevel(UpgradeType.EFFECT);
         consumption = BASE_CONSUMPTION * (1 + speedLevel) / (1 + powerLevel);
         return oldSpeed != speedLevel || oldPower != powerLevel || oldRadius != radiusLevel;
     }
@@ -731,10 +737,10 @@ public class ExcavatorBlockEntity extends HbmEnergyAndFluidBlockEntity
 
     private boolean shouldIgnoreBlock(ServerLevel level, BlockPos pos, BlockState state) {
         return state.isAir()
+                || state.getBlock() instanceof LegacyGasBlock
                 || isLiquid(state)
                 || state.is(Blocks.BEDROCK)
-                || HbmBlockStateUtil.explosionResistance(state, level, pos) < 0.0F
-                || com.hbm.ntm.util.HbmBlockStateUtil.destroySpeed(state, level, pos) < 0.0F;
+                || HbmBlockStateUtil.destroySpeed(state, level, pos) < 0.0F;
     }
 
     private static boolean isLiquid(BlockState state) {
@@ -742,7 +748,8 @@ public class ExcavatorBlockEntity extends HbmEnergyAndFluidBlockEntity
     }
 
     private static boolean isOre(BlockState state) {
-        return state.is(FORGE_ORES);
+        // Source queried the block item's ore* entries. Many HBM ores have only a material subtag.
+        return state.is(FORGE_ORES) || LegacyOreDictionaryMappings.isAnyLegacyOre(new ItemStack(state.getBlock()));
     }
 
     public ItemStackHandler getItems() {
@@ -827,7 +834,22 @@ public class ExcavatorBlockEntity extends HbmEnergyAndFluidBlockEntity
     }
 
     public List<ItemStack> getDrops() {
-        return HbmInventoryMenuHelper.clearToDrops(items);
+        List<ItemStack> drops = HbmInventoryMenuHelper.clearToDrops(items);
+        if (!pendingBedrock.isEmpty()) {
+            drops.add(pendingBedrock);
+            pendingBedrock = ItemStack.EMPTY;
+        }
+        return drops;
+    }
+
+    @Override
+    public long transferPower(long power) {
+        return energy.transferPower(power);
+    }
+
+    @Override
+    public void onMachineFluidTransfer() {
+        onFluidContentsChanged();
     }
 
     @Override
@@ -902,8 +924,7 @@ public class ExcavatorBlockEntity extends HbmEnergyAndFluidBlockEntity
 
     @Override
     public boolean hasPermission(ServerPlayer player) {
-        return player.distanceToSqr(worldPosition.getX() + 0.5D, worldPosition.getY() + 0.5D,
-                worldPosition.getZ() + 0.5D) <= 64.0D;
+        return HbmGuiControlSecurity.hasLegacyMachineUsePermission(player, this);
     }
 
     @Override
@@ -994,7 +1015,7 @@ public class ExcavatorBlockEntity extends HbmEnergyAndFluidBlockEntity
     protected void saveAdditional(CompoundTag tag) {
         super.saveAdditional(tag);
         if (!pendingBedrock.isEmpty()) {
-            tag.put("pendingBedrock", pendingBedrock.save(new CompoundTag()));
+            tag.put(TAG_PENDING_BEDROCK, pendingBedrock.save(new CompoundTag()));
         }
         HbmInventoryMenuHelper.saveLegacyItemsToTag(tag, TAG_ITEMS, items);
         if (customName != null && !customName.isBlank()) {
@@ -1012,8 +1033,8 @@ public class ExcavatorBlockEntity extends HbmEnergyAndFluidBlockEntity
     @Override
     public void load(CompoundTag tag) {
         super.load(tag);
-        pendingBedrock = tag.contains("pendingBedrock", Tag.TAG_COMPOUND)
-                ? ItemStack.of(tag.getCompound("pendingBedrock")) : ItemStack.EMPTY;
+        pendingBedrock = tag.contains(TAG_PENDING_BEDROCK, Tag.TAG_COMPOUND)
+                ? ItemStack.of(tag.getCompound(TAG_PENDING_BEDROCK)) : ItemStack.EMPTY;
         if (tag.contains(TAG_ITEMS, Tag.TAG_COMPOUND)) {
             HbmInventoryMenuHelper.loadLegacyOrForgeItemsCompound(tag, TAG_ITEMS, items);
         } else {
@@ -1028,7 +1049,7 @@ public class ExcavatorBlockEntity extends HbmEnergyAndFluidBlockEntity
         enableSilkTouch = tag.getBoolean(TAG_SILK);
         operational = false;
         targetDepth = tag.getInt(TAG_TARGET_DEPTH);
-        ticksWorked = 0;
+        resetWork();
         chuteTimer = 0;
         if (tag.contains("p")) {
             setPower(tag.getLong("p"));
@@ -1036,12 +1057,16 @@ public class ExcavatorBlockEntity extends HbmEnergyAndFluidBlockEntity
         updateUpgrades();
     }
 
+    private static boolean isBedrockDeposit(BlockState state) {
+        return state.is(ModBlocks.ORE_BEDROCK.get()) || state.is(ModBlocks.ORE_BEDROCK_COLTAN.get());
+    }
+
     private static boolean hasBedrockDepositInBottomDrillArea(ServerLevel level, BlockPos center, int radius) {
         int y = level.getMinBuildHeight();
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         for (int x = center.getX() - radius; x <= center.getX() + radius; x++) {
             for (int z = center.getZ() - radius; z <= center.getZ() + radius; z++) {
-                BlockState bottom = level.getBlockState(new BlockPos(x, y, z));
-                if (bottom.is(ModBlocks.ORE_BEDROCK.get()) || bottom.is(ModBlocks.ORE_BEDROCK_COLTAN.get())) {
+                if (isBedrockDeposit(level.getBlockState(cursor.set(x, y, z)))) {
                     return true;
                 }
             }

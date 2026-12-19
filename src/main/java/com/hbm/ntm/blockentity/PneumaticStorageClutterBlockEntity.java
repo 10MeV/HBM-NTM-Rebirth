@@ -341,10 +341,11 @@ public class PneumaticStorageClutterBlockEntity extends HbmFluidNetworkBlockEnti
     protected com.hbm.ntm.fluid.ForgeFluidHandlerAdapter createFluidHandlerAdapter(
             @Nullable Direction side, com.hbm.ntm.fluid.HbmFluidSideMode mode) {
         if (mode == null || mode == com.hbm.ntm.fluid.HbmFluidSideMode.NONE) return null;
+        var live = fluidHandlerLifetime();
         return new com.hbm.ntm.fluid.ForgeFluidHandlerAdapter(getInputTanks(side), getOutputTanks(side),
                 getInputPressure(side), mode.canFill(), mode.canDrain(), this::onFluidContentsChanged) {
-            @Override protected boolean canFillNow() { return !isRemoved() && super.canFillNow(); }
-            @Override protected boolean canDrainNow() { return !isRemoved() && super.canDrainNow(); }
+            @Override protected boolean canFillNow() { return live.getAsBoolean() && !isRemoved() && super.canFillNow(); }
+            @Override protected boolean canDrainNow() { return live.getAsBoolean() && !isRemoved() && super.canDrainNow(); }
         };
     }
 

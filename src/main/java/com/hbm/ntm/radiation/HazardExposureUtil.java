@@ -24,14 +24,14 @@ public final class HazardExposureUtil {
     private static final int BLINDNESS_REFRESH_INTERVAL = 20;
 
     public static void updatePlayerInventory(Player player) {
-        HazardExposureContext context = HazardExposureContext.of(player);
+        HazardExposureContext context = new HazardExposureContext();
         applyInventoryHazards(player, player.getInventory().items, context);
         applyInventoryHazards(player, player.getInventory().armor, context);
         applyInventoryHazards(player, player.getInventory().offhand, context);
     }
 
     public static void updateLivingInventory(LivingEntity entity) {
-        HazardExposureContext context = HazardExposureContext.of(entity);
+        HazardExposureContext context = new HazardExposureContext();
         applyEquippedHazards(entity, entity.getItemBySlot(EquipmentSlot.MAINHAND), context);
         applyEquippedHazards(entity, entity.getItemBySlot(EquipmentSlot.FEET), context);
         applyEquippedHazards(entity, entity.getItemBySlot(EquipmentSlot.LEGS), context);
@@ -46,18 +46,20 @@ public final class HazardExposureUtil {
         }
 
         boolean applied = false;
-        for (HazardEntry entry : HazardRegistry.getHazards(stack)) {
+        var entries = HazardRegistry.getHazards(stack);
+        for (int i = 0; i < entries.size(); i++) {
+            HazardEntry entry = entries.get(i);
             applied |= applyDroppedHazard(itemEntity, entry.type(), entry.modifiedLevel(stack, null));
         }
         return applied;
     }
 
     public static void applyHazards(LivingEntity entity, ItemStack stack) {
-        replaceCarriedStack(entity, stack, applyEquippedHazards(entity, stack, HazardExposureContext.of(entity)));
+        replaceCarriedStack(entity, stack, applyEquippedHazards(entity, stack, new HazardExposureContext()));
     }
 
     public static void applyHazard(LivingEntity entity, ItemStack stack, HazardType type, float level) {
-        applyHazard(entity, stack, type, level, HazardExposureContext.of(entity));
+        applyHazard(entity, stack, type, level, new HazardExposureContext());
     }
 
     private static void applyInventoryHazards(LivingEntity entity, java.util.List<ItemStack> stacks, HazardExposureContext context) {
@@ -79,7 +81,9 @@ public final class HazardExposureUtil {
         }
 
         ItemStack updated = stack;
-        for (HazardEntry entry : HazardRegistry.getHazards(stack)) {
+        var entries = HazardRegistry.getHazards(stack);
+        for (int i = 0; i < entries.size(); i++) {
+            HazardEntry entry = entries.get(i);
             float level = entry.modifiedLevel(stack, entity);
             if (entry.type() == HazardType.CLEANROOM_SENSITIVE) {
                 if (entity instanceof Player && entity.level() instanceof ServerLevel && level > 0 && !context.isClean(entity)) updated = scrapped(stack, level);
@@ -106,7 +110,7 @@ public final class HazardExposureUtil {
                     return;
                 }
                 float rad = level * stack.getCount() / 20.0F;
-                if (context.hasReacher()) {
+                if (context.hasReacher(entity)) {
                     rad = (float) HbmMathUtil.squirt(rad);
                 }
                 RadiationUtil.contaminate(entity, HazardType.RADIATION, RadiationUtil.ContaminationType.CREATIVE, rad);
@@ -116,7 +120,7 @@ public final class HazardExposureUtil {
             case COAL -> RadiationUtil.applyCoalDust(entity, (int) Math.min(level * stack.getCount(), 10.0F),
                     (int) level, Math.max(65 - stack.getCount(), 1));
             case HOT -> {
-                if (level > 0.0F && !context.hasReacher() && !entity.isInWaterOrRain()) {
+                if (level > 0.0F && !context.hasReacher(entity) && !entity.isInWaterOrRain()) {
                     entity.setSecondsOnFire((int) Math.ceil(level));
                 }
             }
@@ -166,8 +170,9 @@ public final class HazardExposureUtil {
         if (player.getOffhandItem().is(reacherItem)) {
             return true;
         }
-        for (ItemStack stack : player.getInventory().items) {
-            if (stack.is(reacherItem)) {
+        var items = player.getInventory().items;
+        for (int i = 0; i < items.size(); i++) {
+            if (items.get(i).is(reacherItem)) {
                 return true;
             }
         }
@@ -175,21 +180,20 @@ public final class HazardExposureUtil {
     }
 
     private static final class HazardExposureContext {
-        private final boolean hasReacher;
+        private Boolean reacher;
         private Boolean clean;
-        private HazardExposureContext(boolean hasReacher) { this.hasReacher = hasReacher; }
-        boolean hasReacher() { return hasReacher; }
+
+        // Only heat and ordinary radiation need the second inventory pass.
+        boolean hasReacher(LivingEntity entity) {
+            if (reacher == null) reacher = entity instanceof Player player && HazardExposureUtil.hasReacher(player);
+            return reacher;
+        }
+
         boolean isClean(LivingEntity entity) {
             // Lazy, once per inventory pass, never carried across ticks/topology changes.
             if (clean == null) clean = CleanroomEnvironment.isClean(entity.level(), entity.blockPosition())
                     || CleanroomEnvironment.isRevalidating(entity.level(), entity.blockPosition());
             return clean;
-        }
-        private static HazardExposureContext of(LivingEntity entity) {
-            if (!(entity instanceof Player player)) {
-                return new HazardExposureContext(false);
-            }
-            return new HazardExposureContext(HazardExposureUtil.hasReacher(player));
         }
     }
 

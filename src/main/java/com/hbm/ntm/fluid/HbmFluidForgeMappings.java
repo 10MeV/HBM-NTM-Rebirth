@@ -17,6 +17,9 @@ import net.minecraftforge.registries.ForgeRegistries;
 public final class HbmFluidForgeMappings {
     private static final Map<FluidType, Fluid> TO_FORGE = new IdentityHashMap<>();
     private static final Map<Fluid, FluidType> FROM_FORGE = new IdentityHashMap<>();
+    private static volatile Map<Fluid, FluidType> exportRequests;
+    private static int exportRevision;
+    private static final Map<FluidType, ExportTemplate> OFFERS = new IdentityHashMap<>();
     private static final List<TagAlias> TAG_ALIASES = new ArrayList<>();
 
     static {
@@ -40,6 +43,9 @@ public final class HbmFluidForgeMappings {
             return;
         }
         Fluid previous = TO_FORGE.put(hbmType, forgeFluid);
+        if (previous != forgeFluid) {
+            invalidateExports();
+        }
         if (previous != null && previous != forgeFluid && FROM_FORGE.get(previous) == hbmType) {
             FROM_FORGE.remove(previous);
         }
@@ -55,6 +61,9 @@ public final class HbmFluidForgeMappings {
 
     public static void unregister(FluidType hbmType) {
         Fluid forgeFluid = TO_FORGE.remove(hbmType);
+        if (forgeFluid != null) {
+            invalidateExports();
+        }
         if (forgeFluid != null && FROM_FORGE.get(forgeFluid) == hbmType) {
             FROM_FORGE.remove(forgeFluid);
         }
@@ -82,15 +91,38 @@ public final class HbmFluidForgeMappings {
     }
 
     public static FluidType fromForge(FluidStack stack) {
-        return inspectImportMapping(stack).hbmType();
+        // A typed HBM tank stores no per-stack NBT. Never discard a variant
+        // when importing, or supply untagged fluid for a tagged drain request.
+        return stack == null || stack.isEmpty() || stack.hasTag() ? HbmFluids.NONE : fromForge(stack.getFluid());
     }
 
     public static FluidType fromForge(Fluid fluid) {
-        return inspectImportMapping(fluid).hbmType();
+        if (fluid == null || fluid == Fluids.EMPTY) {
+            return HbmFluids.NONE;
+        }
+        FluidType direct = FROM_FORGE.get(fluid);
+        if (direct != null) {
+            return direct;
+        }
+        TagAlias alias = findTagAlias(fluid);
+        return alias == null ? HbmFluids.NONE : alias.hbmType();
+    }
+
+    private static TagAlias findTagAlias(Fluid fluid) {
+        for (TagAlias alias : TAG_ALIASES) {
+            if (fluid.builtInRegistryHolder().is(alias.tag())) {
+                return alias;
+            }
+        }
+        return null;
     }
 
     public static ForgeImportMappingReport inspectImportMapping(FluidStack stack) {
         boolean stackPresent = stack != null && !stack.isEmpty();
+        if (stackPresent && stack.hasTag()) {
+            return new ForgeImportMappingReport(true, forgeFluidId(stack.getFluid()), stack.getAmount(),
+                    HbmFluids.NONE, MappingKind.NONE, null);
+        }
         return inspectImportMapping(stackPresent ? stack.getFluid() : Fluids.EMPTY,
                 stackPresent ? stack.getAmount() : 0, stackPresent);
     }
@@ -108,26 +140,42 @@ public final class HbmFluidForgeMappings {
             return new ForgeImportMappingReport(true, forgeFluidId(fluid), Math.max(0, amount),
                     direct, MappingKind.DIRECT, null);
         }
-        for (TagAlias alias : TAG_ALIASES) {
-            if (fluid.builtInRegistryHolder().is(alias.tag())) {
-                return new ForgeImportMappingReport(true, forgeFluidId(fluid), Math.max(0, amount),
-                        alias.hbmType(), MappingKind.TAG_ALIAS, alias.tag().location());
-            }
+        TagAlias alias = findTagAlias(fluid);
+        if (alias != null) {
+            return new ForgeImportMappingReport(true, forgeFluidId(fluid), Math.max(0, amount),
+                    alias.hbmType(), MappingKind.TAG_ALIAS, alias.tag().location());
         }
         return new ForgeImportMappingReport(true, forgeFluidId(fluid), Math.max(0, amount),
                 HbmFluids.NONE, MappingKind.NONE, null);
     }
 
     public static FluidType fromForgeExport(FluidStack stack) {
-        return inspectForgeExportMapping(stack).hbmType();
+        return stack == null || stack.isEmpty() || stack.hasTag() ? HbmFluids.NONE : fromForgeExport(stack.getFluid());
     }
 
     public static FluidType fromForgeExport(Fluid fluid) {
-        return inspectForgeExportMapping(fluid).hbmType();
+        if (fluid == null || fluid == Fluids.EMPTY) {
+            return HbmFluids.NONE;
+        }
+        Map<Fluid, FluidType> requests = exportRequests;
+        if (requests == null) {
+            // Only canonical exports may be drained. Preserve the original first
+            // match in case multiple HBM types share an export, without aliases.
+            requests = new IdentityHashMap<>();
+            for (Entry<FluidType, Fluid> entry : TO_FORGE.entrySet()) {
+                requests.putIfAbsent(entry.getValue(), entry.getKey());
+            }
+            exportRequests = requests;
+        }
+        return requests.getOrDefault(fluid, HbmFluids.NONE);
     }
 
     public static ForgeExportRequestMappingReport inspectForgeExportMapping(FluidStack stack) {
         boolean stackPresent = stack != null && !stack.isEmpty();
+        if (stackPresent && stack.hasTag()) {
+            return new ForgeExportRequestMappingReport(true, forgeFluidId(stack.getFluid()), stack.getAmount(),
+                    HbmFluids.NONE, MappingKind.NONE);
+        }
         return inspectForgeExportMapping(stackPresent ? stack.getFluid() : Fluids.EMPTY,
                 stackPresent ? stack.getAmount() : 0, stackPresent);
     }
@@ -140,18 +188,52 @@ public final class HbmFluidForgeMappings {
         if (fluid == null || fluid == Fluids.EMPTY) {
             return ForgeExportRequestMappingReport.empty(Math.max(0, amount));
         }
-        for (Entry<FluidType, Fluid> entry : TO_FORGE.entrySet()) {
-            if (entry.getValue() == fluid) {
-                return new ForgeExportRequestMappingReport(requestPresent, forgeFluidId(fluid),
-                        Math.max(0, amount), entry.getKey(), MappingKind.DIRECT);
-            }
+        FluidType type = fromForgeExport(fluid);
+        if (type != HbmFluids.NONE) {
+            return new ForgeExportRequestMappingReport(requestPresent, forgeFluidId(fluid),
+                    Math.max(0, amount), type, MappingKind.DIRECT);
         }
         return new ForgeExportRequestMappingReport(requestPresent, forgeFluidId(fluid),
                 Math.max(0, amount), HbmFluids.NONE, MappingKind.NONE);
     }
 
+    static ExportTemplate exportTemplate(FluidType type) {
+        ExportTemplate template = OFFERS.get(type);
+        if (template == null) {
+            Fluid fluid = TO_FORGE.get(type);
+            if (fluid != null) {
+                OFFERS.put(type, template = new ExportTemplate(fluid));
+            }
+        }
+        return template;
+    }
+
+    // FluidStack's public constructors resolve the same Forge registry key and holder
+    // on every call. Validate once per mapping. Only clone the private, untagged
+    // prototype (primitives and the registry holder), never a handler's mutable stack.
+    static final class ExportTemplate extends FluidStack implements Cloneable {
+        private ExportTemplate(Fluid fluid) {
+            super(fluid, 1);
+        }
+
+        ExportTemplate duplicate() {
+            try {
+                return (ExportTemplate) super.clone();
+            } catch (CloneNotSupportedException impossible) {
+                throw new AssertionError(impossible);
+            }
+        }
+
+        FluidStack offer(int amount) {
+            FluidStack result = duplicate();
+            result.setAmount(amount);
+            return result;
+        }
+    }
+
     public static FluidStack toForge(FluidType type, int amount) {
-        return inspectHbmExportMapping(type, amount).forgeStack();
+        Fluid fluid = TO_FORGE.get(type);
+        return fluid == null || amount <= 0 ? FluidStack.EMPTY : new FluidStack(fluid, amount);
     }
 
     public static HbmExportMappingReport inspectHbmExportMapping(FluidType type, int amount) {
@@ -178,8 +260,19 @@ public final class HbmFluidForgeMappings {
         registerDefaultTagAliases();
     }
 
+    static int exportRevision() {
+        return exportRevision;
+    }
+
+    private static void invalidateExports() {
+        OFFERS.clear();
+        exportRequests = null;
+        exportRevision++;
+    }
+
     private static void resetMappings() {
         TO_FORGE.clear();
+        invalidateExports();
         FROM_FORGE.clear();
         register(HbmFluids.WATER, Fluids.WATER);
         register(HbmFluids.LAVA, Fluids.LAVA);

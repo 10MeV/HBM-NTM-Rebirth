@@ -13,9 +13,11 @@ import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.sound.SemiconductorSound;
 import com.hbm.ntm.recipe.GenericMachineRecipe.Machine;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
+import com.hbm.ntm.util.MachineFluidCapability;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -65,7 +67,8 @@ public final class SemiconductorMachineBlockEntity extends HbmEnergyNetworkBlock
     private List<HbmEnergyUtil.EnergyPort> energyPorts = List.of();
     private List<HbmFluidUtil.FluidPort> fluidPorts = List.of();
     private LazyOptional<IItemHandler> itemCapability = LazyOptional.of(AutomationItems::new);
-    private LazyOptional<IFluidHandler> fluidCapability = LazyOptional.of(this::createFluidAdapter);
+    private final MachineFluidCapability fluidCapability =
+            new MachineFluidCapability(this::isEnergyLoaded, this::createFluidAdapter);
     private LazyOptional<net.minecraftforge.energy.IEnergyStorage> energyCapability = LazyOptional.of(() ->
             new ForgeEnergyAdapter(this, true, false));
 
@@ -294,16 +297,16 @@ public final class SemiconductorMachineBlockEntity extends HbmEnergyNetworkBlock
         if (!isEnergyLoaded()) return LazyOptional.empty();
         if (capability == ForgeCapabilities.ENERGY) return energyCapability.cast();
         if (capability == ForgeCapabilities.ITEM_HANDLER && items.getSlots() > 0) return itemCapability.cast();
-        if (capability == ForgeCapabilities.FLUID_HANDLER && !tanks.isEmpty()) return fluidCapability.cast();
+        if (capability == ForgeCapabilities.FLUID_HANDLER && !tanks.isEmpty()) return fluidCapability.view().cast();
         return LazyOptional.empty();
     }
-    private IFluidHandler createFluidAdapter() {
+    private IFluidHandler createFluidAdapter(BooleanSupplier available) {
         return new ForgeFluidHandlerAdapter(receivingTanks, sendingTanks, 0, true, !sendingTanks.isEmpty(), this::setChanged) {
-            @Override protected boolean canFillNow() { return isEnergyLoaded() && super.canFillNow(); }
+            @Override protected boolean canFillNow() { return available.getAsBoolean() && super.canFillNow(); }
             @Override protected boolean canFillTank(HbmFluidTank tank, FluidType type, int pressure) {
                 return feeds.fillable().contains(tank) && super.canFillTank(tank, type, pressure);
             }
-            @Override protected boolean canDrainNow() { return isEnergyLoaded() && super.canDrainNow(); }
+            @Override protected boolean canDrainNow() { return available.getAsBoolean() && super.canDrainNow(); }
         };
     }
 
@@ -390,7 +393,7 @@ public final class SemiconductorMachineBlockEntity extends HbmEnergyNetworkBlock
         super.reviveCaps();
         capabilitiesAvailable = true;
         itemCapability = LazyOptional.of(AutomationItems::new);
-        fluidCapability = LazyOptional.of(this::createFluidAdapter);
+        fluidCapability.revive();
         energyCapability = LazyOptional.of(() -> new ForgeEnergyAdapter(this, true, false));
     }
     @Override public void setRemoved() {

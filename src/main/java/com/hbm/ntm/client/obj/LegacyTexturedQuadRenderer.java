@@ -1,9 +1,11 @@
 package com.hbm.ntm.client.obj;
 
+import com.hbm.ntm.client.plume.PlumeOcclusion;
 import com.hbm.ntm.client.render.shader.HbmShaderCompatibilityDetector;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -135,7 +137,7 @@ public final class LegacyTexturedQuadRenderer {
                 normalZ, vertices)) {
             return;
         }
-        VertexConsumer consumer = buffer.getBuffer(renderMode(renderMode, vertices).renderType(texture));
+        VertexConsumer consumer = vertexAlphaConsumer(texture, buffer, renderMode(renderMode, vertices));
         emitQuad(consumer, poseStack.last(), normalX, normalY, normalZ, packedLight, packedOverlay, vertices);
     }
 
@@ -347,7 +349,12 @@ public final class LegacyTexturedQuadRenderer {
 
     public static VertexConsumer vertexAlphaConsumer(ResourceLocation texture, MultiBufferSource buffer,
             LegacyTexturedRenderMode renderMode) {
-        return buffer.getBuffer(renderMode.renderType(texture));
+        VertexConsumer consumer = buffer.getBuffer(renderMode.renderType(texture));
+        // Only observe direct writes. Prepared OBJ quads and presenter replays acquire their own consumers.
+        if (!PlumeOcclusion.accepts(renderMode) || texture.equals(ObjMachineModels.ASSEMBLY_FACTORY_SPARKS_TEXTURE)) {
+            return consumer;
+        }
+        return PlumeOcclusion.track(consumer, texture, renderMode, VertexFormat.Mode.QUADS);
     }
 
     public static void quadWithVertexAlpha(VertexConsumer consumer, PoseStack.Pose pose,
@@ -511,7 +518,7 @@ public final class LegacyTexturedQuadRenderer {
 
     public static VertexConsumer spriteAtlasConsumer(MultiBufferSource buffer,
             LegacyTexturedRenderMode renderMode, int alpha) {
-        return buffer.getBuffer(renderMode.withAlpha(clampAlpha(alpha)).renderType(InventoryMenu.BLOCK_ATLAS));
+        return vertexAlphaConsumer(InventoryMenu.BLOCK_ATLAS, buffer, renderMode.withAlpha(clampAlpha(alpha)));
     }
 
     public static void spritePixelQuadDirect(TextureAtlasSprite sprite, SpritePixelQuadSink sink,
@@ -585,7 +592,7 @@ public final class LegacyTexturedQuadRenderer {
                 normalY, normalZ, unitUv, vertices)) {
             return;
         }
-        VertexConsumer consumer = buffer.getBuffer(renderMode(renderMode, vertices).renderType(InventoryMenu.BLOCK_ATLAS));
+        VertexConsumer consumer = vertexAlphaConsumer(InventoryMenu.BLOCK_ATLAS, buffer, renderMode(renderMode, vertices));
         emitSpriteQuad(consumer, poseStack.last(), sprite, normalX, normalY, normalZ, unitUv, packedLight,
                 packedOverlay, vertices);
     }
@@ -610,8 +617,7 @@ public final class LegacyTexturedQuadRenderer {
                 rgb, resolvedAlpha)) {
             return;
         }
-        VertexConsumer consumer = buffer.getBuffer(renderMode.withAlpha(resolvedAlpha)
-                .renderType(InventoryMenu.BLOCK_ATLAS));
+        VertexConsumer consumer = spriteAtlasConsumer(buffer, renderMode, resolvedAlpha);
         PoseStack.Pose pose = poseStack.last();
         emitPrimitiveSpriteQuad(consumer, pose, sprite, normalX, normalY, normalZ, unitUv, packedLight,
                 resolvedOverlay,
@@ -742,7 +748,7 @@ public final class LegacyTexturedQuadRenderer {
 
         private VertexConsumer consumer() {
             if (consumer == null) {
-                consumer = buffer.getBuffer(renderMode.withAlpha(alpha).renderType(InventoryMenu.BLOCK_ATLAS));
+                consumer = spriteAtlasConsumer(buffer, renderMode, alpha);
             }
             return consumer;
         }
@@ -795,7 +801,7 @@ public final class LegacyTexturedQuadRenderer {
 
         private VertexConsumer consumer() {
             if (consumer == null) {
-                consumer = buffer.getBuffer(renderMode.withAlpha(alpha).renderType(texture));
+                consumer = vertexAlphaConsumer(texture, buffer, renderMode.withAlpha(alpha));
             }
             return consumer;
         }

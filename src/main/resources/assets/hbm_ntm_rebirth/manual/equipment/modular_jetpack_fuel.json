@@ -1,0 +1,30 @@
+{
+  "name": "Modular Jetpack Fuel",
+  "icon": [
+    "hbm_ntm_rebirth:jetpack_part_tank_jetfuel",
+    1,
+    0
+  ],
+  "trigger": [
+    [
+      "hbm_ntm_rebirth:jetpack_part_tank_coalgas"
+    ],
+    [
+      "hbm_ntm_rebirth:jetpack_part_tank_kerosene"
+    ],
+    [
+      "hbm_ntm_rebirth:jetpack_part_tank_jetfuel"
+    ],
+    [
+      "hbm_ntm_rebirth:jetpack_part_extension_tanks"
+    ]
+  ],
+  "title": {
+    "en_us": "Modular Jetpack: Fuel and Tanks",
+    "zh_cn": "模块化喷气背包：油箱与加油"
+  },
+  "content": {
+    "en_us": "[[Getting Started|Modular Jetpack]] / [[Fuel and Tanks|Modular Jetpack Fuel]] / [[Engines and Flight|Modular Jetpack Flight]] / [[Armed Wings|Modular Jetpack Weapons]]<br><br>Your main tank determines the fuel type, base capacity and speed multiplier. Only one main tank can be fitted at a time.<br><br><item:hbm_ntm_rebirth:jetpack_part_tank_coalgas><br>Coal Gasoline. Capacity: 2,000 mB. Speed multiplier: 75%.<br><br><item:hbm_ntm_rebirth:jetpack_part_tank_kerosene><br>Kerosene. Capacity: 4,000 mB. Speed multiplier: 100%.<br><br><item:hbm_ntm_rebirth:jetpack_part_tank_jetfuel><br>Jet Fuel. Capacity: 8,000 mB. Speed multiplier: 125%.<br><br><item:hbm_ntm_rebirth:jetpack_part_extension_tanks><br>Install a main tank first. Extension tanks add 12,000 mB, bringing the three tank options to 14,000, 16,000 and 20,000 mB. They hold the same fuel as the main tank and do not form a separate fuel supply.<br><br>Refueling:<br>1. Fit a main tank while wearing the pack. Prepare an HBM fluid tank containing the matching fuel.<br>2. Take off the pack. If it is attached to a chestplate, remove the pack at an Armor Modification Table first.<br>3. Put the pack in the fluid tank’s item-filling input slot, let the tank fill it, then collect it from the matching output slot. Use the slots that fill items from the tank, rather than those that drain items into it.<br>4. Check the fuel type and amount in the tooltip, then equip the pack again or refit it to your chestplate. Filling stops if no main tank is fitted, the fuel is wrong, or the pack is full.<br><br>Replacing the main tank or stripping the pack discards all remaining fuel. Recheck it before flying. The pack accepts fuel but cannot drain its contents back into a tank.<br><br>At full throttle, the twin thrusters use 0.5 mB per tick and the large thruster uses 2.5 mB per tick. Lower throttle reduces consumption. There are normally 20 ticks per second. Hover modes can still burn fuel to brake after you release jump. [[Unpowered Glide|Modular Jetpack Flight]] uses no fuel.",
+    "zh_cn": "[[入门与组装|Modular Jetpack]] / [[油箱与加油|Modular Jetpack Fuel]] / [[推进器与飞行|Modular Jetpack Flight]] / [[武装机翼|Modular Jetpack Weapons]]<br><br>主油箱决定燃料种类、基础容量和速度倍率。三种主油箱只能安装一种，先选油箱，再准备对应燃料。<br><br><item:hbm_ntm_rebirth:jetpack_part_tank_coalgas><br>使用煤汽油，容量 2,000 mB，速度倍率 75%。<br><br><item:hbm_ntm_rebirth:jetpack_part_tank_kerosene><br>使用煤油，容量 4,000 mB，速度倍率 100%。<br><br><item:hbm_ntm_rebirth:jetpack_part_tank_jetfuel><br>使用喷气燃料，容量 8,000 mB，速度倍率 125%。<br><br><item:hbm_ntm_rebirth:jetpack_part_extension_tanks><br>先装主油箱才能安装副油箱。副油箱额外增加 12,000 mB 容量，因此三种组合的总容量分别为 14,000、16,000 和 20,000 mB。副油箱使用主油箱对应的燃料，不是另一个独立燃料槽。<br><br>加油步骤：<br>1. 在穿戴的背包上装好主油箱，准备装有对应燃料的 HBM 储罐。<br>2. 取下背包；若装在胸甲上，先用护甲改装台取出背包。<br>3. 把背包放进储罐的物品加注输入槽，让储罐向背包注油，再从对应输出槽取回。不要放进“从物品向储罐卸液”的槽位。<br>4. 确认物品提示中的燃料种类与油量，再重新穿戴或装回胸甲。未安装主油箱、燃料不匹配或已经装满时，都不会继续加注。<br><br>更换主油箱和拆解背包都会清空原有燃料；飞行前请重新检查。背包只接受加注，不能把剩余燃料抽回储罐。<br><br>全油门下，双推进器每刻消耗 0.5 mB，大型推进器每刻消耗 2.5 mB；降低油门也会降低耗油量。每秒通常为 20 刻。悬停模式松开跳跃键后仍可能为制动消耗燃料。[[无动力滑翔|Modular Jetpack Flight]]不消耗燃料。"
+  }
+}

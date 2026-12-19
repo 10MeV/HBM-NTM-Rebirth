@@ -74,6 +74,17 @@ public class FluidPipeAnchorBlockEntity extends FluidPipeBlockEntity {
         return super.canConnectFluid(type, side) && side == FluidPipeAnchorBlock.attachedSide(getBlockState());
     }
 
+    @Override
+    public void setBlockState(BlockState state) {
+        Direction previous = FluidPipeAnchorBlock.attachedSide(getBlockState());
+        super.setBlockState(state);
+        // A rotation changes only the physical endpoint. Keep the remote links
+        // while retiring the old face and its reciprocal Forge capability.
+        if (previous != FluidPipeAnchorBlock.attachedSide(state) && !isRemoved() && getFluidType() != HbmFluids.NONE) {
+            refreshFluidNode();
+        }
+    }
+
     public Set<BlockPos> getRemoteConnections() {
         return Set.copyOf(remoteConnections);
     }

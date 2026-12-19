@@ -9,7 +9,6 @@ import com.hbm.ntm.energy.HbmEnergyUtil;
 import com.hbm.ntm.energy.HbmEnergyUtil.EnergyPort;
 import com.hbm.ntm.energy.HbmLoadedEnergy;
 import com.hbm.ntm.fluid.FluidType;
-import com.hbm.ntm.fluid.ForgeRecipeFluidHandlerAdapter;
 import com.hbm.ntm.fluid.HbmFluidPortSubscriptionTracker;
 import com.hbm.ntm.fluid.HbmFluidTank;
 import com.hbm.ntm.fluid.HbmFluidTankSet.TankTransferReport;
@@ -22,6 +21,7 @@ import com.hbm.ntm.multiblock.LegacyProxyDelegateProvider;
 import com.hbm.ntm.network.HbmLegacyLoadedTile;
 import com.hbm.ntm.network.HbmLegacyLoadedTileState;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
+import com.hbm.ntm.util.MachineFluidCapability;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
@@ -43,7 +43,6 @@ import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.common.capabilities.ICapabilityProvider;
 import net.minecraftforge.common.util.LazyOptional;
 import net.minecraftforge.energy.IEnergyStorage;
-import net.minecraftforge.fluids.capability.IFluidHandler;
 import net.minecraftforge.items.IItemHandler;
 import net.minecraftforge.items.ItemStackHandler;
 import org.jetbrains.annotations.NotNull;
@@ -77,7 +76,7 @@ public abstract class PABlockEntity extends BlockEntity implements MenuProvider,
     protected final ItemStackHandler items;
     private final LazyOptional<IItemHandler> coreItemHandler;
     private final LazyOptional<IEnergyStorage> energyHandler;
-    private final LazyOptional<IFluidHandler> fluidHandler;
+    private final MachineFluidCapability fluidHandler;
     private final Map<BlockPos, PaProxyProvider> proxyDelegates = new HashMap<>();
     private final HbmFluidPortSubscriptionTracker fluidPortSubscriptions = new HbmFluidPortSubscriptionTracker();
     protected float temperature = KELVIN + 20.0F;
@@ -110,8 +109,8 @@ public abstract class PABlockEntity extends BlockEntity implements MenuProvider,
         };
         this.coreItemHandler = LazyOptional.of(this::createCoreItemHandler);
         this.energyHandler = LazyOptional.of(() -> new ForgeEnergyAdapter(this, true, false));
-        this.fluidHandler = LazyOptional.of(() -> ForgeRecipeFluidHandlerAdapter.create(
-                List.of(coldCoolant), List.of(hotCoolant), 0, this::onFluidChanged, this::isLoaded));
+        this.fluidHandler = MachineFluidCapability.recipe(List.of(coldCoolant), List.of(hotCoolant),
+                this::onFluidChanged, this::isLoaded);
     }
 
     @Nullable
@@ -558,6 +557,12 @@ public abstract class PABlockEntity extends BlockEntity implements MenuProvider,
     }
 
     @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        fluidHandler.revive();
+    }
+
+    @Override
     public void invalidateCaps() {
         super.invalidateCaps();
         coreItemHandler.invalidate();
@@ -586,7 +591,7 @@ public abstract class PABlockEntity extends BlockEntity implements MenuProvider,
             return energyHandler.cast();
         }
         if (capability == ForgeCapabilities.FLUID_HANDLER) {
-            return fluidHandler.cast();
+            return fluidHandler.view().cast();
         }
         return super.getCapability(capability, side);
     }

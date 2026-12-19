@@ -1624,7 +1624,7 @@ public final class SteamPowerIoGameTests {
         var pos = helper.absolutePos(new BlockPos(278000, 150, 130000)); level.getChunkAt(pos); level.setBlock(pos, ModBlocks.MACHINE_COMBUSTION_ENGINE.get().defaultBlockState(), Block.UPDATE_ALL); var host = (CombustionEngineBlockEntity) level.getBlockEntity(pos);
         try {
             for (int piston = 0; piston < 4; piston++) for (int grade = 0; grade < 5; grade++) {
-                var seed = host.saveWithoutMetadata(); seed.putInt("tenth", 0); host.load(seed); host.getItems().setStackInSlot(2, new ItemStack(ModItems.PISTON_SET_ITEMS.get(piston + 1).get())); host.getTank().setTankType(fuels.get(grade)); host.getTank().setFill(7); host.setPower(0); host.setThrottle(3); if (!host.isOn()) host.toggleOn(); CombustionEngineBlockEntity.serverTick(level, pos, host.getBlockState(), host); double efficiency = efficiencies[piston][grade]; long expected = efficiency <= 0 ? 0 : Math.round(6 * (fuels.get(grade).getTrait(com.hbm.ntm.fluid.trait.CombustibleFluidTrait.class).getCombustionEnergyPerBucket() / 10000.0D) * efficiency); equal(Math.min(host.getMaxPower(), expected), host.getPower(), "source exact piston/grade production matrix " + piston + "/" + grade); equal(efficiency > 0 ? 6 : 7, host.getTank().getFill(), "source whole mB quotient after fractional debit"); equal(efficiency > 0 ? 4 : 0, host.saveWithoutMetadata().getInt("tenth"), "source remaining tenths exact"); equal(efficiency > 0 ? 6 : 0, host.getFuelUsedTenths(), "zero-efficiency source pair never consumes fuel");
+                var seed = host.saveWithoutMetadata(); seed.putInt("tenth", 0); host.load(seed); host.getItems().setStackInSlot(2, new ItemStack(ModItems.PISTON_SET_VARIANTS.get(piston).get())); host.getTank().setTankType(fuels.get(grade)); host.getTank().setFill(7); host.setPower(0); host.setThrottle(3); if (!host.isOn()) host.toggleOn(); CombustionEngineBlockEntity.serverTick(level, pos, host.getBlockState(), host); double efficiency = efficiencies[piston][grade]; long expected = efficiency <= 0 ? 0 : Math.round(6 * (fuels.get(grade).getTrait(com.hbm.ntm.fluid.trait.CombustibleFluidTrait.class).getCombustionEnergyPerBucket() / 10000.0D) * efficiency); equal(Math.min(host.getMaxPower(), expected), host.getPower(), "source exact piston/grade production matrix " + piston + "/" + grade); equal(efficiency > 0 ? 6 : 7, host.getTank().getFill(), "source whole mB quotient after fractional debit"); equal(efficiency > 0 ? 4 : 0, host.saveWithoutMetadata().getInt("tenth"), "source remaining tenths exact"); equal(efficiency > 0 ? 6 : 0, host.getFuelUsedTenths(), "zero-efficiency source pair never consumes fuel");
             }
             var seed = host.saveWithoutMetadata(); seed.putInt("tenth", 0); host.load(seed); host.getItems().setStackInSlot(2, new ItemStack(ModItems.PISTON_SET_STEEL.get())); host.getTank().setTankType(HbmFluids.DIESEL); host.getTank().setFill(1); host.setThrottle(1); host.setPower(0); CombustionEngineBlockEntity.serverTick(level, pos, host.getBlockState(), host); equal(0, host.getTank().getFill(), "source one mB minus two tenths stores quotient0"); equal(8, host.saveWithoutMetadata().getInt("tenth"), "source remainder8 tenths persists"); long first = host.getPower(); CombustionEngineBlockEntity.serverTick(level, pos, host.getBlockState(), host); equal(first, host.getPower(), "source empty tank gate deliberately pauses stranded tenths until new whole fuel arrives"); equal(8, host.saveWithoutMetadata().getInt("tenth"), "source empty tank cannot silently consume stranded remainder"); host.getTank().setFill(1); CombustionEngineBlockEntity.serverTick(level, pos, host.getBlockState(), host); equal(1, host.getTank().getFill(), "source new fuel joins8tenths then uses2 keeping quotient1"); equal(6, host.saveWithoutMetadata().getInt("tenth"), "source replenished remainder exact6");
             com.hbm.ntm.api.redstoneoverradio.ROR.run(host, "setThrottle!100"); equal(30, host.getThrottle(), "source exposed throttle max30"); com.hbm.ntm.api.redstoneoverradio.ROR.run(host, "setThrottle!-1"); equal(0, host.getThrottle(), "source exposed throttle min0"); com.hbm.ntm.api.redstoneoverradio.ROR.run(host, "setThrottle!invalid"); equal(0, host.getThrottle(), "malformed throttle cannot change control"); host.handleLegacyButton(player, 3, CombustionEngineBlockEntity.CONTROL_THROTTLE); equal(3, host.getThrottle(), "actual source button reaches throttle"); com.hbm.ntm.api.redstoneoverradio.ROR.run(host, "setState!0"); check(!host.isOn(), "source ROR can switch off"); int before = host.getTank().getFill(); CombustionEngineBlockEntity.serverTick(level, pos, host.getBlockState(), host); equal(before, host.getTank().getFill(), "off combustion keeps passive stored fuel");
@@ -1820,7 +1820,13 @@ public final class SteamPowerIoGameTests {
                 host.setFluidType(HbmFluids.WATER); player.setShiftKeyDown(true); block.use(host.getBlockState(), level, pos, player, net.minecraft.world.InteractionHand.MAIN_HAND, hit); check(host.getFluidType() == HbmFluids.GAS && buddy.getFluidType() == HbmFluids.GAS, "source sneak identifier traverses connected old fluid group: " + block);
                 player.setShiftKeyDown(false); FluidIdentifierItem.setType(id, HbmFluids.WATER, true); com.hbm.ntm.network.HbmServerKeybinds.setPressed(player, com.hbm.ntm.network.HbmKeybind.TOOL_ALT, true); block.use(host.getBlockState(), level, pos, player, net.minecraft.world.InteractionHand.MAIN_HAND, hit); check(host.getFluidType() == HbmFluids.GAS && FluidIdentifierItem.getType(id, true) == HbmFluids.GAS, "source ALT samples present pipe type into identifier instead of modifying pipe"); com.hbm.ntm.network.HbmServerKeybinds.setPressed(player, com.hbm.ntm.network.HbmKeybind.TOOL_ALT, false);
                 check(!(host instanceof net.minecraft.world.MenuProvider), "source typed pipe controls do not create physical inventory menus");
-                if (host instanceof FluidCounterValveBlockEntity counter) { counter.runRORFunction(com.hbm.ntm.api.redstoneoverradio.ROR.function("setState"), new String[]{"1"}); check(counter.isOpen(), "source actual ROR valve toggle active"); counter.runRORFunction(com.hbm.ntm.api.redstoneoverradio.ROR.function("reset"), new String[0]); equal(0, counter.getCounter(), "source actual ROR reset"); }
+                if (host instanceof FluidCounterValveBlockEntity counter) {
+                    // ROR.run parses the user's command and lowercases the dispatched function name.
+                    com.hbm.ntm.api.redstoneoverradio.ROR.run(counter, "setState!1");
+                    check(counter.isOpen() && counter.getFluidNode() != null, "source actual ROR valve toggle active");
+                    com.hbm.ntm.api.redstoneoverradio.ROR.run(counter, "reset");
+                    equal(0, counter.getCounter(), "source actual ROR reset");
+                }
                 if (host instanceof PaintableDuctBlockEntity paint) {
                     paint.setPaintedState(net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3); var settings = host.getFluidSettings(); var copy = new FluidDuctPaintableBlockEntity(pos, host.getBlockState()); check(copy.pasteFluidSettings(settings, 0, player, false), "source copy settings carries paint plus selected fluid"); equal(3, copy.getPaintedMeta(), "source copied paint meta"); check(copy.getFluidType() == HbmFluids.GAS && copy.getPaintedState().is(net.minecraft.world.level.block.Blocks.STONE), "source copied type and paint independent");
                 }
@@ -1896,8 +1902,10 @@ public final class SteamPowerIoGameTests {
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "boilerActualIdentifierAndPacketOrder")
     public static void bothHeatBoilerProfilesUseActualIdentifierAndSourcePreConversionPacketFields(GameTestHelper helper) {
-        var level = helper.getLevel(); var player = FakePlayerFactory.getMinecraft(level); int index = 0; boolean original = BoilerConfig.canExplode(); BoilerConfig.CAN_EXPLODE.set(false);
-        try {
+        var level = helper.getLevel(); var player = FakePlayerFactory.getMinecraft(level); int index = 0;
+        try (var config = new CommonConfigScope()) {
+            BoilerConfig.CAN_EXPLODE.set(false);
+            check(!BoilerConfig.canExplode(), "packet test disables bursting in its in-memory config");
             for (var block : List.of(ModBlocks.MACHINE_BOILER.get(), ModBlocks.MACHINE_INDUSTRIAL_BOILER.get())) {
                 var pos = helper.absolutePos(new BlockPos(250000 + index++ * 64, 150, 130000)); level.getChunkAt(pos); level.setBlock(pos, block.defaultBlockState(), Block.UPDATE_ALL); var host = (BoilerBlockEntity) level.getBlockEntity(pos); var hit = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(pos), Direction.UP, pos, false);
                 var identifier = new ItemStack(ModItems.FLUID_IDENTIFIER_MULTI.get()); FluidIdentifierItem.setType(identifier, HbmFluids.OIL, true); player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, identifier); player.setShiftKeyDown(false); check(block.use(host.getBlockState(), level, pos, player, net.minecraft.world.InteractionHand.MAIN_HAND, hit).consumesAction(), "source actual identifier use selects boiler feed"); check(host.getFeedTank().getTankType() == HbmFluids.OIL, "actual oil identifier reaches core selected feed");
@@ -1908,7 +1916,7 @@ public final class SteamPowerIoGameTests {
                 check("0".equals(host.provideRORValue(com.hbm.ntm.api.redstoneoverradio.ROR.value("input"))) && "300".equals(host.provideRORValue(com.hbm.ntm.api.redstoneoverradio.ROR.value("output"))), "source ROR reads current authoritative tanks independently from visual packet phase");
                 for (var tank : host.getAllTanks()) tank.setFill(0); level.removeBlock(pos, false);
             }
-        } finally { BoilerConfig.CAN_EXPLODE.set(original); player.setShiftKeyDown(false); player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY); }
+        } finally { player.setShiftKeyDown(false); player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY); }
         helper.succeed();
     }
 
@@ -1952,15 +1960,15 @@ public final class SteamPowerIoGameTests {
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "boilerFiniteBurstPersistenceAndRecovery")
     public static void boilerBurstRemovesOnlyNineteenSourceCellsKeepsCoreAndPersistsDamageUntilReplacement(GameTestHelper helper) {
-        var level = helper.getLevel(); var pos = helper.absolutePos(new BlockPos(247000, 150, 130000)); for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) level.getChunkAt(pos.offset(x * 16, 0, z * 16)); var block = ModBlocks.MACHINE_BOILER.get(); var state = block.defaultBlockState(); boolean original = BoilerConfig.canExplode();
+        var level = helper.getLevel(); var pos = helper.absolutePos(new BlockPos(247000, 150, 130000)); for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) level.getChunkAt(pos.offset(x * 16, 0, z * 16)); var block = ModBlocks.MACHINE_BOILER.get(); var state = block.defaultBlockState();
         level.setBlock(pos, state, Block.UPDATE_ALL); ((com.hbm.ntm.multiblock.LegacyMultiblockPlaceable) block).completeDirectMultiblockPlacement(level, pos, state, null, new ItemStack(block)); var host = (BoilerBlockEntity) level.getBlockEntity(pos); var layout = ((com.hbm.ntm.multiblock.MultiblockCoreBlock) block).getMultiblockLayout(state, level, pos); check(com.hbm.ntm.multiblock.MultiblockHelper.isLayoutComplete(level, pos, layout), "source complete boiler before blocked-output burst"); var outside = pos.offset(2, 2, 0); level.setBlock(outside, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
-        try {
+        try (var config = new CommonConfigScope()) {
             host.getFeedTank().setFill(1); host.getSteamTank().setFill(host.getSteamTank().getMaxFill() - 99); BoilerConfig.CAN_EXPLODE.set(true); BoilerBlockEntity.serverTick(level, pos, host.getBlockState(), host); check(host.hasExploded() && level.getBlockEntity(pos) == host && !host.isRemoved(), "source burst retains live original core to render damaged state"); check(level.getBlockState(pos.above()).isAir(), "source axial cell above is explicitly removed"); for (int x = -1; x <= 1; x++) for (int y = 2; y <= 3; y++) for (int z = -1; z <= 1; z++) check(level.getBlockState(pos.offset(x, y, z)).isAir(), "source exact3x2x3 upper cells removed"); check(level.getBlockState(outside).is(net.minecraft.world.level.block.Blocks.STONE), "source entity-only VNT has no allocator and does not destroy outside listed cells");
             int feed = host.getFeedTank().getFill(), steam = host.getSteamTank().getFill(), heat = host.getHeat(); BoilerBlockEntity.serverTick(level, pos, host.getBlockState(), host); equal(feed, host.getFeedTank().getFill(), "damaged next source tick cannot process remaining feed"); equal(steam, host.getSteamTank().getFill(), "damaged next tick cannot export or manufacture steam"); equal(heat, host.getHeat(), "damaged next tick does not pull heat");
             var client = new BoilerBlockEntity(pos, host.getBlockState()); client.handleUpdateTag(host.getUpdateTag()); check(client.hasExploded(), "damaged chunk snapshot reaches fresh client"); var wire = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer()); host.serializeLegacyBufPacket(wire); equal(1, wire.readableBytes(), "damaged legacy packet has exactly exploded guard byte without stale normal payload"); client.deserializeLegacyBufPacket(wire); wire.release(); check(client.hasExploded(), "damaged binary guard reaches client");
             var fresh = new BoilerBlockEntity(pos, host.getBlockState()); fresh.load(host.saveWithoutMetadata()); check(fresh.hasExploded(), "source damage survives fresh disk and cannot be cured by reload"); equal(feed, fresh.getFeedTank().getFill(), "damage disk preserves source stored feed"); equal(steam, fresh.getSteamTank().getFill(), "damage disk preserves source stored steam");
             level.removeBlock(pos, false); level.setBlock(pos, state, Block.UPDATE_ALL); ((com.hbm.ntm.multiblock.LegacyMultiblockPlaceable) block).completeDirectMultiblockPlacement(level, pos, state, null, new ItemStack(block)); var renewed = (BoilerBlockEntity) level.getBlockEntity(pos); check(renewed != host && !renewed.hasExploded(), "actual replacement recovers source clean boiler instead of reviving old authority"); check(com.hbm.ntm.multiblock.MultiblockHelper.isLayoutComplete(level, pos, layout), "actual replacement reconstructs complete source boiler"); renewed.getFeedTank().setFill(1); renewed.addHeat(10000); BoilerBlockEntity.serverTick(level, pos, renewed.getBlockState(), renewed); check(renewed.getSteamTank().getFill() > 0 && renewed.getFeedTank().getFill() == 0, "replacement resumes normal exact water boiling");
-        } finally { BoilerConfig.CAN_EXPLODE.set(original); if (level.getBlockEntity(pos) instanceof BoilerBlockEntity live) for (var tank : live.getAllTanks()) tank.setFill(0); level.removeBlock(pos, false); level.removeBlock(outside, false); }
+        } finally { if (level.getBlockEntity(pos) instanceof BoilerBlockEntity live) for (var tank : live.getAllTanks()) tank.setFill(0); level.removeBlock(pos, false); level.removeBlock(outside, false); }
         helper.succeed();
     }
 
@@ -2268,9 +2276,12 @@ public final class SteamPowerIoGameTests {
                 check(!disk.contains("node") && !disk.contains("net") && !host.getUpdateTag().contains("node"), "server-only network authority never serialized");
                 if (host instanceof FluidCounterValveBlockEntity counter) {
                     check("4294967313".equals(counter.provideRORValue(com.hbm.ntm.api.redstoneoverradio.ROR.value("value"))), "source ROR counter exposes exact long");
-                    counter.runRORFunction(com.hbm.ntm.api.redstoneoverradio.ROR.function("reset"), new String[0]); equal(0, counter.getCounter(), "source ROR reset clears persistent counter");
-                    counter.runRORFunction(com.hbm.ntm.api.redstoneoverradio.ROR.function("setState"), new String[]{"1"}); check(counter.isOpen(), "source ROR opens native node");
-                    counter.runRORFunction(com.hbm.ntm.api.redstoneoverradio.ROR.function("setState"), new String[]{"0"}); check(!counter.isOpen() && counter.getFluidNode() == null, "source ROR close releases node");
+                    com.hbm.ntm.api.redstoneoverradio.ROR.run(counter, "reset");
+                    equal(0, counter.getCounter(), "source ROR reset clears persistent counter");
+                    com.hbm.ntm.api.redstoneoverradio.ROR.run(counter, "setState!1");
+                    check(counter.isOpen() && counter.getFluidNode() != null, "source ROR opens native node");
+                    com.hbm.ntm.api.redstoneoverradio.ROR.run(counter, "setState!0");
+                    check(!counter.isOpen() && counter.getFluidNode() == null, "source ROR close releases node");
                 }
                 if (host instanceof PaintableDuctBlockEntity paint) {
                     paint.setPaintedState(null, 0); client.handleUpdateTag(host.getUpdateTag());
@@ -2949,7 +2960,20 @@ public final class SteamPowerIoGameTests {
     public static void threeFluidReactorsKeepCompleteFourYawProxyRolesAndRetiredTankAuthority(GameTestHelper helper) {
         var level=helper.getLevel();int index=0;
         for(var block:List.of(ModBlocks.REACTOR_ZIRNOX.get(),ModBlocks.WATZ.get(),ModBlocks.ICF.get()))for(var facing:Direction.Plane.HORIZONTAL){
-            var pos=helper.absolutePos(new BlockPos(97300+index++*64,200,110000));for(int x=-1;x<=1;x++)for(int z=-1;z<=1;z++)level.getChunkAt(pos.offset(x*16,0,z*16));var state=block.defaultBlockState();if(state.hasProperty(HorizontalMachineBlock.FACING))state=state.setValue(HorizontalMachineBlock.FACING,facing);level.setBlock(pos,state,Block.UPDATE_ALL);((com.hbm.ntm.multiblock.LegacyMultiblockPlaceable)block).completeDirectMultiblockPlacement(level,pos,state,null,new ItemStack(block));
+            // These positions are outside the cleared test structure. Keep the full layout above generated terrain.
+            var pos = helper.absolutePos(new BlockPos(97300 + index++ * 64, 0, 110000)).atY(level.getMaxBuildHeight() - 32);
+            for (int x = -1; x <= 1; x++) {
+                for (int z = -1; z <= 1; z++) {
+                    level.getChunkAt(pos.offset(x * 16, 0, z * 16));
+                }
+            }
+            var state = block.defaultBlockState();
+            if (state.hasProperty(HorizontalMachineBlock.FACING)) {
+                state = state.setValue(HorizontalMachineBlock.FACING, facing);
+            }
+            level.setBlock(pos, state, Block.UPDATE_ALL);
+            ((com.hbm.ntm.multiblock.LegacyMultiblockPlaceable) block)
+                    .completeDirectMultiblockPlacement(level, pos, state, null, new ItemStack(block));
             var host=(HbmFluidBlockEntity)level.getBlockEntity(pos);var layout=((com.hbm.ntm.multiblock.MultiblockCoreBlock)block).getMultiblockLayout(state,level,pos);check(com.hbm.ntm.multiblock.MultiblockHelper.isLayoutComplete(level,pos,layout),"actual complete source reactor layout: "+block+" facing="+facing+" problems="+com.hbm.ntm.multiblock.MultiblockHelper.findLayoutProblems(level,pos,layout));var targets=new ArrayList<net.minecraft.world.level.block.entity.BlockEntity>();targets.add(host);for(var offset:layout.checkOffsets())if(level.getBlockEntity(pos.offset(offset)) instanceof MultiblockDummyBlockEntity proxy&&proxy.getProxyMode().fluid())targets.add(proxy);check(targets.size()>1,"source reactor exposes actual fluid proxies");
             var receiver=(HbmStandardFluidReceiver)host;var sender=(HbmStandardFluidSender)host;var cached=new ArrayList<net.minecraftforge.fluids.capability.IFluidHandler>();
             try {
@@ -3327,8 +3351,8 @@ public final class SteamPowerIoGameTests {
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "steamBoilerFeedBounds")
     public static void heatBoilersKeepFirstHeatingStepFeedChangesAndSourceBlockedOutputBurstBoundary(GameTestHelper helper) {
-        var level=helper.getLevel();int index=0;boolean original=BoilerConfig.canExplode();
-        try {
+        var level=helper.getLevel();int index=0;
+        try (var config = new CommonConfigScope()) {
             for(var block:List.of(ModBlocks.MACHINE_BOILER.get(),ModBlocks.MACHINE_INDUSTRIAL_BOILER.get())) {
                 var pos=helper.absolutePos(new BlockPos(91400+index++*64,200,110000));level.getChunkAt(pos);level.setBlock(pos,block.defaultBlockState(),Block.UPDATE_ALL);
                 var host=(BoilerBlockEntity)level.getBlockEntity(pos);boolean industrial=block==ModBlocks.MACHINE_INDUSTRIAL_BOILER.get();
@@ -3346,13 +3370,17 @@ public final class SteamPowerIoGameTests {
                     host.setFeedTankType(HbmFluids.DIESEL);check(host.getFeedTank().getTankType()==type,"non-boiler identifier is rejected");
                 }
                 host.setFeedTankType(HbmFluids.WATER);host.getFeedTank().setFill(1);host.getSteamTank().setFill(host.getSteamTank().getMaxFill()-99);
-                BoilerConfig.CAN_EXPLODE.set(false);BoilerBlockEntity.serverTick(level,pos,host.getBlockState(),host);
+                BoilerConfig.CAN_EXPLODE.set(false);
+                check(!BoilerConfig.canExplode(),"blocked-output test disables bursting in its in-memory config");
+                BoilerBlockEntity.serverTick(level,pos,host.getBlockState(),host);
                 check(!host.hasExploded(),"disabled burst preserves basic boiler at sub-step output space");equal(1,host.getFeedTank().getFill(),"blocked output does not spend feed");
-                BoilerConfig.CAN_EXPLODE.set(true);BoilerBlockEntity.serverTick(level,pos,host.getBlockState(),host);
+                BoilerConfig.CAN_EXPLODE.set(true);
+                check(BoilerConfig.canExplode(),"blocked-output test enables bursting in its in-memory config");
+                BoilerBlockEntity.serverTick(level,pos,host.getBlockState(),host);
                 check(host.hasExploded()!=industrial,"only basic source boiler bursts when less than one output step fits");
                 host.getFeedTank().setFill(0);host.getSteamTank().setFill(0);level.removeBlock(pos,false);
             }
-        } finally {BoilerConfig.CAN_EXPLODE.set(original);}
+        }
         helper.succeed();
     }
 
@@ -3375,6 +3403,36 @@ public final class SteamPowerIoGameTests {
             level.removeBlock(pos,false);level.removeBlock(pos.below(),false);
         }
         helper.succeed();
+    }
+
+    /** Keep synchronous boiler overrides off the auto-saving file/watcher path. */
+    private static final class CommonConfigScope implements AutoCloseable {
+        private final com.electronwill.nightconfig.core.CommentedConfig previous;
+
+        private CommonConfigScope() {
+            var spec = com.hbm.ntm.config.HbmCommonConfig.SPEC;
+            try {
+                var field = net.minecraftforge.common.ForgeConfigSpec.class.getDeclaredField("childConfig");
+                field.setAccessible(true);
+                previous = (com.electronwill.nightconfig.core.CommentedConfig) field.get(spec);
+            } catch (ReflectiveOperationException exception) {
+                throw new AssertionError(exception);
+            }
+            spec.setConfig(copyConfig(previous));
+        }
+
+        @Override
+        public void close() {
+            com.hbm.ntm.config.HbmCommonConfig.SPEC.setConfig(previous);
+        }
+    }
+
+    private static com.electronwill.nightconfig.core.CommentedConfig copyConfig(
+            com.electronwill.nightconfig.core.UnmodifiableConfig source) {
+        var copy = com.electronwill.nightconfig.core.CommentedConfig.inMemory();
+        source.valueMap().forEach((key, value) -> copy.valueMap().put(key,
+                value instanceof com.electronwill.nightconfig.core.UnmodifiableConfig nested ? copyConfig(nested) : value));
+        return copy;
     }
 
     private static void pipe(ServerLevel level,BlockPos pos,FluidType type){level.getChunkAt(pos);level.setBlock(pos,ModBlocks.FLUID_DUCT_NEO.get().defaultBlockState(),Block.UPDATE_ALL);((FluidPipeBlockEntity)level.getBlockEntity(pos)).setFluidType(type);HbmFluidNodespace.rebuildChanged(level);}

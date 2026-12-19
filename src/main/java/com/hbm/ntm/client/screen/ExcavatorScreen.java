@@ -9,7 +9,6 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.player.Inventory;
 
 public class ExcavatorScreen extends AbstractContainerScreen<ExcavatorMenu> {
@@ -83,7 +82,7 @@ public class ExcavatorScreen extends AbstractContainerScreen<ExcavatorMenu> {
         if (height > 0) {
             graphics.blit(TEXTURE, leftPos + 220, topPos + 70 - height, 229, 156 - height, 16, height);
         }
-        if (menu.getPower() > menu.getConsumption()) {
+        if (menu.getConsumption() > 0 && menu.getPower() >= menu.getConsumption()) {
             graphics.blit(TEXTURE, leftPos + 224, topPos + 4, 239, 156, 9, 12);
         }
         if (!menu.hasDrillbit() && System.currentTimeMillis() % 1000L < 500L) {

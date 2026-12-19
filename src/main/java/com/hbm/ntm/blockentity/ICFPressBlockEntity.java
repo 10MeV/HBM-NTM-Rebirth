@@ -235,10 +235,11 @@ public class ICFPressBlockEntity extends HbmFluidNetworkBlockEntity
 
     @Override
     protected ForgeFluidHandlerAdapter createFluidHandlerAdapter(@Nullable Direction side, HbmFluidSideMode mode) {
+        var live = fluidHandlerLifetime();
         return new ForgeFluidHandlerAdapter(getReceivingTanks(), List.of(), getInputPressure(side), true, false,
                 this::onFluidContentsChanged) {
             @Override protected boolean canFillNow() {
-                return !isRemoved();
+                return live.getAsBoolean() && !isRemoved();
             }
 
             @Override protected boolean canFillTank(HbmFluidTank tank, FluidType type, int pressure) {

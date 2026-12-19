@@ -462,9 +462,9 @@ public class TurbineGasBlockEntity extends HbmEnergyAndFluidBlockEntity
 
     private void refreshLegacyPortSubscriptions(Level level, BlockPos pos) {
         Direction facing = facing();
-        fuelLubePortSubscriptions.refreshReceiver(level, pos, fuelLubeFluidPorts(facing),
+        fuelLubePortSubscriptions.refreshReceiverNoReport(level, pos, fuelLubeFluidPorts(facing),
                 fuelLubeReceivingTanks, this);
-        waterPortSubscriptions.refreshReceiver(level, pos, waterFluidPorts(facing), waterTank, this);
+        waterPortSubscriptions.refreshReceiverNoReport(level, pos, waterFluidPorts(facing), waterTank, this);
     }
 
     private void tryProvideSteamToLegacyPorts(Level level, BlockPos pos) {

@@ -21,3 +21,5 @@ https://github.com/10MeV/HBM-NTM-Rebirth
 Binary releases must identify or include the exact corresponding source revision. Redistributors remain responsible for satisfying GPLv3 source-availability requirements and for preserving all applicable copyright and license notices.
 
 Minecraft, Minecraft Forge, mappings, APIs, optional mods, tools, and other independent dependencies are not relicensed by this notice. They remain subject to their respective owners' terms.
+
+The optional Waterfall Plumes client renderer in `src/plumes/` is built as a separate mod and is excluded from the Rebirth JAR. Its renderer and assets retain [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). See [the Waterfall credits and changes](src/plumes/waterfall/NOTICE.md) before redistributing that mod.

@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "B": {
+      "tag": "forge:light_barrels/dura_steel"
+    },
+    "M": {
+      "tag": "forge:gun_mechanisms/gunmetal"
+    },
+    "R": {
+      "tag": "forge:light_receivers/dura_steel"
+    },
+    "W": {
+      "item": "hbm_ntm_rebirth:jetpack_part_wings"
+    }
+  },
+  "pattern": [
+    "B B",
+    "RWR",
+    "M M"
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:jetpack_part_wings_lmg"
+  },
+  "show_notification": true
+}

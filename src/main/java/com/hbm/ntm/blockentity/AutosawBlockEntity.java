@@ -316,7 +316,7 @@ public class AutosawBlockEntity extends HbmFluidNetworkBlockEntity
         for (LivingEntity living : level.getEntitiesOfClass(LivingEntity.class, blade)) {
             DamageSource source = level.damageSources().generic();
             if (EntityDamageUtil.attackEntityFromNt(living, source, 100.0F)) {
-                level.playSound(null, living.blockPosition(), SoundEvents.ZOMBIE_BREAK_WOODEN_DOOR,
+                level.playSound(null, living.getX(), living.getY(), living.getZ(), SoundEvents.ZOMBIE_BREAK_WOODEN_DOOR,
                         SoundSource.HOSTILE, 2.0F, 0.95F + level.random.nextFloat() * 0.2F);
                 int count = Math.min((int) Math.ceil(living.getMaxHealth() / 4.0F), 250);
                 ParticleUtil.spawnVanillaRedstoneBlockDustBurst(level, living.getX(),

@@ -53,6 +53,76 @@ public final class RuntimeLifecycleGameTests {
         event.register(RuntimeLifecycleGameTests.class);
     }
 
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "capabilityLifecycle")
+    public static void forwardedCapabilitiesKeepBoundedSourceListeners(GameTestHelper helper) throws Exception {
+        var source = net.minecraftforge.common.util.LazyOptional.of(Object::new);
+        var listenersField = source.getClass().getDeclaredField("listeners");
+        listenersField.setAccessible(true);
+        var listeners = (java.util.Set<?>) listenersField.get(source);
+        int initial = listeners.size();
+        int[] cleaned = {0};
+        for (int i = 0; i < 4096; i++) {
+            var view = net.minecraftforge.common.util.LazyOptional.of(Object::new);
+            com.hbm.ntm.util.CapabilityInvalidation.forward(source, view, () -> cleaned[0]++);
+            check(view.isPresent() && listeners.size() == initial + 1,
+                    "a live source owns one dispatcher across repeated port reloads");
+            view.invalidate();
+            check(!view.isPresent() && cleaned[0] == i + 1, "each retired port cleans up exactly once");
+        }
+        var sourcesField = com.hbm.ntm.util.CapabilityInvalidation.class.getDeclaredField("SOURCES");
+        sourcesField.setAccessible(true);
+        var sources = (java.util.Map<?, ?>) sourcesField.get(null);
+        Object dispatcher = sources.get(source);
+        var bindingsField = dispatcher.getClass().getDeclaredField("bindings");
+        bindingsField.setAccessible(true);
+        check(((java.util.Set<?>) bindingsField.get(dispatcher)).isEmpty(),
+                "retired ports are actually removed from the shared dispatcher");
+        var view = net.minecraftforge.common.util.LazyOptional.of(Object::new);
+        com.hbm.ntm.util.CapabilityInvalidation.forward(source, view, () -> cleaned[0]++);
+        check(((java.util.Set<?>) bindingsField.get(dispatcher)).size() == 1,
+                "a live downstream has an attached invalidation binding");
+        source.invalidate();
+        check(!view.isPresent() && cleaned[0] == 4097 && !sources.containsKey(source),
+                "source retirement invalidates the final view and releases its index");
+        var late = net.minecraftforge.common.util.LazyOptional.of(Object::new);
+        com.hbm.ntm.util.CapabilityInvalidation.forward(source, late, () -> cleaned[0]++);
+        check(!late.isPresent() && cleaned[0] == 4098 && !sources.containsKey(source),
+                "an already retired source cannot create a live forwarded view");
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "capabilityLifecycle")
+    public static void forwardedCapabilityRetirementPreservesReentrantReplacement(GameTestHelper helper) {
+        var source = net.minecraftforge.common.util.LazyOptional.of(Object::new);
+        var replacementSource = net.minecraftforge.common.util.LazyOptional.of(Object::new);
+        var old = net.minecraftforge.common.util.LazyOptional.of(Object::new);
+        var cache = new java.util.HashMap<String, net.minecraftforge.common.util.LazyOptional<Object>>();
+        cache.put("port", old);
+        int[] cleaned = {0};
+        com.hbm.ntm.util.CapabilityInvalidation.forward(source, old, () -> {
+            cache.remove("port", old);
+            cleaned[0]++;
+        });
+        old.addListener(ignored -> {
+            var replacement = net.minecraftforge.common.util.LazyOptional.of(Object::new);
+            cache.put("port", replacement);
+            com.hbm.ntm.util.CapabilityInvalidation.forward(replacementSource, replacement, () -> {
+                cache.remove("port", replacement);
+                cleaned[0]++;
+            });
+        });
+        source.invalidate();
+        var replacement = cache.get("port");
+        check(!old.isPresent() && replacement != null && replacement.isPresent() && cleaned[0] == 1,
+                "old cleanup cannot erase a replacement created by a downstream listener");
+        source.invalidate();
+        check(replacement.isPresent() && cleaned[0] == 1, "repeated source retirement is harmless");
+        replacementSource.invalidate();
+        check(!replacement.isPresent() && cache.isEmpty() && cleaned[0] == 2,
+                "the replacement follows only its own source lifetime");
+        helper.succeed();
+    }
+
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "packetSync")
     public static void missileMultipartInitialChunkAndRangeStayExact(GameTestHelper helper) throws Exception {
         var assembly = packetAuditAssembly(helper);
@@ -539,6 +609,9 @@ public final class RuntimeLifecycleGameTests {
         sections.add(section);
         CompoundTag chunkData = new CompoundTag();
         chunkData.put("sections", sections);
+        int build = BlockMigrationHelper.buildNumber();
+        var fresh = BlockMigrationHelper.load(null, chunkData);
+        check(fresh.isFreshChunk() && fresh.currentBuild() == build, "unmarked chunk uses the process build");
         chunkData.putString(BlockMigrationHelper.NBT_KEY_BUILD_NUMBER, "wrong-type-marker");
 
         BlockMigrationHelper.MigrationMarker marker = BlockMigrationHelper.inspectTag(chunkData);
@@ -550,9 +623,12 @@ public final class RuntimeLifecycleGameTests {
         BlockMigrationHelper.save(chunkData);
         assertNativeChunkNbtUnchanged(chunkData, sections, section, blockStates, palette,
                 "writing the migration marker");
-        assertEquals(BlockMigrationHelper.buildNumber(),
-                chunkData.getInt(BlockMigrationHelper.NBT_KEY_BUILD_NUMBER),
-                "chunk migration build marker");
+        assertEquals(build, chunkData.getInt(BlockMigrationHelper.NBT_KEY_BUILD_NUMBER), "chunk migration build marker");
+        var saved = BlockMigrationHelper.load(null, chunkData);
+        check(saved.hadLegacyMarker() && !saved.migrated() && saved.previousBuild() == build
+                && saved.currentBuild() == build && (build == -1
+                ? "current_build_unknown".equals(saved.detail()) : saved.upToDate()), "saved build marker round trip");
+        assertNativeChunkNbtUnchanged(chunkData, sections, section, blockStates, palette, "loading a saved chunk");
         helper.succeed();
     }
 
@@ -569,6 +645,10 @@ public final class RuntimeLifecycleGameTests {
         if (chunkData.getList("sections", Tag.TAG_COMPOUND).getCompound(0).getByte("Y") != 4) {
             throw new AssertionError(operation + " changed typed section reads");
         }
+    }
+
+    private static void check(boolean condition, String message) {
+        if (!condition) throw new AssertionError(message);
     }
 
     private static void assertEquals(Object expected, Object actual, String message) {

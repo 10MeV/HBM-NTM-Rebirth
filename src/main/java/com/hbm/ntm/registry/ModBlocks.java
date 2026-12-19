@@ -915,7 +915,7 @@ public final class ModBlocks {
             legacyCapacitor("capacitor_schrabidate", "capacitor_schrabidate_block", 50_000_000_000L, "schrabidate");
     public static final RegistryObject<Block> HEV_BATTERY =
             registerBlockWithItemName("hev_battery", "hev_battery_block",
-                    () -> new HevBatteryBlock(BlockBehaviour.Properties.of()
+                    () -> new HevBatteryBlock(legacySolidProperties()
                             .mapColor(MapColor.METAL)
                             .strength(0.5F, legacyBlastResistance("hev_battery", 0.25F))
                             .sound(legacyBlockSound("hev_battery", SoundType.METAL))
@@ -1035,7 +1035,7 @@ public final class ModBlocks {
     public static final RegistryObject<Block> METEOR_BATTERY = meteorPillar("meteor_battery");
     public static final RegistryObject<Block> VENT_CHLORINE_SEAL = registerBlockWithItem("vent_chlorine_seal", () -> new LegacyChlorineSealBlock(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(5.0F, legacyBlastResistance("vent_chlorine_seal", 5.0F)).sound(legacyBlockSound("vent_chlorine_seal", SoundType.METAL)).requiresCorrectToolForDrops()));
     public static final RegistryObject<Block> BROADCASTER_PC = registerBlockWithItem("broadcaster_pc",
-            () -> new PinkCloudBroadcasterBlock(BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
+            () -> new PinkCloudBroadcasterBlock(legacySolidProperties().mapColor(MapColor.METAL)
                     .strength(5.0F, legacyBlastResistance("broadcaster_pc", 10.0F)).sound(legacyBlockSound("broadcaster_pc", SoundType.METAL)).requiresCorrectToolForDrops()),
             block -> new ObjMachineBlockItem(block.get(), new Item.Properties()));
     public static final RegistryObject<Block> GEYSIR_CHLORINE = registerBlockWithItem("geysir_chlorine", () -> new LegacyGeysirBlock(BlockBehaviour.Properties.of().strength(5.0F, legacyBlastResistance("geysir_chlorine", 5.0F)).sound(legacyBlockSound("geysir_chlorine", SoundType.STONE)).requiresCorrectToolForDrops()));
@@ -1582,7 +1582,7 @@ public final class ModBlocks {
     public static final RegistryObject<Block> FROZEN_DIRT = frozenEarth("frozen_dirt");
     public static final RegistryObject<Block> FROZEN_LOG = frozenLog("frozen_log");
     public static final RegistryObject<Block> FROZEN_PLANKS = frozenBlock("frozen_planks");
-    public static final RegistryObject<Block> LEAVES_LAYER = registerBlockWithItem("leaves_layer", () -> new LegacyLeavesLayerBlock(BlockBehaviour.Properties.of()
+    public static final RegistryObject<Block> LEAVES_LAYER = registerBlockWithItem("leaves_layer", () -> new LegacyLeavesLayerBlock(legacySolidProperties()
             .mapColor(MapColor.PLANT)
             .strength(0.1F, legacyBlastResistance("leaves_layer", 0.1F))
             .sound(legacyBlockSound("leaves_layer", SoundType.GRASS))
@@ -2164,10 +2164,10 @@ public final class ModBlocks {
     public static final RegistryObject<Block> BLOCK_FOAM = simpleBlock("block_foam", "foam");
     public static final RegistryObject<Block> FOAM_LAYER = registerBlockWithItem("foam_layer", () -> new LegacyLayeringBlock(
             BlockBehaviour.Properties.of().mapColor(MapColor.SNOW).strength(0.1F, legacyBlastResistance("foam_layer", 0.1F)).sound(legacyBlockSound("foam_layer", SoundType.SNOW)).requiresCorrectToolForDrops()
-                    .noOcclusion().noLootTable(), LegacyLayeringBlock.Kind.FOAM));
+                    .noOcclusion(), LegacyLayeringBlock.Kind.FOAM));
     public static final RegistryObject<Block> SAND_BORON_LAYER = registerBlockWithItem("sand_boron_layer", () -> new LegacyLayeringBlock(
-            BlockBehaviour.Properties.of().mapColor(MapColor.SAND).strength(0.1F, legacyBlastResistance("sand_boron_layer", 0.1F)).sound(legacyBlockSound("sand_boron_layer", SoundType.SAND))
-                    .noOcclusion().noLootTable(), LegacyLayeringBlock.Kind.BORON_SAND));
+            legacySolidProperties().mapColor(MapColor.SAND).strength(0.1F, legacyBlastResistance("sand_boron_layer", 0.1F)).sound(legacyBlockSound("sand_boron_layer", SoundType.SAND))
+                    .noOcclusion(), LegacyLayeringBlock.Kind.BORON_SAND));
     public static final RegistryObject<Block> BLOCK_SLAG_BROKEN =
             hiddenBlock("block_slag_broken", () -> new Block(slagBlockProperties()));
 
@@ -2685,7 +2685,7 @@ public final class ModBlocks {
     }
 
     private static RegistryObject<Block> chargerMachine(String name) {
-        return registerBlockWithItem(name, () -> new ChargerBlock(BlockBehaviour.Properties.of()
+        return registerBlockWithItem(name, () -> new ChargerBlock(legacySolidProperties()
                 .mapColor(MapColor.METAL)
                 .strength(5.0F, legacyBlastResistance(name, 10.0F))
                 .sound(legacyBlockSound(name, SoundType.METAL))
@@ -2706,7 +2706,7 @@ public final class ModBlocks {
 
     private static RegistryObject<Block> radioDecoMachine(String name, boolean broadcaster) {
         return registerBlockWithItem(name, () -> {
-            BlockBehaviour.Properties properties = BlockBehaviour.Properties.of()
+            BlockBehaviour.Properties properties = legacySolidProperties()
                     .mapColor(MapColor.METAL)
                     .strength(5.0F, legacyBlastResistance(name, 10.0F))
                     .sound(legacyBlockSound(name, SoundType.METAL))
@@ -2923,7 +2923,7 @@ public final class ModBlocks {
 
     private static RegistryObject<Block> landmine(String name, LandmineBlock.Kind kind, double triggerRange,
             double triggerHeight) {
-        return registerBlockWithItem(name, () -> new LandmineBlock(BlockBehaviour.Properties.of()
+        return registerBlockWithItem(name, () -> new LandmineBlock(legacySolidProperties()
                 .mapColor(MapColor.METAL)
                 .strength(1.0F, legacyBlastResistance(name, 1.0F))
                 .sound(legacyBlockSound(name, SoundType.METAL))
@@ -3025,15 +3025,16 @@ public final class ModBlocks {
                 .requiresCorrectToolForDrops()));
     }
 
+    // 1.7.10 water checked material.blocksMovement(), independent of the collision box.
+    // Keep thin and dynamic solids intact across connection and shape changes.
+    private static BlockBehaviour.Properties legacySolidProperties() {
+        return BlockBehaviour.Properties.of().forceSolidOn();
+    }
+
     private static RegistryObject<Block> redCable(String name) {
         return registerBlockWithItem(
                 name,
-                () -> new RedCableBlock(BlockBehaviour.Properties.of()
-                        .mapColor(MapColor.METAL)
-                        .strength(5.0F, legacyBlastResistance(name, 10.0F))
-                        .sound(legacyBlockSound(name, SoundType.METAL))
-                        .requiresCorrectToolForDrops()
-                        .noOcclusion()),
+                () -> new RedCableBlock(redCableProperties(name)),
                 block -> new RedCableBlockItem(block.get(), new Item.Properties()));
     }
 
@@ -3062,7 +3063,7 @@ public final class ModBlocks {
     }
 
     private static BlockBehaviour.Properties redCableProperties(String name) {
-        return BlockBehaviour.Properties.of()
+        return legacySolidProperties()
                 .mapColor(MapColor.METAL)
                 .strength(5.0F, legacyBlastResistance(name, 10.0F))
                 .sound(SoundType.STONE)
@@ -3109,8 +3110,10 @@ public final class ModBlocks {
      */
     private static RegistryObject<Block> genericDoor(String name, float hardness, float resistance,
             LegacyDoorDefinition definition) {
-        return registerBlockWithItem(name, () -> new GenericDoorBlock(BlockBehaviour.Properties.of()
+        return registerBlockWithItem(name, () -> new GenericDoorBlock(legacySolidProperties()
                         .mapColor(MapColor.METAL)
+                        .isSuffocating((state, level, pos) -> false)
+                        .isViewBlocking((state, level, pos) -> false)
                         .strength(hardness, legacyBlastResistance(name, resistance * 3.0F / 5.0F))
                         .sound(legacyBlockSound(name, SoundType.METAL))
                         .requiresCorrectToolForDrops(), definition),
@@ -3358,12 +3361,7 @@ public final class ModBlocks {
     private static RegistryObject<Block> fluidPipe(String name) {
         return registerBlockWithItem(
                 name,
-                () -> new FluidPipeBlock(BlockBehaviour.Properties.of()
-                        .mapColor(MapColor.METAL)
-                        .strength(5.0F, legacyBlastResistance(name, 10.0F))
-                        .sound(legacyBlockSound(name, PIPE_SOUND))
-                        .requiresCorrectToolForDrops()
-                        .noOcclusion()),
+                () -> new FluidPipeBlock(fluidPipeProperties(name)),
                 block -> new FluidPipeStyleBlockItem(block.get(), new Item.Properties(), FluidPipeBlock.LEGACY_STYLE,
                         FluidPipeBlock.LEGACY_STYLE_COUNT,
                         variant -> Component.translatable("block." + HbmNtm.MOD_ID + "." + name)));
@@ -3429,7 +3427,7 @@ public final class ModBlocks {
     }
 
     private static BlockBehaviour.Properties fluidPipeProperties(String name) {
-        return BlockBehaviour.Properties.of()
+        return legacySolidProperties()
                 .mapColor(MapColor.METAL)
                 .strength(5.0F, legacyBlastResistance(name, 10.0F))
                 .sound(PIPE_SOUND)
@@ -3447,7 +3445,7 @@ public final class ModBlocks {
     }
 
     private static RegistryObject<Block> pneumaticTube(String name) {
-        return registerBlockWithItem(name, () -> new PneumaticTubeBlock(BlockBehaviour.Properties.of()
+        return registerBlockWithItem(name, () -> new PneumaticTubeBlock(legacySolidProperties()
                 .mapColor(MapColor.METAL)
                 .strength(2.0F, legacyBlastResistance(name, 10.0F))
                 .sound(legacyBlockSound(name, SoundType.METAL)).requiresCorrectToolForDrops()
@@ -3635,7 +3633,7 @@ public final class ModBlocks {
     private static RegistryObject<Block> independentDummy(String name, RegistryObject<Block> pickedBlock,
             net.minecraft.world.phys.shapes.VoxelShape shape) {
         return registerBlockWithItem(name, () -> new com.hbm.ntm.multiblock.LegacyIndependentDummyBlock(
-                BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(5.0F, legacyBlastResistance(name, 6.0F))
+                legacySolidProperties().mapColor(MapColor.METAL).strength(5.0F, legacyBlastResistance(name, 6.0F))
                         .sound(legacyBlockSound(name, SoundType.STONE)).requiresCorrectToolForDrops().dynamicShape().noOcclusion()
                         .isSuffocating((state, level, pos) -> false)
                         .isRedstoneConductor((state, level, pos) -> false)
@@ -3643,7 +3641,7 @@ public final class ModBlocks {
     }
 
     private static RegistryObject<Block> dummyBlock(String name) {
-        return registerBlockWithItem(name, () -> new DummyBlock(BlockBehaviour.Properties.of()
+        return registerBlockWithItem(name, () -> new DummyBlock(legacySolidProperties()
                 .mapColor(MapColor.METAL)
                 .strength(5.0F, legacyBlastResistance(name, 10.0F))
                 .sound(legacyBlockSound(name, SoundType.METAL))
@@ -3659,7 +3657,7 @@ public final class ModBlocks {
     }
 
     private static RegistryObject<Block> railDummy(String name) {
-        return registerBlockWithoutItem(name, () -> new RailDummyBlock(BlockBehaviour.Properties.of()
+        return registerBlockWithoutItem(name, () -> new RailDummyBlock(legacySolidProperties()
                 .mapColor(MapColor.METAL)
                 .strength(5.0F, legacyBlastResistance(name, 10.0F))
                 .sound(legacyBlockSound(name, SoundType.METAL))
@@ -3672,7 +3670,7 @@ public final class ModBlocks {
     }
 
     private static RegistryObject<Block> railStraight(String name, LegacyRailStraightBlock.Variant variant) {
-        return registerBlockWithItem(name, () -> new LegacyRailStraightBlock(BlockBehaviour.Properties.of()
+        return registerBlockWithItem(name, () -> new LegacyRailStraightBlock(legacySolidProperties()
                 .mapColor(MapColor.METAL)
                 .strength(5.0F, legacyBlastResistance(name, 10.0F))
                 .sound(legacyBlockSound(name, SoundType.METAL))
@@ -3700,7 +3698,7 @@ public final class ModBlocks {
     }
 
     private static RegistryObject<Block> railCurve(String name, LegacyRailCurveBlock.Variant variant) {
-        return registerBlockWithItem(name, () -> new LegacyRailCurveBlock(BlockBehaviour.Properties.of()
+        return registerBlockWithItem(name, () -> new LegacyRailCurveBlock(legacySolidProperties()
                 .mapColor(MapColor.METAL)
                 .strength(5.0F, legacyBlastResistance(name, 10.0F))
                 .sound(legacyBlockSound(name, SoundType.METAL))
@@ -3713,7 +3711,7 @@ public final class ModBlocks {
     }
 
     private static RegistryObject<Block> railRamp(String name) {
-        return registerBlockWithItem(name, () -> new LegacyRailRampBlock(BlockBehaviour.Properties.of()
+        return registerBlockWithItem(name, () -> new LegacyRailRampBlock(legacySolidProperties()
                 .mapColor(MapColor.METAL).strength(5.0F, legacyBlastResistance(name, 10.0F)).sound(legacyBlockSound(name, SoundType.METAL))
                 .requiresCorrectToolForDrops().dynamicShape().noOcclusion()
                 .isSuffocating((state, level, pos) -> false)
@@ -3722,7 +3720,7 @@ public final class ModBlocks {
     }
 
     private static RegistryObject<Block> railBuffer(String name) {
-        return registerBlockWithItem(name, () -> new LegacyRailBufferBlock(BlockBehaviour.Properties.of()
+        return registerBlockWithItem(name, () -> new LegacyRailBufferBlock(legacySolidProperties()
                 .mapColor(MapColor.METAL).strength(5.0F, legacyBlastResistance(name, 10.0F)).sound(legacyBlockSound(name, SoundType.METAL))
                 .requiresCorrectToolForDrops().dynamicShape().noOcclusion()
                 .isSuffocating((state, level, pos) -> false)
@@ -3731,7 +3729,7 @@ public final class ModBlocks {
     }
 
     private static RegistryObject<Block> railSwitch(String name, LegacyRailSwitchBlock.Variant variant) {
-        return registerBlockWithItem(name, () -> new LegacyRailSwitchBlock(BlockBehaviour.Properties.of()
+        return registerBlockWithItem(name, () -> new LegacyRailSwitchBlock(legacySolidProperties()
                 .mapColor(MapColor.METAL).strength(5.0F, legacyBlastResistance(name, 10.0F)).sound(legacyBlockSound(name, SoundType.METAL))
                 .requiresCorrectToolForDrops().dynamicShape().noOcclusion()
                 .isRedstoneConductor((state, level, pos) -> false)
@@ -4516,8 +4514,10 @@ public final class ModBlocks {
     private static RegistryObject<Block> cargoElevator(String name) {
         return registerBlockWithItem(
                 name,
-                () -> new CargoElevatorBlock(BlockBehaviour.Properties.of()
+                () -> new CargoElevatorBlock(legacySolidProperties()
                         .mapColor(MapColor.METAL)
+                        .isSuffocating((state, level, pos) -> false)
+                        .isViewBlocking((state, level, pos) -> false)
                         .strength(5.0F, legacyBlastResistance(name, 30.0F))
                         .sound(legacyBlockSound(name, SoundType.METAL))
                         .requiresCorrectToolForDrops()
@@ -4580,7 +4580,7 @@ public final class ModBlocks {
     private static RegistryObject<Block> redConnector(String name, LegacyConnectorBlock.Kind kind) {
         return registerBlockWithItem(
                 name,
-                () -> new LegacyConnectorBlock(BlockBehaviour.Properties.of()
+                () -> new LegacyConnectorBlock(legacySolidProperties()
                         .mapColor(MapColor.METAL)
                         .strength(5.0F, legacyBlastResistance(name, 10.0F))
                         .sound(legacyBlockSound(name, SoundType.METAL))
@@ -4821,7 +4821,7 @@ public final class ModBlocks {
     private static RegistryObject<Block> customMissileLauncher(String name, CustomMissileLauncherBlock.Kind kind) {
         return registerBlockWithItem(
                 name,
-                () -> new CustomMissileLauncherBlock(BlockBehaviour.Properties.of()
+                () -> new CustomMissileLauncherBlock(legacySolidProperties()
                         .mapColor(MapColor.METAL)
                         .strength(5.0F, legacyBlastResistance(name, 30.0F))
                         .sound(legacyBlockSound(name, SoundType.METAL))
@@ -8148,7 +8148,7 @@ public final class ModBlocks {
     }
 
     private static RegistryObject<Block> falloutLayer(String name) {
-        RegistryObject<Block> block = BLOCKS.register(name, () -> new FalloutLayerBlock(BlockBehaviour.Properties.of()
+        RegistryObject<Block> block = BLOCKS.register(name, () -> new FalloutLayerBlock(legacySolidProperties()
                 .mapColor(MapColor.SAND)
                 .strength(0.1F, legacyBlastResistance(name, 0.1F))
                 .sound(legacyBlockSound(name, SoundType.GRAVEL))
@@ -8163,7 +8163,7 @@ public final class ModBlocks {
     }
 
     private static RegistryObject<Block> oilSpill(String name) {
-        return registerBlockWithItem(name, () -> new OilSpillBlock(BlockBehaviour.Properties.of()
+        return registerBlockWithItem(name, () -> new OilSpillBlock(legacySolidProperties()
                 .mapColor(MapColor.DIRT)
                 .strength(0.1F, legacyBlastResistance(name, 0.1F))
                 .sound(legacyBlockSound(name, SoundType.SNOW))
@@ -8287,7 +8287,7 @@ public final class ModBlocks {
     }
 
     private static RegistryObject<Block> caveSpike(String name, String textureName, LegacyCaveSpikeBlock.Kind kind) {
-        return registerBlockWithItem(name, () -> new LegacyCaveSpikeBlock(BlockBehaviour.Properties.of()
+        return registerBlockWithItem(name, () -> new LegacyCaveSpikeBlock(legacySolidProperties()
                 .mapColor(MapColor.STONE)
                 .strength(0.5F, legacyBlastResistance(name, 1.2F))
                 .sound(legacyBlockSound(name, SoundType.STONE))
@@ -8574,7 +8574,7 @@ public final class ModBlocks {
     }
 
     private static RegistryObject<Block> detCord(String name) {
-        return registerBlockWithItem(name, () -> new LegacyDetCordBlock(BlockBehaviour.Properties.of()
+        return registerBlockWithItem(name, () -> new LegacyDetCordBlock(legacySolidProperties()
                 .mapColor(MapColor.COLOR_RED)
                 .strength(0.1F, legacyBlastResistance(name, 0.0F))
                 .sound(legacyBlockSound(name, SoundType.METAL)).requiresCorrectToolForDrops()
@@ -8594,7 +8594,7 @@ public final class ModBlocks {
     }
 
     private static RegistryObject<Block> legacyCharge(String name, LegacyChargeBlock.Kind kind) {
-        return registerBlockWithItem(name, () -> new LegacyChargeBlock(BlockBehaviour.Properties.of()
+        return registerBlockWithItem(name, () -> new LegacyChargeBlock(legacySolidProperties()
                 .mapColor(MapColor.METAL)
                 .strength(0.0F, legacyBlastResistance(name, 1.0F))
                 .sound(legacyBlockSound(name, SoundType.METAL))
@@ -9232,7 +9232,7 @@ public final class ModBlocks {
     }
 
     private static BlockBehaviour.Properties foundryProperties() {
-        return BlockBehaviour.Properties.of()
+        return legacySolidProperties()
                 .mapColor(MapColor.STONE)
                 .strength(5.0F, 6.0F)
                 .sound(SoundType.STONE)

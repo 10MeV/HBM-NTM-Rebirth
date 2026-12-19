@@ -10,6 +10,7 @@ import com.hbm.ntm.client.obj.LegacyTexturedRenderMode;
 import com.hbm.ntm.client.obj.LegacyDangerDiamondRenderer;
 import com.hbm.ntm.client.obj.LegacyUntexturedQuadRenderer;
 import com.hbm.ntm.client.obj.LegacyWavefrontModel;
+import com.hbm.ntm.client.plume.PlumeOcclusion;
 import com.hbm.ntm.client.renderer.LegacyTileRenderPlans;
 import com.hbm.ntm.client.render.culling.HbmRenderFrameCulling;
 import com.hbm.ntm.client.render.shader.HbmShaderCompatibilityDetector;
@@ -21,6 +22,7 @@ import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -903,11 +905,17 @@ public final class LegacyMachineEffectPresenter {
         try {
             lateWorldTargetBound = resolvedStage == PresentStage.AFTER_LEVEL && beginLateWorldEffects();
             for (QueuedTask task : tasks) {
+                // getBuffer can finish the previous material immediately. Delay the actual vertex
+                // emission of translucent quads, not just their final endBatch, until bodies exist.
+                if (flushBlockEntityBackend && task.isBufferedOverlay()) continue;
                 runTask(task, context);
             }
             if (flushBlockEntityBackend) {
                 LegacyWavefrontModel.flushRenderBackend(
                         LegacyWavefrontModel.RenderBackendFlushStage.AFTER_BLOCK_ENTITIES, projectionMatrix);
+                for (QueuedTask task : tasks) {
+                    if (task.isBufferedOverlay()) runTask(task, context);
+                }
             }
             context.flushPresenterBatches();
         } finally {
@@ -957,6 +965,11 @@ public final class LegacyMachineEffectPresenter {
         RenderSystem.viewport(0, 0, lateWorldEffectTarget.viewWidth, lateWorldEffectTarget.viewHeight);
         lateWorldTargetActive = true;
         return true;
+    }
+
+    /** Allow read-only effects to share the capture without scheduling two fullscreen color blits. */
+    public static int capturedDepthTexture() {
+        return lateWorldDepthCaptured && lateWorldEffectTarget != null ? lateWorldEffectTarget.getDepthTextureId() : 0;
     }
 
     /** All late particles share terrain depth saved before the vanilla cloud pass. */
@@ -1155,12 +1168,14 @@ public final class LegacyMachineEffectPresenter {
 
         private VertexConsumer texturedQuadConsumer(MultiBufferSource buffer, ResourceLocation texture,
                 LegacyTexturedRenderMode renderMode) {
-            return consumer(buffer, renderMode.renderType(texture), textured);
+            VertexConsumer vertices = consumer(buffer, renderMode.renderType(texture), textured);
+            return PlumeOcclusion.track(vertices, texture, renderMode, VertexFormat.Mode.QUADS);
         }
 
         private VertexConsumer untexturedConsumer(MultiBufferSource buffer, LegacyTexturedRenderMode renderMode,
                 int alpha) {
-            return consumer(buffer, LegacyUntexturedQuadRenderer.type(renderMode, alpha), untextured);
+            VertexConsumer vertices = consumer(buffer, LegacyUntexturedQuadRenderer.type(renderMode, alpha), untextured);
+            return PlumeOcclusion.track(vertices, null, renderMode.withAlpha(alpha), VertexFormat.Mode.QUADS);
         }
 
         private VertexConsumer lightmappedQuadConsumer(MultiBufferSource buffer) {
@@ -1173,7 +1188,9 @@ public final class LegacyMachineEffectPresenter {
 
         private VertexConsumer atlasSpriteConsumer(MultiBufferSource buffer, LegacyTexturedRenderMode renderMode,
                 int alpha) {
-            return consumer(buffer, renderMode.withAlpha(alpha).renderType(InventoryMenu.BLOCK_ATLAS), atlas);
+            LegacyTexturedRenderMode mode = renderMode.withAlpha(alpha);
+            VertexConsumer vertices = consumer(buffer, mode.renderType(InventoryMenu.BLOCK_ATLAS), atlas);
+            return PlumeOcclusion.track(vertices, InventoryMenu.BLOCK_ATLAS, mode, VertexFormat.Mode.QUADS);
         }
 
         private void finish(List<RenderType> types) {
@@ -2266,6 +2283,16 @@ public final class LegacyMachineEffectPresenter {
             if (!replay.clear()) {
                 replayPose = new PoseStack();
             }
+        }
+
+        // Only direct buffer writers may run after the OBJ flush. Model tasks can enqueue more meshes.
+        private boolean isBufferedOverlay() {
+            return (texturedQuadBuffer != null && texturedQuadRenderMode.translucent())
+                    || (texturedQuadGroupBuffer != null && texturedQuadGroupRenderMode.translucent())
+                    || (untexturedQuadBuffer != null && untexturedQuadPackedLight < 0
+                            && untexturedQuadRenderMode.translucent())
+                    || (atlasSpriteQuadBuffer != null && atlasSpriteQuadRenderMode.translucent())
+                    || (dangerDiamondBuffer != null && dangerDiamondRenderMode.translucent());
         }
 
         private void runTexturedQuadTask() {

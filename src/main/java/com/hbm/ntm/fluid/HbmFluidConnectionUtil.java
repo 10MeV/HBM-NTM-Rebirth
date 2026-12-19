@@ -24,8 +24,10 @@ public final class HbmFluidConnectionUtil {
                 && block.canConnectFluid(level, target, type, side)) {
             return true;
         }
-        return level.getBlockEntity(target) instanceof HbmFluidConnector connector
-                && connector.canConnectFluid(type, side);
+        BlockEntity neighbor = level.getBlockEntity(target);
+        return neighbor instanceof HbmFluidConnector connector
+                ? connector.canConnectFluid(type, side)
+                : ForgeFluidReceiver.canConnect(neighbor, side, type);
     }
 
     public static Set<Direction> collectNodeConnections(BlockGetter level, BlockPos pos, FluidType type, HbmFluidConnector connector) {
@@ -61,8 +63,14 @@ public final class HbmFluidConnectionUtil {
         if (HbmFluidUtil.hasRemoteVisualPortConnection(level, pos, type, direction)) {
             return true;
         }
-
-        return false;
+        // Only conductor arms advertise Forge inputs. A receiver (such as an
+        // air-powered pneumatic tube) cannot obtain fluid from another input.
+        if (neighborEntity == null || connector instanceof HbmFluidUser) {
+            return false;
+        }
+        HbmFluidNode node = connector instanceof HbmFluidNodeHost host ? host.getFluidNode() : null;
+        return node != null && node.getFluidType() == type && node.connectsToExternalInput(neighborEntity, direction)
+                || ForgeFluidReceiver.canConnect(neighborEntity, neighborSide, type);
     }
 
     private HbmFluidConnectionUtil() {

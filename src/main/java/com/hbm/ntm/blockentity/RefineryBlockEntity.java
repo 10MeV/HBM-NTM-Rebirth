@@ -412,7 +412,7 @@ public class RefineryBlockEntity extends HbmEnergyAndFluidBlockEntity
         if (level != null) {
             syncRenderBlockState(level);
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
-            level.updateNeighborsAt(worldPosition, getBlockState().getBlock());
+            notifyFluidNeighbors();
         }
     }
 

@@ -1,5 +1,8 @@
 package com.hbm.ntm.armor;
 
+import com.hbm.ntm.armor.jetpack.JetpackFlight;
+import com.hbm.ntm.armor.jetpack.ModularJetpackItem;
+
 import com.hbm.ntm.damage.HbmArmorDamageCompatibility;
 import com.google.common.collect.HashMultimap;
 import com.google.common.collect.Multimap;
@@ -61,6 +64,26 @@ public final class ArmorModEvents {
             new GauntletAmmo(ModItems.AMMO_STANDARD_G12_MAGNUM, LegacySednaRuntimeBulletConfigs.G12_MAGNUM),
             new GauntletAmmo(ModItems.AMMO_STANDARD_G12_EXPLOSIVE, LegacySednaRuntimeBulletConfigs.G12_EXPLOSIVE),
             new GauntletAmmo(ModItems.AMMO_STANDARD_G12_PHOSPHORUS, LegacySednaRuntimeBulletConfigs.G12_PHOSPHORUS));
+
+    @SubscribeEvent
+    public static void onTrackingJetpack(net.minecraftforge.event.entity.player.PlayerEvent.StartTracking event) {
+        if (event.getEntity() instanceof net.minecraft.server.level.ServerPlayer observer
+                && event.getTarget() instanceof Player wearer) JetpackFlight.startTracking(observer, wearer);
+    }
+
+    @SubscribeEvent
+    public static void onChestChange(net.minecraftforge.event.entity.living.LivingEquipmentChangeEvent event) {
+        if (event.getSlot() == EquipmentSlot.CHEST && event.getEntity() instanceof Player player
+                && ModularJetpackItem.present(event.getFrom())
+                && !ModularJetpackItem.present(event.getTo())) {
+            com.hbm.ntm.player.HbmPlayerProperties.clearJetpack(player);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onPlayerLeave(net.minecraftforge.event.entity.EntityLeaveLevelEvent event) {
+        if (event.getEntity() instanceof Player player) com.hbm.ntm.player.HbmPlayerProperties.clearJetpack(player);
+    }
 
     // ModEventHandler.onLivingUpdate processed worn modules before EntityEffectHandler
     // flushed exposure and checked the lethal dose. Keep this order across subscribers.
@@ -220,7 +243,9 @@ public final class ArmorModEvents {
             return;
         }
         ItemStack chest = player.getItemBySlot(EquipmentSlot.CHEST);
-        if (chest.getItem() instanceof ArmorModItems.Jetpack jetpack) {
+        if (chest.getItem() instanceof ModularJetpackItem) {
+            JetpackFlight.tick(player, chest, true);
+        } else if (chest.getItem() instanceof ArmorModItems.Jetpack jetpack) {
             jetpack.tickJetpack(player, chest);
         } else if (chest.getItem() instanceof ArmorModItems.Wings wings) {
             wings.tickWings(player);

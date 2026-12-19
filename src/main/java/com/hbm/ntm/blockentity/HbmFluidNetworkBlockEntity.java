@@ -111,6 +111,15 @@ public abstract class HbmFluidNetworkBlockEntity extends HbmFluidBlockEntity imp
         return false;
     }
 
+    private void retireMovedPorts() {
+        if (lastFluidPortShapeSignature != Integer.MIN_VALUE && getTrackedFluidNodeTypesView().iterator().hasNext()
+                && lastFluidPortShapeSignature != fluidPortShapeSignature(getFluidPorts())) {
+            // A remote node stores absolute port positions. Rotation invalidates
+            // those positions even when its fluid type has not changed.
+            removeFluidNode();
+        }
+    }
+
     protected void refreshFluidNodeState() {
         if (level == null || level.isClientSide) {
             return;
@@ -121,6 +130,7 @@ public abstract class HbmFluidNetworkBlockEntity extends HbmFluidBlockEntity imp
             HbmMachinePerformanceCounters.fluidNodeRefresh();
             return;
         }
+        retireMovedPorts();
         List<HbmFluidTank> tanks = getAllTanks();
         for (int i = 0; i < tanks.size(); i++) {
             FluidType type = tanks.get(i).getTankType();
@@ -150,6 +160,7 @@ public abstract class HbmFluidNetworkBlockEntity extends HbmFluidBlockEntity imp
             HbmMachinePerformanceCounters.fluidNodeRefresh();
             return FluidNodeStateReport.removedAll(trackedTypes);
         }
+        retireMovedPorts();
         List<FluidType> nodeTypes = getFluidNodeTypes();
         List<FluidNodeStateDetail> details = new ArrayList<>();
         int reusedTypes = 0;
@@ -474,7 +485,11 @@ public abstract class HbmFluidNetworkBlockEntity extends HbmFluidBlockEntity imp
         if (nodeTypesSignature != lastFluidNodeTypesSignature || portShapeSignature != lastFluidPortShapeSignature) {
             return true;
         }
-        return isStaggeredKeepalive(FLUID_NODE_KEEPALIVE_TICKS);
+        // A pure endpoint has no local node to refresh. Reaping it would also
+        // detach its live remote ports and rebuild every adjacent duct. Its
+        // subscription cadence is independent of the node keepalive.
+        return isStaggeredKeepalive(FLUID_NODE_KEEPALIVE_TICKS)
+                && (shouldCreateFluidNode() || getTrackedFluidNodeTypesView().iterator().hasNext());
     }
 
     protected boolean shouldRefreshFluidNetworkSubscriptionsNow() {
@@ -637,6 +652,17 @@ public abstract class HbmFluidNetworkBlockEntity extends HbmFluidBlockEntity imp
         Iterable<FluidPort> current = getNetworkFluidPorts(type);
         if (current == null) {
             return List.of();
+        }
+        // Tracked snapshots contain immutable offsets. A stable layout can share
+        // that snapshot even if the caller rebuilds its list on each query.
+        if (current instanceof List<?> ports) {
+            List<FluidPort> previous = networkProviderPorts.get(type);
+            if (previous == null) {
+                previous = networkReceiverPorts.get(type);
+            }
+            if (previous != null && previous.equals(ports)) {
+                return previous;
+            }
         }
         List<FluidPort> snapshot = new ArrayList<>();
         for (FluidPort port : current) {

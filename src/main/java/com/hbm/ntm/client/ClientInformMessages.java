@@ -1,6 +1,7 @@
 package com.hbm.ntm.client;
 
 import com.hbm.ntm.config.HbmClientConfig;
+import com.hbm.ntm.config.HudPanel;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -69,19 +70,10 @@ public final class ClientInformMessages {
                 longest = Math.max(longest, font.width(notice.message()));
             }
 
-            int mode = HbmClientConfig.infoPosition();
-            int x = switch (mode) {
-                case 1 -> width - longest - 15;
-                case 2 -> width / 2 + 7;
-                case 3 -> width / 2 - longest - 6;
-                default -> 15;
-            } + HbmClientConfig.infoOffsetHorizontal();
-            int y = (mode == 0 || mode == 1 ? 15 : height / 2 + 7) + HbmClientConfig.infoOffsetVertical();
-
-            graphics.fill(x - BACKGROUND_LEFT_PADDING, y - BACKGROUND_TOP_PADDING,
-                    x + longest + BACKGROUND_RIGHT_PADDING,
-                    y + RENDER_NOTICES.size() * LINE_HEIGHT + BACKGROUND_BOTTOM_PADDING,
-                    BACKGROUND_COLOR);
+            HudLayout.Box box = bounds(width, height, longest, RENDER_NOTICES.size());
+            int x = box.x() + BACKGROUND_LEFT_PADDING;
+            int y = box.y() + BACKGROUND_TOP_PADDING;
+            graphics.fill(box.x(), box.y(), box.x() + box.width(), box.y() + box.height(), BACKGROUND_COLOR);
             int offset = 0;
             for (Notice notice : RENDER_NOTICES) {
                 graphics.drawString(font, notice.message(), x, y + offset, fadeColor(notice, now), false);
@@ -105,14 +97,9 @@ public final class ClientInformMessages {
             longest = Math.max(longest, font.width(notice.message()));
         }
 
-        int mode = HbmClientConfig.infoPosition();
-        int x = switch (mode) {
-            case 1 -> width - longest - 15;
-            case 2 -> width / 2 + 7;
-            case 3 -> width / 2 - longest - 6;
-            default -> 15;
-        } + HbmClientConfig.infoOffsetHorizontal();
-        int y = (mode == 0 || mode == 1 ? 15 : height / 2 + 7) + HbmClientConfig.infoOffsetVertical();
+        HudLayout.Box box = bounds(width, height, longest, notices.size());
+        int x = box.x() + BACKGROUND_LEFT_PADDING;
+        int y = box.y() + BACKGROUND_TOP_PADDING;
 
         List<InformMessagePlan> messagePlans = new ArrayList<>(notices.size());
         int offset = 0;
@@ -121,10 +108,30 @@ public final class ClientInformMessages {
             offset += LINE_HEIGHT;
         }
 
-        ScreenRect background = new ScreenRect(x - BACKGROUND_LEFT_PADDING, y - BACKGROUND_TOP_PADDING,
-                longest + BACKGROUND_LEFT_PADDING + BACKGROUND_RIGHT_PADDING,
-                notices.size() * LINE_HEIGHT + BACKGROUND_TOP_PADDING + BACKGROUND_BOTTOM_PADDING);
+        ScreenRect background = new ScreenRect(box.x(), box.y(), box.width(), box.height());
         return new InformHudPlan(background, BACKGROUND_COLOR, longest, messagePlans);
+    }
+
+    private static HudLayout.Box bounds(int width, int height, int longest, int count) {
+        int mode = HbmClientConfig.infoPosition();
+        int x = switch (mode) {
+            case 1 -> width - longest - 15;
+            case 2 -> width / 2 + 7;
+            case 3 -> width / 2 - longest - 6;
+            default -> 15;
+        } + HbmClientConfig.infoOffsetHorizontal();
+        int y = (mode == 0 || mode == 1 ? 15 : height / 2 + 7) + HbmClientConfig.infoOffsetVertical();
+        return HudLayout.place(HudPanel.NOTICES, width, height, x - BACKGROUND_LEFT_PADDING,
+                y - BACKGROUND_TOP_PADDING, longest + BACKGROUND_LEFT_PADDING + BACKGROUND_RIGHT_PADDING,
+                count * LINE_HEIGHT + BACKGROUND_TOP_PADDING + BACKGROUND_BOTTOM_PADDING);
+    }
+
+    static void preview(GuiGraphics graphics, int width, int height, Component text) {
+        Font font = Minecraft.getInstance().font;
+        HudLayout.Box box = bounds(width, height, font.width(text), 1);
+        graphics.fill(box.x(), box.y(), box.x() + box.width(), box.y() + box.height(), BACKGROUND_COLOR);
+        graphics.drawString(font, text, box.x() + BACKGROUND_LEFT_PADDING, box.y() + BACKGROUND_TOP_PADDING,
+                0xFFFFFFFF, false);
     }
 
     public static void clearAll() {

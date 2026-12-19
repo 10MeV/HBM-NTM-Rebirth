@@ -6,7 +6,6 @@ import com.hbm.ntm.fluid.FluidType;
 import com.hbm.ntm.fluid.HbmFluidStack;
 import com.hbm.ntm.fluid.HbmFluidRecipeIO;
 import com.hbm.ntm.fluid.HbmFluidTank;
-import com.hbm.ntm.fluid.HbmFluidPortLayouts;
 import com.hbm.ntm.fluid.HbmFluidUtil.FluidPort;
 import com.hbm.ntm.fluid.HbmFluids;
 import com.hbm.ntm.fluid.LegacyFluidTankPacket;
@@ -134,7 +133,7 @@ public class CokerBlockEntity extends LegacyRemoteFluidMachineBlockEntity {
 
     @Override
     protected Iterable<FluidPort> getFluidPorts() {
-        return HbmFluidPortLayouts.fluidTank();
+        return CORNER_FLUID_PORTS;
     }
 
     @Override

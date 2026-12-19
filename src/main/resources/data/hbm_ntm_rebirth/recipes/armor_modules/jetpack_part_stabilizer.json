@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "E": {
+      "tag": "forge:gun_mechanisms/gunmetal"
+    },
+    "G": {
+      "tag": "forge:plates/gunmetal"
+    },
+    "M": {
+      "item": "hbm_ntm_rebirth:motor"
+    },
+    "P": {
+      "tag": "forge:pipes/steel"
+    }
+  },
+  "pattern": [
+    "G G",
+    "MEM",
+    "P P"
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:jetpack_part_stabilizer"
+  },
+  "show_notification": true
+}

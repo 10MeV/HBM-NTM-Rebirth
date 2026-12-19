@@ -5,6 +5,7 @@ import com.hbm.ntm.api.tile.LoadedTile;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
+import java.util.Iterator;
 import java.util.Map;
 
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -15,6 +16,60 @@ public class HbmPowerNet extends HbmNodeNet<HbmEnergyReceiver, HbmEnergyProvider
     private final long timeoutMs;
 
     private long energyTracker;
+    private boolean committingExternal;
+    private CableEnergyExchange exchange;
+    private boolean suppliedByHE;
+    // Only an EXECUTE callback that withdraws its load and refuses the refund
+    // can leave an outstanding delivery. Settle it before any new extraction.
+    private long undeliveredFE;
+
+    void deferExtractedEnergy(int amount) {
+        undeliveredFE += amount;
+    }
+
+    private CableEnergyExchange exchange() {
+        if (exchange == null) exchange = new CableEnergyExchange(this);
+        return exchange;
+    }
+
+    synchronized void addCableSource(ForgeEnergyReceiver face) {
+        exchange().attach(face);
+    }
+
+    synchronized void removeCableSource(ForgeEnergyReceiver face) {
+        if (exchange != null) exchange.detach(face);
+    }
+
+    public synchronized int receiveFromCable(int amount, boolean simulate) {
+        if (amount <= 0 || !isValid() || committingExternal || suppliedByHE || undeliveredFE > 0 || receiverEntries.isEmpty()) return 0;
+        return (int) importEnergy(amount, simulate);
+    }
+
+    private long importEnergy(int amount, boolean simulate) {
+        committingExternal = true;
+        try {
+            if (amount > 0 && !providerEntries.isEmpty() && hasLiveSupply()) return 0;
+            boolean retry = undeliveredFE > 0;
+            long moved = exchange().transfer(retry ? HbmEnergyUtil.toForgeInt(undeliveredFE) : amount, simulate);
+            if (retry) undeliveredFE -= moved;
+            if (!simulate) energyTracker += moved;
+            return moved;
+        } finally {
+            committingExternal = false;
+        }
+    }
+
+    // A machine may push before the first network update or immediately after
+    // another machine has advertised power. Do not let tick order pick the source.
+    private boolean hasLiveSupply() {
+        long now = System.currentTimeMillis();
+        for (var entry : providerEntries.entrySet()) {
+            HbmEnergyProvider provider = entry.getKey();
+            if (!isExpired(now, entry.getValue()) && isValidProvider(provider)
+                    && provider.getPower() > 0 && provider.getProviderSpeed() > 0) return true;
+        }
+        return false;
+    }
 
     public HbmPowerNet() {
         this(DEFAULT_TIMEOUT_MS);
@@ -45,11 +100,19 @@ public class HbmPowerNet extends HbmNodeNet<HbmEnergyReceiver, HbmEnergyProvider
     public synchronized DebugSnapshot createDebugSnapshot() {
         long timestamp = System.currentTimeMillis();
         pruneStale(timestamp);
+        // External demand probes may synchronously remove a conductor. Finish
+        // every live-map traversal before invoking the first such callback.
+        List<HbmEnergyProvider> providers = List.copyOf(providerEntries.keySet());
+        List<HbmEnergyReceiver> receivers = List.copyOf(receiverEntries.keySet());
+        long oldestReceiverAgeMs = 0L;
+        for (Long lastSeen : receiverEntries.values()) {
+            oldestReceiverAgeMs = Math.max(oldestReceiverAgeMs, Math.max(0L, timestamp - lastSeen));
+        }
 
         long providerPower = 0L;
         long providerRate = 0L;
         long oldestProviderAgeMs = 0L;
-        for (HbmEnergyProvider provider : providerEntries.keySet()) {
+        for (HbmEnergyProvider provider : providers) {
             providerPower += Math.max(0L, provider.getPower());
             providerRate += Math.max(0L, provider.getProviderSpeed());
         }
@@ -59,20 +122,16 @@ public class HbmPowerNet extends HbmNodeNet<HbmEnergyReceiver, HbmEnergyProvider
 
         long receiverDemand = 0L;
         long receiverRate = 0L;
-        long oldestReceiverAgeMs = 0L;
         Map<HbmEnergyReceiver.ConnectionPriority, Integer> receiversByPriority =
                 new EnumMap<>(HbmEnergyReceiver.ConnectionPriority.class);
         for (HbmEnergyReceiver.ConnectionPriority priority : HbmEnergyReceiver.ConnectionPriority.values()) {
             receiversByPriority.put(priority, 0);
         }
-        for (HbmEnergyReceiver receiver : receiverEntries.keySet()) {
+        for (HbmEnergyReceiver receiver : receivers) {
             receiverDemand += Math.min(Math.max(0L, receiver.getMaxPower() - receiver.getPower()), receiver.getReceiverSpeed());
             receiverRate += Math.max(0L, receiver.getReceiverSpeed());
             HbmEnergyReceiver.ConnectionPriority priority = receiver.getPriority();
             receiversByPriority.put(priority, receiversByPriority.get(priority) + 1);
-        }
-        for (Long lastSeen : receiverEntries.values()) {
-            oldestReceiverAgeMs = Math.max(oldestReceiverAgeMs, Math.max(0L, timestamp - lastSeen));
         }
 
         return new DebugSnapshot(
@@ -122,6 +181,8 @@ public class HbmPowerNet extends HbmNodeNet<HbmEnergyReceiver, HbmEnergyProvider
     public synchronized void clearSubscriptions() {
         receiverEntries.clear();
         providerEntries.clear();
+        exchange = null;
+        suppliedByHE = false;
         energyTracker = 0L;
     }
 
@@ -146,6 +207,9 @@ public class HbmPowerNet extends HbmNodeNet<HbmEnergyReceiver, HbmEnergyProvider
 
         List<HbmEnergyReceiver> receivers = new ArrayList<>(powerNet.receiverEntries.keySet());
         List<HbmEnergyProvider> providers = new ArrayList<>(powerNet.providerEntries.keySet());
+        undeliveredFE += powerNet.undeliveredFE;
+        powerNet.undeliveredFE = 0;
+        if (powerNet.exchange != null) exchange().merge(powerNet.exchange);
         super.joinNetwork(network);
         for (HbmEnergyReceiver receiver : receivers) {
             addReceiver(receiver);
@@ -156,14 +220,69 @@ public class HbmPowerNet extends HbmNodeNet<HbmEnergyReceiver, HbmEnergyProvider
     }
 
     public synchronized long update() {
-        if (providerEntries.isEmpty() || receiverEntries.isEmpty()) {
-            return 0L;
-        }
+        if (committingExternal) return 0L;
+        suppliedByHE = false;
+        boolean canPull = exchange != null && exchange.beginPass();
+        if (receiverEntries.isEmpty()) return 0L;
+        long moved = providerEntries.isEmpty() ? 0L : providerEntries.size() == 1 ? updateSingle() : updateMultiple();
+        return (canPull || undeliveredFE > 0) && !suppliedByHE && moved == 0 && isValid() ? importEnergy(0, false) : moved;
+    }
 
+    /** Keep the overwhelmingly common one-source/one-load HE path small enough for JIT inlining. */
+    private long updateSingle() {
+        long timestamp = System.currentTimeMillis();
+        var providers = providerEntries.entrySet().iterator();
+        var source = providers.next();
+        HbmEnergyProvider provider = source.getKey();
+        long available = 0L;
+        if (isExpired(timestamp, source.getValue()) || !isValidProvider(provider)) {
+            providers.remove();
+            provider = null;
+        } else if (HbmEnergyPendingOutputs.containsPending(provider)) {
+            provider = null;
+        } else {
+            available = Math.min(provider.getPower(), provider.getProviderSpeed());
+            if (available <= 0L) {
+                provider = null;
+                available = 0L;
+            }
+        }
+        suppliedByHE = available > 0;
+        // A native provider getter may itself update subscriptions. Retain the
+        // original choice of single versus grouped receivers after those calls.
+        if (receiverEntries.size() != 1) {
+            ReceiverDemand demand = collectReceivers(timestamp, available);
+            if (demand.hasExternal()) return settleExternal(provider, null, available, null, demand);
+            return finishSingleProvider(provider, available, demand.distribute(available, false, this));
+        }
+        var receivers = receiverEntries.entrySet().iterator();
+        var target = receivers.next();
+        if (target.getKey() instanceof ForgeEnergyReceiver input) {
+            if (isExpired(timestamp, target.getValue()) || !isValidReceiver(input)) {
+                receivers.remove();
+                return 0L;
+            }
+            return settleExternal(provider, null, available, input, null);
+        }
+        long used = distributeSingle(timestamp, available, receivers, target);
+        return finishSingleProvider(provider, available, used);
+    }
+
+    private long finishSingleProvider(HbmEnergyProvider provider, long available, long used) {
+        if (used > 0L && provider != null) {
+            if (used <= (1L << 53)) provider.usePower(used);
+            else removeFromProviders(List.of(new Entry<>(provider, available)), available, used);
+        }
+        energyTracker += used;
+        return used;
+    }
+
+    private long updateMultiple() {
         long timestamp = System.currentTimeMillis();
         HbmEnergyProvider single = null;
         List<Entry<HbmEnergyProvider>> providers = null;
         long powerAvailable = 0L;
+        var pending = HbmEnergyPendingOutputs.anyPending() ? HbmEnergyPendingOutputs.current() : null;
         var iterator = providerEntries.entrySet().iterator();
         while (iterator.hasNext()) {
             var entry = iterator.next();
@@ -172,6 +291,7 @@ public class HbmPowerNet extends HbmNodeNet<HbmEnergyReceiver, HbmEnergyProvider
                 iterator.remove();
                 continue;
             }
+            if (pending != null && pending.contains(provider)) continue;
             long available = Math.min(provider.getPower(), provider.getProviderSpeed());
             if (available <= 0L) {
                 continue;
@@ -188,9 +308,25 @@ public class HbmPowerNet extends HbmNodeNet<HbmEnergyReceiver, HbmEnergyProvider
             powerAvailable += available;
         }
 
-        long energyUsed = receiverEntries.size() == 1
-                ? distributeSingle(timestamp, powerAvailable)
-                : collectReceivers(timestamp, powerAvailable).distribute(powerAvailable, false);
+        suppliedByHE = powerAvailable > 0;
+        long energyUsed;
+        if (receiverEntries.size() == 1) {
+            var receivers = receiverEntries.entrySet().iterator();
+            var entry = receivers.next();
+            HbmEnergyReceiver receiver = entry.getKey();
+            if (receiver instanceof ForgeEnergyReceiver input) {
+                if (isExpired(timestamp, entry.getValue()) || !isValidReceiver(receiver)) {
+                    receivers.remove();
+                    return 0L;
+                }
+                return settleExternal(single, providers, powerAvailable, input, null);
+            }
+            energyUsed = distributeSingle(timestamp, powerAvailable, receivers, entry);
+        } else {
+            ReceiverDemand demand = collectReceivers(timestamp, powerAvailable);
+            if (demand.hasExternal()) return settleExternal(single, providers, powerAvailable, null, demand);
+            energyUsed = demand.distribute(powerAvailable, false, this);
+        }
         if (energyUsed > 0L && single != null) {
             if (providers == null && energyUsed <= (1L << 53)) {
                 // The only provider has weight one, with no double rounding or random remainder.
@@ -206,8 +342,53 @@ public class HbmPowerNet extends HbmNodeNet<HbmEnergyReceiver, HbmEnergyProvider
         return energyUsed;
     }
 
+    /** Forge simulations run after the subscriber traversal; holds end only after HE is debited. */
+    private long settleExternal(HbmEnergyProvider single, List<Entry<HbmEnergyProvider>> providers,
+            long original, ForgeEnergyReceiver lone, ReceiverDemand demand) {
+        var pending = HbmEnergyPendingOutputs.current();
+        int depth = pending.size();
+        if (providers == null) {
+            if (single != null) pending.hold(single);
+        } else {
+            for (var entry : providers) pending.hold(entry.value);
+        }
+        committingExternal = true;
+        try {
+            long token = lone == null ? 0L : lone.prepare(this, original);
+            if (demand != null) demand.simulateExternal(this);
+            long available = 0L;
+            if (providers == null) {
+                if (single != null && providerEntries.containsKey(single) && isValidProvider(single)) {
+                    available = Math.max(0L, Math.min(original, Math.min(single.getPower(), single.getProviderSpeed())));
+                }
+            } else {
+                int kept = 0;
+                for (int i = 0; i < providers.size(); i++) {
+                    var entry = providers.get(i);
+                    if (!providerEntries.containsKey(entry.value) || !isValidProvider(entry.value)) continue;
+                    entry.amount = Math.max(0L, Math.min(entry.amount,
+                            Math.min(entry.value.getPower(), entry.value.getProviderSpeed())));
+                    available += entry.amount;
+                    providers.set(kept++, entry);
+                }
+                if (kept < providers.size()) providers.subList(kept, providers.size()).clear();
+            }
+            long used = lone != null ? lone.commitPrepared(this, token, available)
+                    : demand.distribute(available, false, this);
+            if (used > 0L && single != null) {
+                if (providers == null && used <= (1L << 53)) single.usePower(used);
+                else removeFromProviders(providers == null ? List.of(new Entry<>(single, available)) : providers, available, used);
+            }
+            energyTracker += used;
+            return used;
+        } finally {
+            pending.release(depth);
+            committingExternal = false;
+        }
+    }
+
     public synchronized long sendPowerDiode(long power) {
-        if (receiverEntries.isEmpty()) {
+        if (committingExternal || receiverEntries.isEmpty()) {
             return power;
         }
 
@@ -223,23 +404,31 @@ public class HbmPowerNet extends HbmNodeNet<HbmEnergyReceiver, HbmEnergyProvider
                 iterator.remove();
                 continue;
             }
-            demand.add(receiver, Math.min(receiver.getMaxPower() - receiver.getPower(), receiver.getReceiverSpeed()));
+            if (receiver instanceof ForgeEnergyReceiver input) demand.defer(input);
+            else demand.add(receiver, Math.min(receiver.getMaxPower() - receiver.getPower(), receiver.getReceiverSpeed()));
         }
-        long energyUsed = demand.distribute(power, true);
+        if (demand.hasExternal()) {
+            committingExternal = true;
+            try {
+                demand.simulateExternal(this);
+                long used = demand.distribute(power, true, this);
+                energyTracker += used;
+                return power - used;
+            } finally {
+                committingExternal = false;
+            }
+        }
+        long energyUsed = demand.distribute(power, true, this);
         energyTracker += energyUsed;
         return power - energyUsed;
     }
 
-    private long distributeSingle(long timestamp, long available) {
-        var iterator = receiverEntries.entrySet().iterator();
-        var entry = iterator.next();
+    private long distributeSingle(long timestamp, long available,
+            Iterator<Map.Entry<HbmEnergyReceiver, Long>> iterator, Map.Entry<HbmEnergyReceiver, Long> entry) {
         HbmEnergyReceiver receiver = entry.getKey();
         if (isExpired(timestamp, entry.getValue()) || !isValidReceiver(receiver)) {
             iterator.remove();
             return 0L;
-        }
-        if (receiver instanceof ForgeEnergyReceiver input) {
-            return input.receiveAvailable(available);
         }
         long demand = Math.min(Math.max(0L, receiver.getMaxPower() - receiver.getPower()), receiver.getReceiverSpeed());
         if (demand <= 0L) {
@@ -261,7 +450,8 @@ public class HbmPowerNet extends HbmNodeNet<HbmEnergyReceiver, HbmEnergyProvider
                 iterator.remove();
                 continue;
             }
-            if (available == 0L && receiver instanceof ForgeEnergyReceiver) {
+            if (receiver instanceof ForgeEnergyReceiver input) {
+                if (available != 0L) result.defer(input);
                 continue;
             }
             long demand = Math.min(Math.max(0L, receiver.getMaxPower() - receiver.getPower()), receiver.getReceiverSpeed());
@@ -296,7 +486,7 @@ public class HbmPowerNet extends HbmNodeNet<HbmEnergyReceiver, HbmEnergyProvider
         receiverEntries.entrySet().removeIf(entry -> isExpired(timestamp, entry.getValue()) || !isValidReceiver(entry.getKey()));
     }
 
-    private boolean isExpired(long timestamp, long lastSeen) {
+    boolean isExpired(long timestamp, long lastSeen) {
         return timeoutMs > 0L && timestamp - lastSeen > timeoutMs;
     }
 
@@ -321,9 +511,9 @@ public class HbmPowerNet extends HbmNodeNet<HbmEnergyReceiver, HbmEnergyProvider
         return !(subscriber instanceof BlockEntity blockEntity) || (!blockEntity.isRemoved() && blockEntity.getLevel() != null);
     }
 
-    private static final class Entry<T> {
+    private static class Entry<T> {
         private final T value;
-        private final long amount;
+        private long amount;
 
         private Entry(T value, long amount) {
             this.value = value;
@@ -331,11 +521,44 @@ public class HbmPowerNet extends HbmNodeNet<HbmEnergyReceiver, HbmEnergyProvider
         }
     }
 
+    private static final class ExternalEntry extends Entry<HbmEnergyReceiver> {
+        private long token;
+
+        ExternalEntry(ForgeEnergyReceiver input) { super(input, 0L); }
+    }
+
     // Keep allocations local to the settlement. Diodes can re-enter the network during transfer.
     private static final class ReceiverDemand {
         private static final int PRIORITY_COUNT = HbmEnergyReceiver.ConnectionPriority.values().length;
-        private final PriorityGroup[] groups = new PriorityGroup[PRIORITY_COUNT];
+        // Five compressed references and six occupy the same aligned array size.
+        // The last slot records external work without enlarging ReceiverDemand.
+        private final PriorityGroup[] groups = new PriorityGroup[PRIORITY_COUNT + 1];
         private long total;
+
+        void defer(ForgeEnergyReceiver receiver) {
+            int priority = receiver.getPriority().ordinal();
+            PriorityGroup group = groups[priority];
+            if (group == null) groups[priority] = group = new PriorityGroup();
+            groups[PRIORITY_COUNT] = group;
+            group.receivers.add(new ExternalEntry(receiver));
+        }
+
+        boolean hasExternal() { return groups[PRIORITY_COUNT] != null; }
+
+        void simulateExternal(HbmPowerNet net) {
+            for (int priority = 0; priority < PRIORITY_COUNT; priority++) {
+                PriorityGroup group = groups[priority];
+                if (group == null) continue;
+                for (var entry : group.receivers) {
+                    if (!(entry instanceof ExternalEntry external)) continue;
+                    var receiver = (ForgeEnergyReceiver) entry.value;
+                    external.token = receiver.prepare(net, Integer.MAX_VALUE);
+                    entry.amount = (int) external.token;
+                    group.demand += entry.amount;
+            total += entry.amount;
+                }
+            }
+        }
 
         void add(HbmEnergyReceiver receiver, long amount) {
             int priority = receiver.getPriority().ordinal();
@@ -348,15 +571,15 @@ public class HbmPowerNet extends HbmNodeNet<HbmEnergyReceiver, HbmEnergyProvider
             total += amount;
         }
 
-        long distribute(long available, boolean diode) {
+        long distribute(long available, boolean diode, HbmPowerNet net) {
             long toTransfer = Math.min(available, total);
             long energyUsed = 0L;
-            for (int i = groups.length - 1; i >= 0; i--) {
+            for (int i = PRIORITY_COUNT - 1; i >= 0; i--) {
                 PriorityGroup group = groups[i];
                 if (group == null) {
                     continue;
                 }
-                energyUsed += group.distribute(toTransfer, diode);
+                energyUsed += group.distribute(toTransfer, diode, net);
                 toTransfer -= energyUsed;
             }
             return energyUsed;
@@ -367,7 +590,7 @@ public class HbmPowerNet extends HbmNodeNet<HbmEnergyReceiver, HbmEnergyProvider
         private final List<Entry<HbmEnergyReceiver>> receivers = new ArrayList<>();
         private long demand;
 
-        long distribute(long toTransfer, boolean diode) {
+        long distribute(long toTransfer, boolean diode, HbmPowerNet net) {
             long used = 0L;
             for (Entry<HbmEnergyReceiver> entry : receivers) {
                 double weight = (double) entry.amount / (double) demand;
@@ -377,7 +600,11 @@ public class HbmPowerNet extends HbmNodeNet<HbmEnergyReceiver, HbmEnergyProvider
                 if (entry.value instanceof ForgeEnergyReceiver && toTransfer == demand) {
                     toSend = entry.amount;
                 }
-                used += toSend - entry.value.transferPower(toSend);
+                if (entry instanceof ExternalEntry external) {
+                    used += ((ForgeEnergyReceiver) entry.value).commitPrepared(net, external.token, toSend);
+                } else {
+                    used += toSend - entry.value.transferPower(toSend);
+                }
             }
             return used;
         }

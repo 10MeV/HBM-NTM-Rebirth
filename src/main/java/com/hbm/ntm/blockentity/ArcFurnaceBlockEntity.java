@@ -25,6 +25,7 @@ import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.registry.ModItems;
 import com.hbm.ntm.sound.LegacyMachineAudioBridge;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
+import com.hbm.ntm.util.LegacyUpgradeSlotSound;
 import com.hbm.util.CrucibleUtil;
 import java.util.ArrayList;
 import java.util.List;
@@ -90,6 +91,10 @@ public class ArcFurnaceBlockEntity extends HbmEnergyBlockEntity
             setChanged();
             if (slot == SLOT_UPGRADE) {
                 upgradeSlotCache.invalidate();
+                if (!loadingInventory) {
+                    LegacyUpgradeSlotSound.playIfUpgrade(ArcFurnaceBlockEntity.this, slot, getStackInSlot(slot),
+                            SLOT_UPGRADE, SLOT_UPGRADE, 0.5D, 1.0F, 1.0F);
+                }
             }
         }
 
@@ -153,6 +158,7 @@ public class ArcFurnaceBlockEntity extends HbmEnergyBlockEntity
     private boolean progressing;
     private boolean hasMaterial;
     private boolean liquidMode;
+    private boolean loadingInventory;
     private final List<MaterialStack> liquids = new ArrayList<>();
     private final byte[] syncedElectrodeStates = new byte[3];
     private Object lidAudioLoop;
@@ -877,7 +883,12 @@ public class ArcFurnaceBlockEntity extends HbmEnergyBlockEntity
     @Override
     public void load(CompoundTag tag) {
         super.load(tag);
-        HbmInventoryMenuHelper.loadLegacyOrForgeItemsCompound(tag, TAG_ITEMS, items);
+        loadingInventory = true;
+        try {
+            HbmInventoryMenuHelper.loadLegacyOrForgeItemsCompound(tag, TAG_ITEMS, items);
+        } finally {
+            loadingInventory = false;
+        }
         delay = tag.getInt(TAG_DELAY);
         liquidMode = tag.getBoolean(TAG_LIQUID_MODE);
         progressing = tag.getBoolean(TAG_IS_PROGRESSING);

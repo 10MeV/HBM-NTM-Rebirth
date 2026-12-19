@@ -62,7 +62,7 @@ public final class HbmEnergyConnectionUtil {
             return connector.canConnectEnergy(targetSide);
         }
         return external && blockEntity != null
-                && ForgeEnergyReceiver.accepts(ForgeEnergyReceiver.input(blockEntity, targetSide).orElse(null));
+                && ForgeEnergyReceiver.connects(ForgeEnergyReceiver.input(blockEntity, targetSide).orElse(null));
     }
 
     public static boolean canConnect(BlockGetter level, BlockPos pos, HbmEnergyConnector connector, Direction direction) {

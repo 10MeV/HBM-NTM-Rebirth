@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "C": {
+      "item": "hbm_ntm_rebirth:circuit_controller"
+    },
+    "M": {
+      "tag": "forge:gun_mechanisms/saturnite"
+    },
+    "W": {
+      "item": "hbm_ntm_rebirth:jetpack_part_wings"
+    }
+  },
+  "pattern": [
+    " C ",
+    "MWM"
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:jetpack_part_wings_bomb"
+  },
+  "show_notification": true
+}

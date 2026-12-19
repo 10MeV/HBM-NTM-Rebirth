@@ -87,7 +87,7 @@ public class ResearchReactorScreen extends AbstractContainerScreen<ResearchReact
     protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
         graphics.drawString(font, title, 121 - font.width(title) / 2, 6, 0xE5E5E5, false);
         graphics.drawString(font, playerInventoryTitle, 8, inventoryLabelY, 0x404040, false);
-        graphics.drawString(font,net.minecraft.network.chat.Component.translatable("hbmmat.flux"), 6, 13, 0xE5E5E5, false);
+        graphics.drawString(font, Component.translatable("text.hbm_ntm_rebirth.5fea22d12f55"), 6, 13, 0xE5E5E5, false);
         graphics.drawString(font,net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.ee2556352ebb"), 6, 51, 0xE5E5E5, false);
         graphics.drawString(font,net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.32d7e8208247"), 6, 89, 0xE5E5E5, false);
     }

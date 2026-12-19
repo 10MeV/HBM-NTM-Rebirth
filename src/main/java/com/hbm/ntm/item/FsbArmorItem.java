@@ -148,6 +148,16 @@ public class FsbArmorItem extends ArmorItem implements ArmorDashProvider {
         }
     }
 
+    @Nullable
+    public FullSetEffect fullSetEffect(MobEffect type) {
+        for (FullSetEffect effect : fullSetEffects) {
+            if (effect.effect().get() == type) {
+                return effect;
+            }
+        }
+        return null;
+    }
+
     /**
      * The legacy {@code ArmorFSB#handleTick} deliberately ran its step-sound branch only on the
      * local client.  Keep it separate from the server-authoritative full-set effects so it is not

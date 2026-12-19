@@ -13,6 +13,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraftforge.fml.util.ObfuscationReflectionHelper;
 
+import java.lang.reflect.Field;
 import java.util.AbstractList;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -179,10 +180,17 @@ public final class ArmorUtil {
         com.hbm.ntm.radiation.ArmorUtil.damageSuitAll(entity, amount);
     }
 
+    private static final class FlightFields {
+        private static final Field ABOVE_GROUND_TICK_COUNT =
+                ObfuscationReflectionHelper.findField(ServerGamePacketListenerImpl.class, "f_9737_");
+    }
+
     public static void resetFlightTime(Player player) {
-        if (player instanceof ServerPlayer serverPlayer) {
-            ObfuscationReflectionHelper.setPrivateValue(ServerGamePacketListenerImpl.class,
-                    serverPlayer.connection, 0, "f_9737_");
+        if (!(player instanceof ServerPlayer serverPlayer)) return;
+        try {
+            FlightFields.ABOVE_GROUND_TICK_COUNT.setInt(serverPlayer.connection, 0);
+        } catch (IllegalAccessException exception) {
+            throw new IllegalStateException("Cannot reset the server player's flight counter", exception);
         }
     }
 

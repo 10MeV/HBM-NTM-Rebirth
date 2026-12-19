@@ -437,7 +437,6 @@ public class StrandCasterBlockEntity extends HbmFluidBlockEntity
     private boolean tickServer(Level level) {
         int oldWater = waterTank.getFill(), oldSteam = steamTank.getFill();
         refreshTrackedTransceiverFluidPorts(waterTank, steamTank, this);
-        if (steamTank.getFill() > 0) tryProvideFluidToPorts(steamTank.getTankType(), steamTank.getPressure(), this);
         trimOverflow(level);
         FoundryMoldItem.Mold mold = getInstalledMold();
         if (mold != null && amount >= mold.cost() && waterTank.getFill() >= 5 * mold.cost()

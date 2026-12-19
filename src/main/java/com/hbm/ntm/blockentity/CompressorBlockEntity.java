@@ -399,6 +399,7 @@ public class CompressorBlockEntity extends HbmEnergyAndFluidBlockEntity
         int clamped = HbmFluidTank.clampPressure(pressure);
         if (clamped != inputTank.getPressure()) {
             inputTank.withPressure(clamped);
+            invalidateFluidHandlers();
             setupOutputTank();
             progress = 0;
             setChanged();
@@ -597,6 +598,7 @@ public class CompressorBlockEntity extends HbmEnergyAndFluidBlockEntity
         if (tag.contains(TAG_INPUT_PRESSURE)) {
             inputTank.withPressure(tag.getInt(TAG_INPUT_PRESSURE));
         }
+        invalidateFluidHandlers();
         upgradeSlotCache.invalidate();
         setupOutputTank();
     }

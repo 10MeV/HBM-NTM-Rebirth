@@ -2,7 +2,7 @@ package com.hbm.ntm.client.overlay;
 
 import com.hbm.interfaces.IItemHUD;
 import com.hbm.interfaces.ItemHudRenderContext;
-import com.hbm.ntm.config.HbmClientConfig;
+import com.hbm.ntm.client.HudLayout;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
@@ -29,7 +29,19 @@ public final class LegacyItemHudRenderer {
         }
     }
 
-    private record Context(RenderGuiOverlayEvent.Post event) implements ItemHudRenderContext {
+    private static final class Context implements ItemHudRenderContext {
+        private final RenderGuiOverlayEvent.Post event;
+        private HudLayout.Box toolBox;
+
+        private Context(RenderGuiOverlayEvent.Post event) {
+            this.event = event;
+        }
+
+        private HudLayout.Box toolBox() {
+            if (toolBox == null) toolBox = ToolAbilityHudRenderer.bounds(screenWidth(), screenHeight());
+            return toolBox;
+        }
+
         @Override
         public int screenWidth() {
             return event.getWindow().getGuiScaledWidth();
@@ -42,12 +54,12 @@ public final class LegacyItemHudRenderer {
 
         @Override
         public int toolAbilityHudOffsetX() {
-            return HbmClientConfig.toolHudIndicatorX();
+            return toolBox().x() - (screenWidth() / 2 - 24);
         }
 
         @Override
         public int toolAbilityHudOffsetY() {
-            return HbmClientConfig.toolHudIndicatorY();
+            return toolBox().y() - (screenHeight() / 2 + 8);
         }
 
         @Override

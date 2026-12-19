@@ -3,6 +3,7 @@ package com.hbm.ntm.blockentity;
 import com.hbm.ntm.api.block.LegacyLookOverlay;
 import com.hbm.ntm.api.block.LegacyLookOverlayLines;
 import com.hbm.ntm.api.block.LegacyLookOverlayProvider;
+import com.hbm.ntm.block.NetworkBlockUpdates;
 import com.hbm.ntm.fluid.ForgeFluidHandlerAdapter;
 import com.hbm.ntm.fluid.ForgeRecipeFluidHandlerAdapter;
 import com.hbm.ntm.fluid.HbmFluidContainerRegistry;
@@ -39,6 +40,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
@@ -50,6 +52,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.AABB;
 import net.minecraftforge.common.capabilities.Capability;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
@@ -70,6 +73,8 @@ public abstract class HbmFluidBlockEntity extends BlockEntity implements HbmFlui
     private final List<HbmFluidTank> tanks;
     private final Map<Direction, LazyOptional<IFluidHandler>> sidedFluidHandlers = new EnumMap<>(Direction.class);
     private LazyOptional<IFluidHandler> nullSideFluidHandler;
+    private boolean fluidCapsAvailable = true;
+    private int fluidGeneration;
     private final Map<com.hbm.ntm.fluid.FluidType, HbmFluidNode> fluidNodes = new HashMap<>();
     private final HbmFluidPortSubscriptionTracker fluidPortSubscriptions = new HbmFluidPortSubscriptionTracker();
 
@@ -1217,6 +1222,9 @@ public abstract class HbmFluidBlockEntity extends BlockEntity implements HbmFlui
 
     @Override
     public void onChunkUnloaded() {
+        for (HbmFluidNode node : fluidNodes.values()) {
+            node.detachExternalInputs();
+        }
         detachTrackedFluidPortsOnLifecycle();
         super.onChunkUnloaded();
     }
@@ -1297,28 +1305,73 @@ public abstract class HbmFluidBlockEntity extends BlockEntity implements HbmFlui
     }
 
     @Override
+    public void setBlockState(BlockState state) {
+        BlockState previous = getBlockState();
+        super.setBlockState(state);
+        if (previous != state && (previous.getOptionalValue(BlockStateProperties.HORIZONTAL_FACING).orElse(null)
+                != state.getOptionalValue(BlockStateProperties.HORIZONTAL_FACING).orElse(null)
+                || previous.getOptionalValue(BlockStateProperties.FACING).orElse(null)
+                != state.getOptionalValue(BlockStateProperties.FACING).orElse(null))) {
+            // The same tile may rotate in place, including previously closed sides.
+            invalidateFluidHandlers();
+        }
+    }
+
+    @Override
     public void invalidateCaps() {
+        fluidCapsAvailable = false;
+        fluidGeneration++;
         super.invalidateCaps();
         invalidateFluidHandlers();
     }
 
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        fluidCapsAvailable = true;
+    }
+
+    /** A mode change keeps live tank views dynamic. Unloading retires them permanently. */
+    protected final BooleanSupplier fluidHandlerLifetime() {
+        int generation = fluidGeneration;
+        return () -> fluidCapsAvailable && generation == fluidGeneration;
+    }
+
     protected void invalidateFluidHandlers() {
-        for (LazyOptional<IFluidHandler> handler : sidedFluidHandlers.values()) {
+        if (sidedFluidHandlers.isEmpty() && nullSideFluidHandler == null) {
+            return;
+        }
+        // Forge listeners can immediately request a replacement on any side.
+        var previous = List.copyOf(sidedFluidHandlers.values());
+        var unsided = nullSideFluidHandler;
+        sidedFluidHandlers.clear();
+        nullSideFluidHandler = null;
+        for (LazyOptional<IFluidHandler> handler : previous) {
             handler.invalidate();
         }
-        sidedFluidHandlers.clear();
-        if (nullSideFluidHandler != null) {
-            nullSideFluidHandler.invalidate();
-            nullSideFluidHandler = null;
+        if (unsided != null) {
+            unsided.invalidate();
         }
     }
 
     @Override
     public @NotNull <T> LazyOptional<T> getCapability(@NotNull Capability<T> capability, @Nullable Direction side) {
         if (capability == ForgeCapabilities.FLUID_HANDLER) {
-            return getFluidHandler(side).cast();
+            return fluidCapsAvailable ? getFluidHandler(side).cast() : LazyOptional.empty();
         }
         return super.getCapability(capability, side);
+    }
+
+    @Override
+    public void setChanged() {
+        NetworkBlockUpdates.markChanged(this);
+    }
+
+    /** A change to port permissions can require adjacent pipes to query our capabilities again. */
+    protected final void notifyFluidNeighbors() {
+        if (level != null && !level.isClientSide) {
+            NetworkBlockUpdates.notifyLoadedNeighbors(level, worldPosition, getBlockState());
+        }
     }
 
     protected void onFluidContentsChanged() {
@@ -1364,25 +1417,30 @@ public abstract class HbmFluidBlockEntity extends BlockEntity implements HbmFlui
         }
         List<HbmFluidTank> inputTanks = mode.canFill() ? getInputTanks(side) : List.of();
         List<HbmFluidTank> outputTanks = mode.canDrain() ? getOutputTanks(side) : List.of();
+        BooleanSupplier live = fluidHandlerLifetime();
         return new ForgeFluidHandlerAdapter(
                 inputTanks,
                 outputTanks,
                 getInputPressure(side),
                 mode.canFill(),
                 mode.canDrain(),
-                this::onFluidContentsChanged) {
+                this::onForgeFluidTransfer) {
             @Override
             protected boolean canFillNow() {
-                return super.canFillNow() && isLoaded()
+                return live.getAsBoolean() && super.canFillNow() && isLoaded()
                         && normalizeFluidSideMode(getFluidSideMode(side)).canFill();
             }
 
             @Override
             protected boolean canDrainNow() {
-                return super.canDrainNow() && isLoaded()
+                return live.getAsBoolean() && super.canDrainNow() && isLoaded()
                         && normalizeFluidSideMode(getFluidSideMode(side)).canDrain();
             }
         };
+    }
+
+    protected void onForgeFluidTransfer() {
+        onFluidContentsChanged();
     }
 
     protected int getInputPressure(@Nullable Direction side) {

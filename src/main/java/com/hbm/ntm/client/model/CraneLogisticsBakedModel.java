@@ -4,6 +4,7 @@ import com.hbm.ntm.HbmNtm;
 import com.hbm.ntm.block.CraneLogisticsBlock;
 import com.hbm.ntm.blockentity.CraneLogisticsBlockEntity;
 import com.hbm.ntm.blockentity.CraneLogisticsBlockEntity.CraneRenderData;
+import com.hbm.ntm.client.obj.LegacyIsbrhBlockPlans.UvRotationPlan;
 import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -70,10 +71,14 @@ public class CraneLogisticsBakedModel implements BakedModel {
 
     private List<BakedQuad> buildQuads(RenderKey key) {
         List<BakedQuad> quads = new ArrayList<>(6);
+        // RenderBlocks rotation values are not quarter-turn angles. Use the shared
+        // legacy UV baker for the top rotation and the bottom face's V direction.
+        var uvPlan = new LegacyBoxDuctFaceBaker.Plan(
+                new UvRotationPlan(legacyTopRotation(key.input(), key.output()), 0, 0, 0, 0, 0, true), false);
         for (Direction face : Direction.values()) {
             String texture = textureFor(face, key.input(), key.output());
-            quads.add(bakeFace(face, sprites.get(texture), face == Direction.UP
-                    ? topRotation(key.input(), key.output()) * 90 : 0));
+            TextureAtlasSprite sprite = sprites.get(texture);
+            quads.add(LegacyBoxDuctFaceBaker.apply(bakeFace(face, sprite), face, sprite, uvPlan));
         }
         return List.copyOf(quads);
     }
@@ -113,7 +118,7 @@ public class CraneLogisticsBakedModel implements BakedModel {
         return style.baseSide;
     }
 
-    private int topRotation(Direction input, Direction output) {
+    private int legacyTopRotation(Direction input, Direction output) {
         if (input.getAxis().isVertical()) return 0;
         Direction turn = leftHandRotation(input, output);
         if (style.turnAwareTopRotation && output.getOpposite() != input) {
@@ -136,6 +141,16 @@ public class CraneLogisticsBakedModel implements BakedModel {
                 };
             }
         }
+        // Extractor and Unboxer override the straight/vertical-output cases too.
+        if (style.turnAwareTopRotation) {
+            return switch (input) {
+                case NORTH -> 0;
+                case SOUTH -> 3;
+                case WEST -> 2;
+                case EAST -> 1;
+                default -> 0;
+            };
+        }
         return switch (input) {
             case NORTH -> 3;
             case SOUTH -> 0;
@@ -145,18 +160,11 @@ public class CraneLogisticsBakedModel implements BakedModel {
         };
     }
 
-    private BakedQuad bakeFace(Direction face, TextureAtlasSprite sprite, int rotation) {
+    private BakedQuad bakeFace(Direction face, TextureAtlasSprite sprite) {
         BlockElementFace elementFace = new BlockElementFace(null, -1, "#crane",
-                new BlockFaceUV(uv(face), rotation));
+                new BlockFaceUV(new float[] {0.0F, 0.0F, 16.0F, 16.0F}, 0));
         return FACE_BAKERY.bakeQuad(FROM, TO, elementFace, sprite, face, BlockModelRotation.X0_Y0, null, true,
                 MODEL_ID);
-    }
-
-    private static float[] uv(Direction face) {
-        return switch (face) {
-            case UP, DOWN -> new float[] {0.0F, 0.0F, 16.0F, 16.0F};
-            case NORTH, SOUTH, EAST, WEST -> new float[] {0.0F, 0.0F, 16.0F, 16.0F};
-        };
     }
 
     private static Direction stateInput(@Nullable BlockState state) {

@@ -9,6 +9,8 @@ import com.hbm.ntm.entity.train.RailCarMenuAccess;
 import com.hbm.ntm.item.FsbArmorItem;
 import com.hbm.ntm.network.ModMessages;
 import com.hbm.ntm.network.HbmKeybind;
+import com.hbm.ntm.armor.jetpack.JetpackFlight;
+import com.hbm.ntm.armor.jetpack.ModularJetpackItem;
 import com.hbm.ntm.sound.LegacySoundPlayer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.nbt.CompoundTag;
@@ -20,7 +22,10 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ItemStack;
@@ -63,6 +68,8 @@ public final class HbmPlayerProperties {
     public static final float shieldCap = SHIELD_CAP;
 
     private static final int NOTICE_MILLIS = 1_000;
+    // 6 - (1 + 3) = 2 ticks, the shortest swing with a nonzero frame before wrapping.
+    private static final int MAX_SWING_HASTE_AMPLIFIER = 3;
     private static final Map<UUID, EnumSet<HbmKeybind>> PRESSED_KEYS = new ConcurrentHashMap<>();
     private static final Map<UUID, EnumSet<HbmKeybind>> CLIENT_PRESSED_KEYS = new ConcurrentHashMap<>();
     private static final Map<UUID, RuntimeData> RUNTIME_DATA = new ConcurrentHashMap<>();
@@ -371,6 +378,7 @@ public final class HbmPlayerProperties {
     public static void clearKeyStates(Player player) {
         if (player != null) {
             keyStates(player).remove(player.getUUID());
+            clearJetpackPresses(player);
         }
     }
 
@@ -395,11 +403,21 @@ public final class HbmPlayerProperties {
 
     public static void clearMovementKeyStates(ServerPlayer player) {
         clearKeyState(player, HbmKeybind.JETPACK);
+        clearJetpackPresses(player);
+        clearKeyState(player, HbmKeybind.CYCLE_JETPACK);
+        clearKeyState(player, HbmKeybind.THROTTLE_UP_JETPACK);
+        clearKeyState(player, HbmKeybind.THROTTLE_DOWN_JETPACK);
+        clearKeyState(player, HbmKeybind.GUN_JETPACK);
         clearKeyState(player, HbmKeybind.DASH);
     }
 
     public static void clearMovementKeyStates(Player player) {
         clearKeyState(player, HbmKeybind.JETPACK);
+        clearJetpackPresses(player);
+        clearKeyState(player, HbmKeybind.CYCLE_JETPACK);
+        clearKeyState(player, HbmKeybind.THROTTLE_UP_JETPACK);
+        clearKeyState(player, HbmKeybind.THROTTLE_DOWN_JETPACK);
+        clearKeyState(player, HbmKeybind.GUN_JETPACK);
         clearKeyState(player, HbmKeybind.DASH);
     }
 
@@ -471,6 +489,51 @@ public final class HbmPlayerProperties {
 
     public static boolean isGrenadeDeploymentReady(Player player, int drawDuration) {
         return getGrenadeDeployment(player) >= Math.max(0, drawDuration);
+    }
+
+    /** Only used inside LivingEntity.getCurrentSwingDuration, never for mining or attack attributes. */
+    public static int hasteForSwing(int amplifier, LivingEntity entity) {
+        if (amplifier <= MAX_SWING_HASTE_AMPLIFIER || !(entity instanceof Player player)) {
+            return amplifier;
+        }
+        MobEffectInstance haste = player.getEffect(MobEffects.DIG_SPEED);
+        if (haste == null || haste.getAmplifier() <= MAX_SWING_HASTE_AMPLIFIER) {
+            return amplifier;
+        }
+
+        FsbArmorItem chestplate = FsbArmorItem.chestplate(player);
+        var bonus = chestplate == null ? null : chestplate.fullSetEffect(MobEffects.DIG_SPEED);
+        boolean active = bonus != null && bonus.amplifier() > MAX_SWING_HASTE_AMPLIFIER;
+        if (active && matchesArmorHaste(haste, bonus)) {
+            RuntimeData data = runtime(player);
+            data.armorHaste = haste;
+            data.armorHasteBonus = bonus;
+            data.armorHasteTick = player.tickCount;
+            return MAX_SWING_HASTE_AMPLIFIER;
+        }
+
+        // The server can extend the same instance in place, so require both the original
+        // instance and the suit's time limit. Client packets replace the instance instead.
+        // Accept the last in-flight renewal during that window and let it expire normally.
+        RuntimeData data = runtimeStates(player).get(player.getUUID());
+        if (data != null && data.armorHaste != null) {
+            int elapsed = player.tickCount - data.armorHasteTick;
+            boolean withinBonus = elapsed >= 0 && elapsed < data.armorHasteBonus.duration();
+            boolean sameInstance = data.armorHaste == haste;
+            boolean remaining = player.level().isClientSide ? sameInstance || withinBonus : sameInstance && withinBonus;
+            if (remaining && matchesArmorHaste(haste, data.armorHasteBonus)) {
+                data.armorHaste = haste;
+                return MAX_SWING_HASTE_AMPLIFIER;
+            }
+            data.armorHaste = null;
+        }
+        // Stronger effects can mask a valid set bonus while the set remains equipped.
+        return active ? MAX_SWING_HASTE_AMPLIFIER : amplifier;
+    }
+
+    private static boolean matchesArmorHaste(MobEffectInstance haste, FsbArmorItem.FullSetEffect bonus) {
+        // A weaker servo effect can clear the ambient flag without replacing the suit's amplifier or duration.
+        return haste.getAmplifier() == bonus.amplifier() && haste.endsWithin(bonus.duration());
     }
 
     public static void clearRuntime(Player player) {
@@ -657,6 +720,9 @@ public final class HbmPlayerProperties {
         player.setDeltaMovement(x, y, z);
         player.fallDistance = 0.0F;
         setOnLadder(player, false);
+        if (player instanceof ServerPlayer serverPlayer && serverPlayer.connection != null) {
+            com.hbm.ntm.util.ArmorUtil.resetFlightTime(serverPlayer);
+        }
     }
 
     public static void toggleHud(ServerPlayer player) {
@@ -904,6 +970,11 @@ public final class HbmPlayerProperties {
     private static void handleRisingEdge(ServerPlayer player, HbmKeybind keybind) {
         if (keybind == HbmKeybind.TOGGLE_JETPACK) {
             toggleBackpack(player);
+        } else if (keybind == HbmKeybind.CYCLE_JETPACK) {
+            ModularJetpackItem.cycle(player);
+        } else if (keybind == HbmKeybind.GUN_JETPACK || keybind == HbmKeybind.RELOAD
+                || keybind == HbmKeybind.THROTTLE_UP_JETPACK || keybind == HbmKeybind.THROTTLE_DOWN_JETPACK) {
+            if (ModularJetpackItem.equipped(player)) jetpack(player).press(player, keybind);
         } else if (keybind == HbmKeybind.TOGGLE_MAGNET) {
             toggleMagnet(player);
         } else if (keybind == HbmKeybind.TOGGLE_HEAD) {
@@ -1030,7 +1101,38 @@ public final class HbmPlayerProperties {
         return runtimeStates(player).computeIfAbsent(player.getUUID(), ignored -> new RuntimeData());
     }
 
+    public static JetpackFlight.State jetpack(Player player) {
+        RuntimeData data = runtime(player);
+        if (data.jetpack == null) data.jetpack = new JetpackFlight.State();
+        return data.jetpack;
+    }
+
+    public static boolean isJetpackGliding(Player player) {
+        RuntimeData data = runtimeStates(player).get(player.getUUID());
+        return data != null && data.jetpack != null && data.jetpack.gliding();
+    }
+
+    public static void clearJetpackPresses(Player player) {
+        RuntimeData data = runtimeStates(player).get(player.getUUID());
+        if (data != null && data.jetpack != null) data.jetpack.clearPresses();
+    }
+
+    public static void clearUnequippedJetpack(Player player) {
+        RuntimeData data = runtimeStates(player).get(player.getUUID());
+        if (data != null && data.jetpack != null && !data.jetpack.awaitingEquipment()
+                && !ModularJetpackItem.equipped(player)) data.jetpack = null;
+    }
+
+    public static void clearJetpack(Player player) {
+        RuntimeData data = runtimeStates(player).get(player.getUUID());
+        if (data != null) data.jetpack = null;
+    }
+
     private static final class RuntimeData {
+        private JetpackFlight.State jetpack;
+        private MobEffectInstance armorHaste;
+        private FsbArmorItem.FullSetEffect armorHasteBonus;
+        private int armorHasteTick;
         private boolean dashActivated = true;
         private int dashCooldown;
         private int totalDashCount;

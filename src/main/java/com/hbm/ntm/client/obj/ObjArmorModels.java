@@ -23,6 +23,8 @@ public final class ObjArmorModels {
     public static final LegacyWavefrontModel BISMUTH = model("bismuth").asVBO();
     public static final LegacyWavefrontModel MOD_TESLA = model("mod_tesla").asVBO();
     public static final LegacyWavefrontModel WINGS = model("murk", "wings_murk").asVBO();
+    public static final LegacyWavefrontModel JETPACK = model("jetpack",
+            new ResourceLocation(HbmNtm.MOD_ID, "textures/models/jetpack/jetpack_base.png"));
     public static final LegacyWavefrontModel AXEPACK = model("wings_pheo", "axepack").asVBO();
     public static final LegacyWavefrontModel TAIL = model("tail_peep").asVBO();
     public static final LegacyWavefrontModel PLAYER_FEM = model("player_fem", playerTexture("player_fem")).noSmooth().asVBO();
@@ -57,6 +59,9 @@ public final class ObjArmorModels {
                     entry(BISMUTH, "Head", "Body", "LeftArm", "RightArm", "LeftLeg", "RightLeg",
                             "LeftFoot", "RightFoot"),
                     entry(WINGS, "LeftBase", "LeftTip", "RightBase", "RightTip"),
+                    entry(JETPACK, "BombRight", "BombLeft", "RocketRight", "RocketLeft", "LaserRight", "LaserLeft",
+                            "HMGRight", "HMGLeft", "LMGRight", "LMGLeft", "ThrusterLarge", "Stabilizer",
+                            "WingLeft", "WingRight", "Thrusters", "ExtensionTanks", "Tank", "Base"),
                     entry(ENVSUIT, "Helmet", "Chest", "LeftArm", "RightArm", "LeftLeg", "RightLeg",
                             "LeftFoot", "RightFoot", "Lamps", "Tail"),
                     entry(TAURUN, "Helmet", "Chest", "LeftArm", "RightArm", "LeftLeg", "RightLeg",

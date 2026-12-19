@@ -231,6 +231,17 @@ public final class LegacyOreDictionaryMappings {
         return List.copyOf(names);
     }
 
+    /** DictFrame also registers ingots under the material name alone, without a shape prefix. */
+    public static List<String> legacyHazardNamesForTag(ResourceLocation tagId) {
+        List<String> names = legacyNamesForTag(tagId);
+        if (!names.isEmpty() || tagId == null || !FORGE.equals(tagId.getNamespace()) || tagId.getPath().contains("/")) {
+            return names;
+        }
+        return reverseMaterialNames(tagId.getPath()).stream()
+                .filter(name -> itemTagId(name).equals(tagId))
+                .toList();
+    }
+
     private static void registerExact(String legacyName, String namespace, String path) {
         TagId tag = new TagId(namespace, path);
         EXACT.put(legacyName, tag);

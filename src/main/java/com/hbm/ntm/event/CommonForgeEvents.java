@@ -65,6 +65,7 @@ import com.hbm.ntm.radiation.ArmorUtil;
 import com.hbm.ntm.radiation.ChunkRadiationManager;
 import com.hbm.ntm.radiation.CraterRadiationData;
 import com.hbm.ntm.radiation.HazardExposureUtil;
+import com.hbm.ntm.radiation.HazardRegistry;
 import com.hbm.ntm.radiation.HazmatRegistry;
 import com.hbm.ntm.radiation.HazardType;
 import com.hbm.ntm.radiation.ModDamageSources;
@@ -137,6 +138,7 @@ import net.minecraftforge.event.entity.living.MobSpawnEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.AnvilUpdateEvent;
 import net.minecraftforge.event.RegisterCommandsEvent;
+import net.minecraftforge.event.TagsUpdatedEvent;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.event.entity.player.PlayerSleepInBedEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
@@ -1159,7 +1161,22 @@ public final class CommonForgeEvents {
     }
 
     @SubscribeEvent
+    public static void onHazardTagsUpdated(TagsUpdatedEvent event) {
+        if (event.shouldUpdateStaticData()) HazardRegistry.invalidateTagMatches();
+    }
+
+    @SubscribeEvent
     public static void onServerStarting(ServerStartingEvent event) {
+        if (HbmCommonConfig.startupLoggingEnabled()) {
+            var disabled = new ArrayList<HazardType>();
+            for (HazardType type : HazardType.values()) {
+                if (HazardRegistry.isHazardTypeDisabled(type)) disabled.add(type);
+            }
+            if (!disabled.isEmpty()) {
+                HbmNtm.LOGGER.info("Server disabled item hazard effects {} in {}-common.toml [hazards]. Item tooltips still show these traits.",
+                        disabled, HbmNtm.MOD_ID);
+            }
+        }
         com.hbm.ntm.neutron.RBMKDialRuntime.createDials(event.getServer().overworld());
     }
 

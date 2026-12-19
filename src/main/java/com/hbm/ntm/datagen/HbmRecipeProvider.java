@@ -5595,7 +5595,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 ModItems.DESH_SHOVEL.get(), ModItems.DESH_HOE.get());
 
         legacyElectricToolRecipes(consumer);
-        legacyNonLbsmAdvancedToolRecipes(consumer);
+        legacyAdvancedToolRecipes(consumer);
         legacyChainsawRecipe(consumer);
 
         ShapedRecipeBuilder.shaped(RecipeCategory.COMBAT, ModItems.CROWBAR.get())
@@ -6230,7 +6230,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .save(consumer, id("tools/elec_shovel"));
     }
 
-    private static void legacyNonLbsmAdvancedToolRecipes(Consumer<FinishedRecipe> consumer) {
+    private static void legacyAdvancedToolRecipes(Consumer<FinishedRecipe> consumer) {
         ShapedRecipeBuilder.shaped(RecipeCategory.COMBAT, ModItems.STARMETAL_SWORD.get())
                 .pattern(" I ")
                 .pattern(" B ")
@@ -11656,7 +11656,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .save(consumer, id("assembly_machine/quantum_computing_unit"));
 
         GenericMachineRecipeBuilder.assembly("ass.ultrapureWaterFilter", 200, 100)
-                .inputLegacyOre("ingotPolymer", 16)
+                .inputLegacyOre("ingotAnyPlastic", 16)
                 .inputLegacyOre("ingotFiberglass", 8)
                 .inputItem(item("filter_coal"), 16)
                 .inputLegacyOre("ingotRubber", 8)
@@ -14710,12 +14710,6 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 new Object[][] {{'L', ModItems.CIGARETTE.get()}, {'C', ModItems.RAG.get()},
                         {'R', forgeTag("gems/coal")} });
 
-        // CraftingManager's optional simple-crafting chain: water restores scorched uranium ore.
-        scorchedUraniumOreRecipes(consumer, "ore_uranium", "ore_uranium_scorched");
-        scorchedUraniumOreRecipes(consumer, "ore_nether_uranium", "ore_nether_uranium_scorched");
-        scorchedUraniumOreRecipes(consumer, "ore_gneiss_uranium", "ore_gneiss_uranium_scorched");
-        scorchedUraniumOreRecipes(consumer, "ore_uranium", "ore_sellafield_uranium_scorched");
-
         // 1.7.10 CraftingManager: ballistic jackets.
         ShapedRecipeBuilder.shaped(RecipeCategory.COMBAT, item("jackt"))
                 .pattern("S S")
@@ -15236,24 +15230,6 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 return null;
             }
         });
-    }
-
-    private static void scorchedUraniumOreRecipes(Consumer<FinishedRecipe> consumer,
-                                                   String outputName, String inputName) {
-        ShapelessRecipeBuilder.shapeless(RecipeCategory.MISC, block(outputName))
-                .requires(block(inputName))
-                .requires(Items.WATER_BUCKET)
-                .unlockedBy("has_" + inputName, has(block(inputName)))
-                .save(consumer, id("blocks/" + outputName + "_from_" + inputName + "_water"));
-
-        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, block(outputName), 8)
-                .pattern("OOO")
-                .pattern("OBO")
-                .pattern("OOO")
-                .define('O', block(inputName))
-                .define('B', Items.WATER_BUCKET)
-                .unlockedBy("has_" + inputName, has(block(inputName)))
-                .save(consumer, id("blocks/" + outputName + "_from_" + inputName + "_water_batch"));
     }
 
     @SuppressWarnings("unchecked")

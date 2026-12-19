@@ -20,6 +20,11 @@ public interface HbmEnergyHandler extends HbmEnergyConnector {
 
     long getMaxPower();
 
+    /** Identity shared by native and Forge views of the same physical HE inventory. */
+    default Object energyStorageIdentity() {
+        return this;
+    }
+
     default long clampPower(long power) {
         return Math.max(0L, Math.min(power, getMaxPower()));
     }

@@ -1,0 +1,10 @@
+{
+  "vertex": "waterfall_plumes:plume_occluder",
+  "fragment": "waterfall_plumes:plume_occluder",
+  "attributes": ["Position", "UV0", "Color"],
+  "samplers": [{ "name": "Sampler0" }],
+  "uniforms": [
+    { "name": "ProjMat", "type": "matrix4x4", "count": 16, "values": [1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1] },
+    { "name": "Textured", "type": "float", "count": 1, "values": [0] }
+  ]
+}

@@ -1,10 +1,15 @@
 package com.hbm.ntm.client.obj;
 
+import com.hbm.ntm.client.model.ClassicCableBakedModel;
+import com.hbm.ntm.client.model.FoundryStaticBakedModel;
+import com.hbm.ntm.client.model.HevBatteryBakedModel;
 import com.hbm.ntm.client.render.LegacyMachineEffectPresenter;
 import com.hbm.ntm.client.render.shader.HbmIrisExtendedShaderAccess;
 import com.hbm.ntm.client.render.HbmBakedObjModelDiagnostics;
 import com.hbm.ntm.client.render.HbmRenderFrameLight;
 import com.hbm.ntm.client.renderer.LegacyRecipeIconRenderer;
+import com.hbm.ntm.registry.ModBlocks;
+import java.util.List;
 import java.util.Map;
 import java.util.LinkedHashSet;
 import java.util.Set;
@@ -16,7 +21,9 @@ import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.PreparableReloadListener;
+import net.minecraft.util.RandomSource;
 import net.minecraft.util.profiling.ProfilerFiller;
+import net.minecraftforge.client.model.data.ModelData;
 
 public final class LegacyModelReloadListener implements PreparableReloadListener {
     public LegacyModelReloadListener() {
@@ -85,6 +92,23 @@ public final class LegacyModelReloadListener implements PreparableReloadListener
         LegacyModelTexturePreload.apply(prepared.textures(), Minecraft.getInstance().getTextureManager());
         LegacyModelLayerTextures.register(Minecraft.getInstance().getTextureManager());
         ObjAnimatedScenes.apply(prepared.scenes());
+        prepareStaticItemModels();
+    }
+
+    private static void prepareStaticItemModels() {
+        // ModifyBakingResult runs before the new atlas and OBJ meshes are installed.
+        // Capture only fixed inventory geometry here, into this reload's own wrappers.
+        var shaper = Minecraft.getInstance().getItemRenderer().getItemModelShaper();
+        var random = RandomSource.create(42L);
+        for (var block : List.of(ModBlocks.FOUNDRY_BASIN, ModBlocks.FOUNDRY_MOLD, ModBlocks.FOUNDRY_CHANNEL,
+                ModBlocks.FOUNDRY_TANK, ModBlocks.FOUNDRY_OUTLET, ModBlocks.FOUNDRY_SLAGTAP,
+                ModBlocks.RED_CABLE_CLASSIC, ModBlocks.HEV_BATTERY)) {
+            var model = shaper.getItemModel(block.get().asItem());
+            if (model instanceof FoundryStaticBakedModel || model instanceof ClassicCableBakedModel
+                    || model instanceof HevBatteryBakedModel) {
+                model.getQuads(null, null, random, ModelData.EMPTY, null);
+            }
+        }
     }
 
     public record Prepared(LegacyWavefrontModel.PreparedReload models,

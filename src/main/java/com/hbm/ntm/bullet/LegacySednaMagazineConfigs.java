@@ -64,6 +64,18 @@ public final class LegacySednaMagazineConfigs {
     private static final List<String> FIRE_EXT = cfg("fext_water", "fext_foam", "fext_sand");
     private static final List<String> CHARGE_THROWER = cfg("ct_hook", "ct_mortar", "ct_mortar_charge");
 
+    // XFactoryJetpack. These mounts are selected by the installed wing, outside the handheld receiver list.
+    public static final SednaMagazineConfig JETPACK_LMG = belt("jetpack.lmg", "jetpack_modular",
+            "XFactoryJetpack", R556, "Twin 5.56 mm belt.");
+    public static final SednaMagazineConfig JETPACK_HMG = belt("jetpack.hmg", "jetpack_modular",
+            "XFactoryJetpack", BMG50_BELT, "Alternating .50 BMG belt.");
+    public static final SednaMagazineConfig JETPACK_LASER = belt("jetpack.laser", "jetpack_modular",
+            "XFactoryJetpack", ENERGY_LAS, "Two beams per cell.");
+    public static final SednaMagazineConfig JETPACK_ROCKET = full("jetpack.rocket", "jetpack_modular",
+            "XFactoryJetpack", 0, 24, ROCKET_ML);
+    public static final SednaMagazineConfig JETPACK_BOMB = full("jetpack.bomb", "jetpack_modular",
+            "XFactoryJetpack", 1, 2, NUKE);
+
     public static final SednaMagazineConfig GUN_DEBUG_PRIMARY = register(full("gun_debug.receiver0",
             "gun_debug", "GunFactory", 0, 12, cfg("ammo_debug")));
     public static final SednaMagazineConfig GUN_DEBUG_SECONDARY = register(full("gun_debug.receiver1",

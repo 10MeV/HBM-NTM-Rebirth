@@ -342,14 +342,15 @@ public class ICFReactorBlockEntity extends HbmFluidNetworkBlockEntity
 
     @Override
     protected ForgeFluidHandlerAdapter createFluidHandlerAdapter(@Nullable Direction side, HbmFluidSideMode mode) {
+        var live = fluidHandlerLifetime();
         return new ForgeFluidHandlerAdapter(getReceivingTanks(), getSendingTanks(), getInputPressure(side),
                 mode.canFill(), mode.canDrain(), this::onFluidContentsChanged) {
             @Override protected boolean canFillNow() {
-                return super.canFillNow() && isLoaded() && coolantTank.getTankType() != HbmFluids.NONE;
+                return live.getAsBoolean() && super.canFillNow() && isLoaded() && coolantTank.getTankType() != HbmFluids.NONE;
             }
 
             @Override protected boolean canDrainNow() {
-                return super.canDrainNow() && isLoaded();
+                return live.getAsBoolean() && super.canDrainNow() && isLoaded();
             }
         };
     }

@@ -1,0 +1,10 @@
+{
+  "ref": "refs/tags/0.11.0",
+  "node_id": "MDM6UmVmMjYwODQwNDMyOnJlZnMvdGFncy8wLjExLjA=",
+  "url": "https://api.github.com/repos/KSPModStewards/Waterfall/git/refs/tags/0.11.0",
+  "object": {
+    "sha": "6be4f897ad86577c6ce2c17e6da0848b14d5250a",
+    "type": "commit",
+    "url": "https://api.github.com/repos/KSPModStewards/Waterfall/git/commits/6be4f897ad86577c6ce2c17e6da0848b14d5250a"
+  }
+}

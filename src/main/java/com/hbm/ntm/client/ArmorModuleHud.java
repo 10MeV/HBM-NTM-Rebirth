@@ -2,7 +2,10 @@ package com.hbm.ntm.client;
 
 import com.hbm.ntm.armor.ArmorModHandler;
 import com.hbm.ntm.armor.ArmorModItems;
+import com.hbm.ntm.armor.jetpack.ModularJetpackItem;
+import com.hbm.ntm.armor.jetpack.JetpackPart;
 import com.hbm.ntm.armor.FsbPoweredArmor;
+import com.hbm.ntm.config.HudPanel;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -19,6 +22,7 @@ public final class ArmorModuleHud {
             EquipmentSlot.CHEST,
             EquipmentSlot.HEAD
     };
+    static final int STACK_HEIGHT = ROW_Y_FROM_BOTTOM + LEGACY_ORDER.length * ROW_HEIGHT;
     private static final int MAX_BARS_PER_ROW = (ArmorModHandler.MOD_SLOTS + 1) * 2;
     private static final float[] BAR_FRACTIONS = new float[MAX_BARS_PER_ROW];
     private static final int[] BAR_COLORS = new int[MAX_BARS_PER_ROW];
@@ -28,39 +32,72 @@ public final class ArmorModuleHud {
             return;
         }
 
-        int left = screenWidth / 2 - 91;
+        // All four rows share the same complete-set check, even when a chestpiece has a fuel module.
+        boolean poweredSet = FsbPoweredArmor.hasFullPoweredSetIgnoreCharge(player);
+        HudLayout.Box box = null;
         int row = 0;
         for (EquipmentSlot slot : LEGACY_ORDER) {
-            int barCount = collectBars(player.getItemBySlot(slot), player);
+            ItemStack armor = player.getItemBySlot(slot);
+            int barCount = addBars(armor, poweredSet, 0);
+            ItemStack pack = armor;
+            if (ArmorModHandler.hasMods(armor)) {
+                for (int index = 0; index < ArmorModHandler.MOD_SLOTS; index++) {
+                    ItemStack mod = ArmorModHandler.pryMod(armor, index);
+                    barCount = addBars(mod, poweredSet, barCount);
+                    if (index == ArmorModHandler.plate_only && mod.getItem() instanceof ModularJetpackItem) pack = mod;
+                }
+            }
+            // Both displays can use the same decoded module.
+            if (slot == EquipmentSlot.CHEST && pack.getItem() instanceof ModularJetpackItem) {
+                ModularJetpackHud.render(graphics, screenWidth, screenHeight, player, pack);
+            }
             if (barCount == 0) {
                 continue;
             }
-            drawRow(graphics, left, screenHeight - ROW_Y_FROM_BOTTOM - row * ROW_HEIGHT, barCount);
+            if (box == null) box = bounds(screenWidth, screenHeight);
+            drawRow(graphics, box.x(), box.y() + box.height() - 2 - row * ROW_HEIGHT, barCount);
             row++;
         }
     }
 
-    private static int collectBars(ItemStack armor, Player player) {
-        int count = addBars(armor, player, 0);
-        if (ArmorModHandler.hasMods(armor)) {
-            for (int slot = 0; slot < ArmorModHandler.MOD_SLOTS; slot++) {
-                count = addBars(ArmorModHandler.pryMod(armor, slot), player, count);
-            }
-        }
-        return count;
+    private static HudLayout.Box bounds(int width, int height) {
+        // The stack grows up from its bottom row. Switching equipment must not shift that row.
+        int rows = LEGACY_ORDER.length * ROW_HEIGHT - 1;
+        return HudLayout.place(HudPanel.ARMOR, width, height, width / 2 - 91,
+                height - ROW_Y_FROM_BOTTOM + 2 - rows, BAR_WIDTH, rows);
     }
 
-    private static int addBars(ItemStack stack, Player player, int count) {
+    static void preview(GuiGraphics graphics, int width, int height) {
+        HudLayout.Box box = bounds(width, height);
+        for (int i = 0; i < LEGACY_ORDER.length; i++) {
+            boolean chest = LEGACY_ORDER[i] == EquipmentSlot.CHEST;
+            BAR_FRACTIONS[0] = 0.55F + i * 0.1F;
+            BAR_COLORS[0] = 0x00FF00;
+            if (chest) {
+                BAR_FRACTIONS[1] = 0.75F;
+                BAR_COLORS[1] = JetpackPart.TANK_JETFUEL.fuel.getColor();
+            }
+            drawRow(graphics, box.x(), box.y() + box.height() - 2 - i * ROW_HEIGHT, chest ? 2 : 1);
+        }
+    }
+
+    private static int addBars(ItemStack stack, boolean poweredSet, int count) {
         if (stack.isEmpty()) {
             return count;
         }
-        if (stack.getItem() instanceof FsbPoweredArmor powered
-                && FsbPoweredArmor.hasFullPoweredSetIgnoreCharge(player)) {
+        if (poweredSet && stack.getItem() instanceof FsbPoweredArmor powered) {
             long max = powered.getMaxCharge(stack);
             if (max > 0L && count < MAX_BARS_PER_ROW) {
                 BAR_FRACTIONS[count] = Mth.clamp((float) powered.getCharge(stack) / (float) max, 0.0F, 1.0F);
                 BAR_COLORS[count] = 0x00FF00;
                 count++;
+            }
+        }
+        if (stack.getItem() instanceof ModularJetpackItem && count < MAX_BARS_PER_ROW) {
+            JetpackPart tank = JetpackPart.in(stack, JetpackPart.Slot.TANK);
+            if (tank != null) {
+                BAR_FRACTIONS[count] = (float) ModularJetpackItem.getFuel(stack) / ModularJetpackItem.maxFuel(stack);
+                BAR_COLORS[count++] = tank.fuel.getColor();
             }
         }
         if (stack.getItem() instanceof ArmorModItems.Jetpack jetpack && count < MAX_BARS_PER_ROW) {

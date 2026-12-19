@@ -8,7 +8,6 @@ import com.hbm.ntm.energy.HbmEnergyStorage;
 import com.hbm.ntm.energy.HbmEnergyUtil;
 import com.hbm.ntm.block.HorizontalMachineBlock;
 import com.hbm.ntm.fluid.FluidType;
-import com.hbm.ntm.fluid.ForgeRecipeFluidHandlerAdapter;
 import com.hbm.ntm.fluid.HbmFluidItemTransfer;
 import com.hbm.ntm.fluid.HbmFluidPortSubscriptionTracker;
 import com.hbm.ntm.fluid.HbmFluidRecipeIO;
@@ -33,6 +32,7 @@ import com.hbm.ntm.sound.LegacyMachineAudioBridge;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
 import com.hbm.ntm.util.HbmInventoryUtil;
 import com.hbm.ntm.util.LegacyUpgradeSlotSound;
+import com.hbm.ntm.util.MachineFluidCapability;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
@@ -55,7 +55,6 @@ import net.minecraftforge.common.capabilities.Capability;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.common.util.LazyOptional;
 import net.minecraftforge.energy.IEnergyStorage;
-import net.minecraftforge.fluids.capability.IFluidHandler;
 import net.minecraftforge.items.IItemHandler;
 import net.minecraftforge.items.ItemStackHandler;
 import org.jetbrains.annotations.NotNull;
@@ -145,7 +144,8 @@ public class ProcessingMachineBlockEntity extends BlockEntity implements MenuPro
     private LazyOptional<IItemHandler> itemHandler = LazyOptional.of(AccessibleItemHandler::new);
     private LazyOptional<IEnergyStorage> energyHandler =
             LazyOptional.of(() -> new ForgeEnergyAdapter(energy, true, false));
-    private LazyOptional<IFluidHandler> fluidHandler = createFluidCapability();
+    @Nullable
+    private final MachineFluidCapability fluidHandler;
     private final HbmFluidPortSubscriptionTracker fluidPortSubscriptions = new HbmFluidPortSubscriptionTracker();
 
     private int progress;
@@ -167,6 +167,10 @@ public class ProcessingMachineBlockEntity extends BlockEntity implements MenuPro
     public ProcessingMachineBlockEntity(BlockPos pos, BlockState state, Kind kind) {
         super(ModBlockEntities.PROCESSING_MACHINE.get(), pos, state);
         this.kind = kind;
+        this.fluidHandler = kind == Kind.CRYSTALLIZER
+                ? MachineFluidCapability.recipe(List.of(crystallizerTank), List.of(),
+                        this::onMachineFluidTransfer, this::isLoaded)
+                : null;
         energy.bindMachineReceiver(this);
         int maxPower = maxPowerForKind();
         energy.setMaxPower(maxPower);
@@ -209,7 +213,7 @@ public class ProcessingMachineBlockEntity extends BlockEntity implements MenuPro
             HbmFluidItemTransfer.loadTankFromSlot(machine.items, 3, 4, machine.crystallizerTank);
             // TileEntityMachineCrystallizer#updateConnections refreshes its typed
             // Fluid Mk2 receiver at all eight remote ports every server tick.
-            machine.fluidPortSubscriptions.refreshReceiver(level, pos, machine.crystallizerFluidPorts(),
+            machine.fluidPortSubscriptions.refreshReceiverNoReport(level, pos, machine.crystallizerFluidPorts(),
                     List.of(machine.crystallizerTank), machine);
         }
         if (machine.kind == Kind.CRYSTALLIZER) {
@@ -711,19 +715,13 @@ public class ProcessingMachineBlockEntity extends BlockEntity implements MenuPro
         super.onChunkUnloaded();
     }
 
-    private LazyOptional<IFluidHandler> createFluidCapability() {
-        return LazyOptional.of(() ->
-            ForgeRecipeFluidHandlerAdapter.create(List.of(crystallizerTank), List.of(), 0,
-                    this::onMachineFluidTransfer, this::isLoaded));
-    }
-
     @Override
     public void reviveCaps() {
         super.reviveCaps();
         internalItemHandler = LazyOptional.of(() -> items);
         itemHandler = LazyOptional.of(AccessibleItemHandler::new);
         energyHandler = LazyOptional.of(() -> new ForgeEnergyAdapter(energy, true, false));
-        fluidHandler = createFluidCapability();
+        if (fluidHandler != null) fluidHandler.revive();
     }
 
     @Override
@@ -732,7 +730,7 @@ public class ProcessingMachineBlockEntity extends BlockEntity implements MenuPro
         internalItemHandler.invalidate();
         itemHandler.invalidate();
         energyHandler.invalidate();
-        fluidHandler.invalidate();
+        if (fluidHandler != null) fluidHandler.invalidate();
     }
 
     @Override
@@ -743,8 +741,8 @@ public class ProcessingMachineBlockEntity extends BlockEntity implements MenuPro
         if (capability == ForgeCapabilities.ENERGY) {
             return energyHandler.cast();
         }
-        if (capability == ForgeCapabilities.FLUID_HANDLER && kind == Kind.CRYSTALLIZER) {
-            return fluidHandler.cast();
+        if (capability == ForgeCapabilities.FLUID_HANDLER && fluidHandler != null) {
+            return fluidHandler.view().cast();
         }
         return super.getCapability(capability, side);
     }

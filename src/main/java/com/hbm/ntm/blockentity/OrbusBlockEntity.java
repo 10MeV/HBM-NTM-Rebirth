@@ -17,6 +17,9 @@ public class OrbusBlockEntity extends LegacyBigTankBlockEntity {
     private static final int TANK_CAPACITY = 512_000;
     private static final long TRANSFER_SPEED_FLOOR = 1_000L;
 
+    private Direction cachedFluidPortFacing;
+    private List<FluidPort> cachedFluidPorts;
+
     public OrbusBlockEntity(BlockPos pos, BlockState state) {
         super(pos, state, ModBlockEntities.ORBUS.get(), new HbmFluidTank(HbmFluids.NONE, TANK_CAPACITY));
     }
@@ -26,8 +29,12 @@ public class OrbusBlockEntity extends LegacyBigTankBlockEntity {
         Direction facing = getBlockState().hasProperty(HorizontalMachineBlock.FACING)
                 ? getBlockState().getValue(HorizontalMachineBlock.FACING)
                 : Direction.SOUTH;
+        if (cachedFluidPortFacing == facing) {
+            return cachedFluidPorts;
+        }
+        cachedFluidPortFacing = facing;
         Direction side = LegacyMultiblockOffsets.legacyUpSide(facing);
-        return List.of(
+        cachedFluidPorts = List.of(
                 HbmFluidPortLayouts.legacy(facing, side, 0, 0, -1, Direction.DOWN),
                 HbmFluidPortLayouts.legacy(facing, side, -1, 0, -1, Direction.DOWN),
                 HbmFluidPortLayouts.legacy(facing, side, 0, 1, -1, Direction.DOWN),
@@ -36,6 +43,7 @@ public class OrbusBlockEntity extends LegacyBigTankBlockEntity {
                 HbmFluidPortLayouts.legacy(facing, side, -1, 0, 5, Direction.UP),
                 HbmFluidPortLayouts.legacy(facing, side, 0, 1, 5, Direction.UP),
                 HbmFluidPortLayouts.legacy(facing, side, -1, 1, 5, Direction.UP));
+        return cachedFluidPorts;
     }
 
     @Override

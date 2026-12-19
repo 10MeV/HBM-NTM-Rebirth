@@ -3,6 +3,7 @@ package com.hbm.ntm.client;
 import com.hbm.ntm.HbmNtm;
 import com.hbm.ntm.client.renderer.LegacyScreenQuadRenderer;
 import com.hbm.ntm.config.HbmClientConfig;
+import com.hbm.ntm.config.HudPanel;
 import com.hbm.ntm.item.FsbArmorItem;
 import com.hbm.ntm.registry.ModItems;
 import net.minecraft.client.Minecraft;
@@ -52,8 +53,19 @@ public final class RadiationHud {
             lastRadiation = radiation;
         }
 
-        int x = 16 + HbmClientConfig.geigerOffsetHorizontal();
-        int y = screenHeight - 20 - HbmClientConfig.geigerOffsetVertical();
+        draw(graphics, screenWidth, screenHeight, radiation, rate);
+    }
+
+    static void draw(GuiGraphics graphics, int screenWidth, int screenHeight, float radiation, float rate) {
+        // Reserve the warning icon and rate even while exposure is zero.
+        int left = 16 + HbmClientConfig.geigerOffsetHorizontal();
+        int top = screenHeight - 38 - HbmClientConfig.geigerOffsetVertical();
+        if (left == 16 && top == screenHeight - 38 && HudLayout.coversHotbar(HudPanel.GEIGER, screenWidth, left, left + 94)) {
+            top = Math.max(0, screenHeight - ArmorModuleHud.STACK_HEIGHT - 36);
+        }
+        HudLayout.Box box = HudLayout.place(HudPanel.GEIGER, screenWidth, screenHeight, left, top, 94, 36);
+        int x = box.x();
+        int y = box.y() + 18;
         int bar = LegacyScreenQuadRenderer.scaled(radiation, 1000.0D, BAR_LENGTH);
         graphics.blit(OVERLAY_MISC, x, y, 0, 0, 94, 18);
         if (bar > 0) {

@@ -29,11 +29,17 @@ public final class ClientHbmPlayerProperties {
     public static void mirrorToPlayer(net.minecraft.world.entity.player.Player player) {
         registerListener();
         if (player != null && (mirrorDirty || mirroredPlayer != player)) {
+            // The local tank tick precedes this mirror. A server snapshot may already have
+            // consumed its own ladder flag while ours is still waiting for tickClientRuntime.
+            boolean localLadder = HbmPlayerProperties.isOnLadder(player);
             if (mirroredPlayer != player) {
                 HbmPlayerProperties.applySyncedData(player, latestSyncData);
             } else {
                 // Legacy ExtPropPacket did not overwrite the locally predicted dash counters.
                 HbmPlayerProperties.applyLegacySyncedData(player, latestSyncData);
+            }
+            if (localLadder) {
+                HbmPlayerProperties.markOnLadder(player);
             }
             mirroredPlayer = player;
             mirrorDirty = false;

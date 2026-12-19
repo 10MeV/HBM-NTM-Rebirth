@@ -102,11 +102,6 @@ public class PoweredRedCableBlock extends HbmEnergyNodeBlock {
     }
 
     @Override
-    public boolean canConnectEnergy(BlockGetter level, BlockPos pos, @Nullable net.minecraft.core.Direction side) {
-        return isActive(level.getBlockState(pos)) && super.canConnectEnergy(level, pos, side);
-    }
-
-    @Override
     protected BlockState getConnectionState(BlockState state, BlockGetter level, BlockPos pos) {
         return state
                 .setValue(NORTH, false)

@@ -50,6 +50,66 @@ import net.minecraftforge.gametest.PrefixGameTestTemplate;
 @PrefixGameTestTemplate(false)
 public final class IndustrialRecipeTransferGameTests {
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "industrial_transfer")
+    public static void ammoPressTransfersEveryDefaultIntoItsFixedGridAndProducesExactOutput(GameTestHelper helper) {
+        try (var f = open(helper, ModBlocks.MACHINE_AMMO_PRESS.get())) {
+            var press = (com.hbm.ntm.blockentity.AmmoPressBlockEntity) f.host;
+            var recipes = com.hbm.ntm.recipe.AmmoPressRecipeRuntime.recipes(f.level);
+            check(recipes.size() == 89, "89 published ammo press defaults");
+            for (int index = 0; index < recipes.size(); index++) {
+                var recipe = recipes.get(index);
+                f.clear();
+                press.setSelectedRecipeIndex(index);
+                int source = f.inventory();
+                for (var input : recipe.inputs()) if (input != null) f.set(source++, example(input));
+                var before = f.snapshot();
+                var request = RecipeTransferMenu.request(recipe);
+                check(f.receiver().fillRecipe(f.player, request, false) == Result.READY,
+                        "ammo preview " + recipe.getId());
+                f.unchanged(before, "ammo preview is read only " + recipe.getId());
+                f.send(request);
+                check(recipe.matchesGrid(press.getItems()) && f.player.getInventory().isEmpty(),
+                        "exact counted fixed grid " + recipe.getId());
+                com.hbm.ntm.blockentity.AmmoPressBlockEntity.serverTick(f.level, f.pos, press.getBlockState(), press);
+                check(ItemStack.matches(recipe.output(), f.stack(9)), "ammo output " + recipe.getId());
+                for (int slot = 0; slot < 9; slot++) check(f.stack(slot).isEmpty(), "ammo exact debit " + slot);
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "industrial_transfer")
+    public static void ammoPressTransferRejectsWrongSelectionAndReservesWholeMaximumBatches(GameTestHelper helper) {
+        try (var f = open(helper, ModBlocks.MACHINE_AMMO_PRESS.get())) {
+            var press = (com.hbm.ntm.blockentity.AmmoPressBlockEntity) f.host;
+            var recipe = (com.hbm.ntm.recipe.AmmoPressRecipe) f.recipe("ammo_press/m357_bp");
+            var request = RecipeTransferMenu.request(recipe);
+            press.setSelectedRecipeIndex(-1);
+            f.rejected(request, Result.UNAVAILABLE, "ammo requires explicit selection");
+            press.setSelectedRecipeIndex(com.hbm.ntm.recipe.AmmoPressRecipeRuntime.recipes(f.level).indexOf(recipe));
+            f.set(10, example(recipe.input(1)).copyWithCount(5));
+            f.set(11, example(recipe.input(4)).copyWithCount(2));
+            f.rejected(request, Result.MISSING, "missing casing cannot partially debit lead or powder");
+            f.set(12, example(recipe.input(7)).copyWithCount(2));
+            f.set(0, new ItemStack(Items.DIRT));
+            f.rejected(request, Result.OCCUPIED, "unused ammo cell must be empty");
+            f.set(0, ItemStack.EMPTY);
+            f.set(9, new ItemStack(Items.STONE, 64));
+            request.putBoolean("Max", true);
+            f.send(request);
+            check(f.stack(1).getCount() == 4 && f.stack(4).getCount() == 2 && f.stack(7).getCount() == 2
+                    && f.stack(10).getCount() == 1 && f.stack(11).isEmpty() && f.stack(12).isEmpty()
+                    && ItemStack.matches(f.stack(9), new ItemStack(Items.STONE, 64)),
+                    "two complete batches; preserve output and one excess lead");
+            f.set(9, ItemStack.EMPTY);
+            com.hbm.ntm.blockentity.AmmoPressBlockEntity.serverTick(f.level, f.pos, press.getBlockState(), press);
+            check(ItemStack.matches(f.stack(9), recipe.output().copyWithCount(32)), "both batches produce together");
+            press.setSelectedRecipeIndex(-1);
+            f.rejected(request, Result.UNAVAILABLE, "deselected ammo cannot transfer");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "industrial_transfer")
     public static void arcWelderTransfersCompleteRecipesAndExecutesMotor(GameTestHelper helper) {
         try (var f = open(helper, ModBlocks.MACHINE_ARC_WELDER.get())) {
             var welder = (ArcWelderBlockEntity) f.host;

@@ -229,12 +229,16 @@ public final class RadiationConfig {
         GLYPHID_NUCLEAR_CHANCE = glyphidChance(builder, "glyphidNuclearChance", "12.GC08_johnsonChance", List.of(-50, 60, 50));
         builder.pop();
 
-        builder.push("hazards");
+        builder.comment("The server controls item hazard effects. A disabled effect still appears in item tooltips.")
+                .push("hazards");
         DISABLE_ASBESTOS = builder.define("disableAsbestos", false);
         DISABLE_BLINDING = builder.define("disableBlinding", false);
         DISABLE_COAL = builder.define("disableCoal", false);
         DISABLE_EXPLOSIVE = builder.define("disableExplosive", false);
-        DISABLE_HOT = builder.define("disableHot", false);
+        DISABLE_HOT = builder
+                .comment("Set true to stop hot items such as white phosphorus from igniting their carrier.",
+                        "With the default false, water, rain or a tungsten reacher in the inventory or offhand prevent ignition.")
+                .define("disableHot", false);
         DISABLE_HYDROACTIVE = builder.define("disableHydroactive", false);
         DISABLE_FIBROSIS = builder
                 .comment("Legacy HAZ_06_disableFibrosis mirror. The 1.7.10 source declares this setting but no hazard or event consumes it.")

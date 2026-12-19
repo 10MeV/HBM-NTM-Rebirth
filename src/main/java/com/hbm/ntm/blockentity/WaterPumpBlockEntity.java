@@ -31,8 +31,6 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -156,10 +154,10 @@ public class WaterPumpBlockEntity extends HbmFluidNetworkBlockEntity
         if (pump.rotor >= 360.0F) {
             pump.rotor -= 360.0F;
             pump.lastRotor -= 360.0F;
-            LegacySoundPlayer.playSoundEffect(level, pos.getX(), pos.getY(), pos.getZ(),
-                    "hbm:block.steamEngineOperate", SoundSource.BLOCKS, 0.5F, 0.75F);
-            level.playLocalSound(pos.getX(), pos.getY(), pos.getZ(), SoundEvents.GENERIC_SPLASH,
-                    SoundSource.BLOCKS, 1.0F, 0.5F, false);
+            LegacySoundPlayer.playSoundClient(pos.getX(), pos.getY(), pos.getZ(),
+                    "hbm:block.steamEngineOperate", 0.5F, 0.75F);
+            LegacySoundPlayer.playSoundClient(pos.getX(), pos.getY(), pos.getZ(),
+                    "game.neutral.swim.splash", 1.0F, 0.5F);
         }
     }
 

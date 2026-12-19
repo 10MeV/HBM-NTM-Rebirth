@@ -14,10 +14,10 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -63,7 +63,7 @@ public class AmmoPressScreen extends AbstractContainerScreen<AmmoPressMenu> {
                 visibleRecipes.add(recipe);
             }
         }
-        page = Mth.clamp(page, 0, maxPage());
+        page = 0;
     }
 
     @Override
@@ -168,21 +168,23 @@ public class AmmoPressScreen extends AbstractContainerScreen<AmmoPressMenu> {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (super.mouseClicked(mouseX, mouseY, button)) {
-            return true;
-        }
+        // AbstractContainerScreen consumes clicks even where there is no slot.
+        // Handle the legacy selector before delegating inventory/search clicks.
         if (LegacyGuiElements.isMouseOver(mouseX, mouseY, leftPos + 7, topPos + 17, 9, 54)) {
+            search.setFocused(false);
             LegacyGuiElements.playClickSound();
             page = Math.max(0, page - 1);
             return true;
         }
         if (LegacyGuiElements.isMouseOver(mouseX, mouseY, leftPos + 88, topPos + 17, 9, 54)) {
+            search.setFocused(false);
             LegacyGuiElements.playClickSound();
             page = Math.min(maxPage(), page + 1);
             return true;
         }
         int index = recipeIndexAt(mouseX, mouseY);
         if (index >= 0 && index < visibleRecipes.size()) {
+            search.setFocused(false);
             int selection = AmmoPressRecipeRuntime.recipes(minecraft.level).indexOf(visibleRecipes.get(index));
             if (selection == menu.getSelectedRecipeIndex()) {
                 selection = -1;
@@ -192,7 +194,16 @@ public class AmmoPressScreen extends AbstractContainerScreen<AmmoPressMenu> {
             LegacyGuiElements.playClickSound();
             return true;
         }
-        return false;
+        return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        // The legacy text field receives typing before inventory hotkeys.
+        if (search.isFocused() && keyCode != GLFW.GLFW_KEY_ESCAPE) {
+            return search.keyPressed(keyCode, scanCode, modifiers) || search.canConsumeInput();
+        }
+        return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
     @Override

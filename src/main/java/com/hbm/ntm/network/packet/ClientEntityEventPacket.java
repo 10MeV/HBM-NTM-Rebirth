@@ -45,7 +45,10 @@ public record ClientEntityEventPacket(int entityId, ResourceLocation eventType, 
             return;
         }
         Entity entity = level.getEntity(packet.entityId);
-        if (entity instanceof HbmClientEntityEventReceiver receiver) {
+        if (entity instanceof net.minecraft.world.entity.player.Player player
+                && com.hbm.ntm.armor.jetpack.JetpackFlight.EVENT.equals(packet.eventType)) {
+            com.hbm.ntm.armor.jetpack.JetpackFlight.receive(player, packet.data);
+        } else if (entity instanceof HbmClientEntityEventReceiver receiver) {
             receiver.handleClientEntityEvent(packet.eventType, packet.data);
         } else {
             HbmNtm.LOGGER.debug("Client entity event {} for id {} had no HbmClientEntityEventReceiver receiver.",

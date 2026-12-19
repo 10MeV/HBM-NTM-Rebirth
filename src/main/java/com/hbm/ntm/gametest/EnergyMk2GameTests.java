@@ -290,6 +290,12 @@ import com.hbm.ntm.multiblock.MultiblockHelper;
 import com.hbm.ntm.multiblock.LegacyMultiblockPlaceable;
 import com.hbm.ntm.neutron.RBMKStructureDimensions;
 import com.hbm.ntm.armor.ArmorModHandler;
+import com.hbm.ntm.armor.jetpack.JetpackFlight;
+import com.hbm.ntm.armor.jetpack.JetpackGuns;
+import com.hbm.ntm.armor.jetpack.JetpackMode;
+import com.hbm.ntm.armor.jetpack.JetpackPart;
+import com.hbm.ntm.armor.jetpack.ModularJetpackItem;
+import com.hbm.ntm.network.HbmKeybind;
 import com.hbm.ntm.armor.FsbPoweredArmor;
 import com.hbm.ntm.item.FsbFueledArmorItem;
 import com.hbm.ntm.player.HbmPlayerProperties;
@@ -313,6 +319,7 @@ import com.hbm.ntm.registry.ModEntityTypes;
 import com.hbm.ntm.registry.ModCreativeTabs;
 import com.hbm.ntm.registry.ModEffects;
 import com.hbm.ntm.registry.ModItems;
+import com.hbm.ntm.registry.ModSounds;
 import com.hbm.ntm.turret.TurretArtyBlockEntity;
 import com.hbm.ntm.turret.TurretBlockEntityBase;
 import com.hbm.ntm.turret.TurretFritzBlockEntity;
@@ -382,6 +389,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.ChunkStatus;
@@ -401,6 +409,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerListener;
@@ -435,6 +444,7 @@ import net.minecraftforge.common.capabilities.Capability;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.common.util.FakePlayerFactory;
 import net.minecraftforge.common.util.LazyOptional;
+import net.minecraftforge.event.PlayLevelSoundEvent;
 import net.minecraftforge.event.RegisterGameTestsEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.level.ChunkDataEvent;
@@ -6712,6 +6722,166 @@ public final class EnergyMk2GameTests {
     }
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "armorRuntime")
+    public static void armorSteamSuitHandSwing(GameTestHelper helper) {
+        checkArmorHandSwing(helper, "steamsuit", 4, 2);
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "armorRuntime")
+    public static void armorDnsHandSwing(GameTestHelper helper) {
+        checkArmorHandSwing(helper, "dns", 7, 2);
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "armorRuntime")
+    public static void armorNormalHandSwing(GameTestHelper helper) {
+        checkArmorHandSwing(helper, "cmb", 2, 3);
+        checkArmorHandSwing(helper, "schrabidium", 2, 3);
+        checkArmorHandSwing(helper, "trenchmaster", 1, 4);
+        checkArmorHandSwing(helper, "paa", 0, 5);
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "armorRuntime")
+    public static void armorHandSwingEffectBoundaries(GameTestHelper helper) {
+        Player player = armorDamageTestPlayer(helper);
+        try {
+            player.addEffect(new MobEffectInstance(MobEffects.DIG_SLOWDOWN, 100, 0));
+            checkNativeSwing(player, InteractionHand.MAIN_HAND, 8, "mining fatigue");
+            player.removeAllEffects();
+            player.addEffect(new MobEffectInstance(MobEffects.CONDUIT_POWER, 100, 4));
+            assertEquals(4, HbmPlayerProperties.hasteForSwing(4, player), "conduit power alone");
+            player.removeAllEffects();
+            equipRadiationSuit(player, "steamsuit");
+            player.addEffect(new MobEffectInstance(MobEffects.DIG_SPEED, 40, 5));
+            checkNativeSwing(player, InteractionHand.MAIN_HAND, 2, "Haste VI over steam suit");
+            assertEquals(5, player.getEffect(MobEffects.DIG_SPEED).getAmplifier(), "stronger Haste remains active");
+            player.removeAllEffects();
+            player.tick();
+            MobEffectInstance original = player.getEffect(MobEffects.DIG_SPEED);
+            player.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
+            player.addEffect(new MobEffectInstance(MobEffects.DIG_SPEED, 26, 4, true, true));
+            assertSame(original, player.getEffect(MobEffects.DIG_SPEED), "vanilla extends Haste in place");
+            for (int i = 0; i < 8; i++) player.tick();
+            assertEquals(4, HbmPlayerProperties.hasteForSwing(4, player),
+                    "extended external Haste must not be recaptured in its last 20 ticks");
+
+            player.removeAllEffects();
+            equipRadiationSuit(player, "steamsuit");
+            player.tick();
+            player.setItemSlot(EquipmentSlot.FEET, ItemStack.EMPTY);
+            for (int i = 0; i < 21; i++) {
+                ++player.tickCount; // Normally advanced by ServerLevel before Player.tick.
+                player.addEffect(new MobEffectInstance(MobEffects.DIG_SPEED, 20, 4));
+                player.tick();
+            }
+            assertEquals(4, HbmPlayerProperties.hasteForSwing(4, player),
+                    "a repeating external effect cannot prolong the suit's animation adjustment");
+        } finally {
+            HbmPlayerProperties.clearRuntime(player);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "armorRuntime")
+    public static void armorHandSwingSwap(GameTestHelper helper) {
+        Player player = armorDamageTestPlayer(helper);
+        try {
+            equipRadiationSuit(player, "dns");
+            player.tick();
+            player.setItemSlot(EquipmentSlot.FEET, new ItemStack(ModItems.legacyItem("steamsuit_boots").get()));
+            checkNativeSwing(player, InteractionHand.MAIN_HAND, 2, "DNS with mismatched boots");
+            equipRadiationSuit(player, "steamsuit");
+            checkNativeSwing(player, InteractionHand.OFF_HAND, 2, "steam suit during remaining DNS Haste");
+            for (int i = 0; i < 20; i++) player.tick();
+            assertEquals(4, player.getEffect(MobEffects.DIG_SPEED).getAmplifier(), "steam suit takes over after DNS");
+            checkNativeSwing(player, InteractionHand.MAIN_HAND, 2, "steam suit after DNS");
+            player.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
+            // Only the client receives replacements from effect sync. On the server a new
+            // instance, even with the same level and duration, is a different source.
+            player.forceAddEffect(new MobEffectInstance(MobEffects.DIG_SPEED, 20, 4, true, true), null);
+            assertEquals(4, HbmPlayerProperties.hasteForSwing(4, player), "external replacement on server");
+        } finally {
+            HbmPlayerProperties.clearRuntime(player);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "armorRuntime")
+    public static void armorHandSwingWithServos(GameTestHelper helper) {
+        Player player = armorDamageTestPlayer(helper);
+        try {
+            equipRadiationSuit(player, "dns");
+            ArmorModHandler.applyMod(player.getItemBySlot(EquipmentSlot.CHEST), new ItemStack(ModItems.SERVO_SET_DESH.get()));
+            checkNativeSwing(player, InteractionHand.MAIN_HAND, 2, "DNS with servos");
+            player.setItemSlot(EquipmentSlot.FEET, ItemStack.EMPTY);
+            checkNativeSwing(player, InteractionHand.OFF_HAND, 2, "remaining DNS Haste with servos");
+            for (int i = 0; i < 20; i++) player.tick();
+            assertEquals(2, player.getEffect(MobEffects.DIG_SPEED).getAmplifier(), "servos keep Haste III");
+            checkNativeSwing(player, InteractionHand.MAIN_HAND, 3, "servos after DNS expires");
+        } finally {
+            HbmPlayerProperties.clearRuntime(player);
+        }
+        helper.succeed();
+    }
+
+    private static void checkArmorHandSwing(GameTestHelper helper, String suit, int amplifier, int duration) {
+        // FakePlayer.tick is empty. Use the native player tick for both effects and swing interpolation.
+        Player player = armorDamageTestPlayer(helper);
+        try {
+            for (String part : List.of("boots", "legs", "plate", "helmet")) {
+                if (part.equals("helmet") && suit.equals("paa")) continue;
+                var armor = (ArmorItem) ModItems.legacyItem(suit + "_" + part).get();
+                player.setItemSlot(armor.getEquipmentSlot(), new ItemStack(armor));
+            }
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.STICK));
+            player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.COBBLESTONE));
+            player.tick();
+            var haste = player.getEffect(MobEffects.DIG_SPEED);
+            assertTrue(haste != null && haste.getAmplifier() == amplifier && haste.getDuration() == 20,
+                    suit + " keeps the full set's Haste level and renewal");
+            player.setOnGround(true);
+            float speed = player.getDigSpeed(Blocks.STONE.defaultBlockState(), player.blockPosition());
+            assertTrue(Math.abs(speed - (1F + 0.2F * (amplifier + 1))) < 1.0E-5F, suit + " mining speed " + speed);
+            double attackSpeed = player.getAttributeValue(Attributes.ATTACK_SPEED);
+            assertTrue(Math.abs(attackSpeed - 4 * (1 + 0.1 * (amplifier + 1))) < 1.0E-5,
+                    suit + " attack speed " + attackSpeed);
+            checkNativeSwing(player, InteractionHand.MAIN_HAND, duration, suit);
+            checkNativeSwing(player, InteractionHand.OFF_HAND, duration, suit);
+
+            var boots = player.getItemBySlot(EquipmentSlot.FEET);
+            if (boots.getItem() instanceof com.hbm.ntm.armor.FsbPoweredArmor powered) {
+                powered.setCharge(boots, 0);
+            } else if (boots.getItem() instanceof com.hbm.ntm.item.FsbFueledArmorItem fueled) {
+                fueled.setFill(boots, 0);
+            }
+            checkNativeSwing(player, InteractionHand.MAIN_HAND, duration, suit);
+            if (duration == 2) assertEquals(17, haste.getDuration(), suit + " empty part stops renewal");
+            player.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
+            checkNativeSwing(player, InteractionHand.OFF_HAND, duration, suit + " after removal");
+            for (int tick = 0; tick < 20; tick++) player.tick();
+            assertTrue(!player.hasEffect(MobEffects.DIG_SPEED), suit + " Haste expires normally");
+            checkNativeSwing(player, InteractionHand.MAIN_HAND, 6, suit + " after expiry");
+            player.addEffect(new MobEffectInstance(MobEffects.DIG_SPEED, 20, 7, true, true));
+            assertEquals(7, HbmPlayerProperties.hasteForSwing(7, player), "unrelated Haste stays untouched");
+        } finally {
+            HbmPlayerProperties.clearRuntime(player);
+        }
+    }
+
+    private static void checkNativeSwing(Player player, InteractionHand hand, int duration, String suit) {
+        player.swing(hand);
+        player.tick();
+        player.swing(hand); // Held input must not restart the swing before the first visible frame.
+        player.tick();
+        float progress = player.getAttackAnim(0.5F);
+        assertTrue(player.swinging && player.swingingArm == hand && Math.abs(progress - 0.5F / duration) < 1.0E-5F,
+                suit + " " + hand + " must interpolate a visible swing, got " + progress);
+        for (int tick = 1; tick < duration; tick++) player.tick();
+        assertTrue(!player.swinging && player.attackAnim == 0F, suit + " swing returns to rest");
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "armorRuntime")
     public static void armorRadiationResistanceContracts(GameTestHelper helper) throws ReflectiveOperationException {
         checkRadiationConfigRows();
         var player = gameTestPlayer(helper.getLevel());
@@ -7042,6 +7212,672 @@ public final class EnergyMk2GameTests {
         assertTrue(!com.hbm.ntm.player.HbmPlayerProperties.getKeyPressed(player, key), "server release still works");
         com.hbm.ntm.player.HbmPlayerProperties.clearRuntime(player);
         helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "armorRuntime")
+    public static void modularJetpackAssemblyAndCrafting(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = gameTestPlayer(level);
+        var frame = (ModularJetpackItem) ModItems.JETPACK_MODULAR.get();
+        var hand = InteractionHand.MAIN_HAND;
+        player.getInventory().clearContent();
+        player.setShiftKeyDown(false);
+        player.getAbilities().instabuild = false;
+        try {
+            assertEquals(13, JetpackPart.ALL.size(), "legacy part count");
+            for (int index = -1; index < 13; index++) {
+                ItemStack result = index < 0 ? new ItemStack(frame) : JetpackPart.ALL.get(index).stack();
+                String id = index < 0 ? "jetpack_modular" : JetpackPart.ALL.get(index).id();
+                assertEquals(1, result.getMaxStackSize(), "stack limit for " + id);
+                var recipe = level.getRecipeManager().byKey(new ResourceLocation(HbmNtm.MOD_ID,
+                        "armor_modules/" + id)).orElseThrow();
+                assertTrue(recipe instanceof net.minecraft.world.item.crafting.ShapedRecipe
+                        && recipe.getResultItem(level.registryAccess()).is(result.getItem()), "loaded recipe for " + id);
+                for (var ingredient : recipe.getIngredients()) {
+                    assertTrue(ingredient.isEmpty() || ingredient.getItems().length > 0, "all tags populated for " + id);
+                }
+            }
+            var empty = new ItemStack(frame);
+            assertTrue(ArmorModHandler.isApplicable(new ItemStack(Items.IRON_CHESTPLATE), empty)
+                    && !ArmorModHandler.isApplicable(new ItemStack(Items.IRON_HELMET), empty), "chestplate only");
+            player.setItemInHand(hand, empty);
+            assertTrue(frame.use(level, player, hand).getObject() == ItemStack.EMPTY, "equip returns the empty hand");
+            var pack = ModularJetpackItem.worn(player);
+            assertTrue(pack.is(frame) && player.getMainHandItem().isEmpty(), "frame can be worn directly");
+            var handler = pack.getCapability(ForgeCapabilities.FLUID_HANDLER_ITEM).orElseThrow(IllegalStateException::new);
+            assertEquals(0, handler.getTankCapacity(0), "bare frame has no fuel tank");
+            player.setItemInHand(hand, JetpackPart.EXTENSION_TANKS.stack());
+            player.getMainHandItem().use(level, player, hand);
+            assertTrue(!player.getMainHandItem().isEmpty() && !JetpackPart.EXTENSION_TANKS.installed(pack),
+                    "extension requires a main tank");
+            installJetpackPart(player, JetpackPart.TANK_COALGAS);
+            assertEquals(2000, handler.getTankCapacity(0), "live Forge capacity after fitting tank");
+            assertEquals(1000, frame.tryFill(HbmFluids.KEROSENE, 1000, pack), "reject mixed fuel");
+            assertEquals(1, frame.tryFill(HbmFluids.COALGAS, 2001, pack), "tank fill limit");
+            player.setItemInHand(hand, JetpackPart.TANK_COALGAS.stack());
+            player.getMainHandItem().use(level, player, hand);
+            assertTrue(!player.getMainHandItem().isEmpty() && ModularJetpackItem.getFuel(pack) == 2000000,
+                    "duplicate preserves fuel and part");
+            installJetpackPart(player, JetpackPart.EXTENSION_TANKS);
+            assertEquals(14000, handler.getTankCapacity(0), "auxiliary tank capacity");
+            installJetpackPart(player, JetpackPart.TANK_KEROSENE);
+            assertEquals(0, ModularJetpackItem.getFuel(pack), "tank swap discards stored fuel");
+            assertTrue(player.getInventory().contains(JetpackPart.TANK_COALGAS.stack()), "swap returns previous tank");
+            assertEquals(16000, handler.getTankCapacity(0), "kerosene with extension");
+            installJetpackPart(player, JetpackPart.TANK_JETFUEL);
+            assertEquals(20000, handler.getTankCapacity(0), "jet fuel with extension");
+            assertEquals(0, frame.tryFill(HbmFluids.KEROSENE_REFORM, 20000, pack), "reformed kerosene fill");
+            assertEquals(0, frame.tryEmpty(HbmFluids.KEROSENE_REFORM, 1000, pack), "fuel cannot be drained");
+            installJetpackPart(player, JetpackPart.THRUSTERS);
+            installJetpackPart(player, JetpackPart.THRUSTER_LARGE);
+            installJetpackPart(player, JetpackPart.STABILIZER);
+            installJetpackPart(player, JetpackPart.WINGS);
+            assertTrue(!JetpackPart.THRUSTERS.installed(pack) && !JetpackPart.STABILIZER.installed(pack),
+                    "engine and flight slots are exclusive");
+            player.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
+            player.setItemInHand(hand, pack);
+            player.setShiftKeyDown(true);
+            frame.use(level, player, hand);
+            for (var part : JetpackPart.ALL) assertTrue(!part.installed(pack), "dismantled " + part);
+            for (var part : List.of(JetpackPart.TANK_JETFUEL, JetpackPart.EXTENSION_TANKS,
+                    JetpackPart.THRUSTER_LARGE, JetpackPart.WINGS)) {
+                assertTrue(player.getInventory().contains(part.stack()), "dismantling returns " + part);
+            }
+            assertEquals(0, ModularJetpackItem.getFuel(pack), "dismantled fuel");
+        } finally {
+            player.setShiftKeyDown(false);
+            player.getInventory().clearContent();
+        }
+        helper.succeed();
+    }
+
+    private static void installJetpackPart(net.minecraft.server.level.ServerPlayer player, JetpackPart part) {
+        player.setItemInHand(InteractionHand.MAIN_HAND, part.stack());
+        player.getMainHandItem().use(player.level(), player, InteractionHand.MAIN_HAND);
+        assertTrue(player.getMainHandItem().isEmpty() && part.installed(ModularJetpackItem.worn(player)),
+                "installed " + part);
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "armorRuntime")
+    public static void modularJetpackInstalledFlight(GameTestHelper helper) {
+        var player = gameTestPlayer(helper.getLevel());
+        var frame = (ModularJetpackItem) ModItems.JETPACK_MODULAR.get();
+        var plate = new ItemStack(Items.IRON_CHESTPLATE);
+        player.getInventory().clearContent();
+        player.getAbilities().instabuild = false;
+        player.setOnGround(false);
+        player.setXRot(0);
+        player.setYRot(0);
+        player.setShiftKeyDown(false);
+        player.setDeltaMovement(Vec3.ZERO);
+        HbmPlayerProperties.setBackpackEnabled(player, true);
+        try {
+            var menu = new com.hbm.ntm.menu.ArmorTableMenu(1, player.getInventory(), BlockPos.ZERO);
+            menu.getSlot(com.hbm.ntm.menu.ArmorTableMenu.ARMOR_SLOT).set(plate);
+            menu.setCarried(new ItemStack(frame));
+            menu.clicked(ArmorModHandler.plate_only, 0, net.minecraft.world.inventory.ClickType.PICKUP, player);
+            menu.quickMoveStack(player, com.hbm.ntm.menu.ArmorTableMenu.ARMOR_SLOT);
+            menu.removed(player);
+            plate = player.getItemBySlot(EquipmentSlot.CHEST);
+            assertTrue(plate.is(Items.IRON_CHESTPLATE) && ModularJetpackItem.equipped(player), "armor table carrier");
+            installJetpackPart(player, JetpackPart.TANK_KEROSENE);
+            installJetpackPart(player, JetpackPart.THRUSTERS);
+            var pack = ModularJetpackItem.worn(player);
+            frame.tryFill(HbmFluids.KEROSENE, 4000, pack);
+            ArmorModHandler.applyMod(plate, pack);
+            HbmPlayerProperties.setKeyPressed(player, HbmKeybind.JETPACK, true);
+            tickModularJetpack(player);
+            pack = ModularJetpackItem.worn(player);
+            assertTrue(Math.abs(player.getDeltaMovement().y - 0.1) < 1e-8, "tilt vertical thrust");
+            assertEquals(3999500, ModularJetpackItem.getFuel(pack), "installed consume exactly once in microbuckets");
+            assertEquals(1, frame.tryFill(HbmFluids.KEROSENE, 1, pack), "cannot overwrite sub-millibucket remainder");
+            HbmPlayerProperties.setKeyPressed(player, HbmKeybind.JETPACK, false);
+            HbmPlayerProperties.setKeyPressed(player, HbmKeybind.THROTTLE_DOWN_JETPACK, true);
+            for (int i = 0; i < 60; i++) tickModularJetpack(player);
+            HbmPlayerProperties.setKeyPressed(player, HbmKeybind.THROTTLE_DOWN_JETPACK, false);
+            assertTrue(ModularJetpackItem.throttle(ModularJetpackItem.worn(player)) == 0, "closed at sixty steps");
+            HbmPlayerProperties.setKeyPressed(player, HbmKeybind.THROTTLE_UP_JETPACK, true);
+            for (int i = 0; i < 60; i++) tickModularJetpack(player);
+            HbmPlayerProperties.setKeyPressed(player, HbmKeybind.THROTTLE_UP_JETPACK, false);
+            assertTrue(ModularJetpackItem.throttle(ModularJetpackItem.worn(player)) == 1, "open at sixty steps");
+            cycleJetpack(player, JetpackMode.TILT_HOVER);
+            player.setDeltaMovement(0, -0.05, 0);
+            player.setXRot(90);
+            tickModularJetpack(player);
+            assertTrue(player.getDeltaMovement().y == 0 && Math.abs(player.getDeltaMovement().z
+                    - Math.sin(Math.toRadians(10)) * .1) < 1e-8, "tilted hover brake and pitch limit");
+            installJetpackPart(player, JetpackPart.STABILIZER);
+            cycleJetpack(player, JetpackMode.STABILIZER_HOVER);
+            player.setDeltaMovement(0, -2, 0);
+            tickModularJetpack(player);
+            assertTrue(Math.abs(player.getDeltaMovement().y + 1.8) < 1e-8, "fast descent braking");
+            player.setShiftKeyDown(true);
+            player.setDeltaMovement(0, -0.2, 0);
+            tickModularJetpack(player);
+            assertTrue(Math.abs(player.getDeltaMovement().y + .2) < 1e-8, "sneaking allows controlled descent");
+            player.setShiftKeyDown(false);
+            cycleJetpack(player, JetpackMode.STABILIZER);
+            player.setDeltaMovement(Vec3.ZERO);
+            HbmPlayerProperties.setKeyPressed(player, HbmKeybind.JETPACK, true);
+            tickModularJetpack(player);
+            assertTrue(player.getDeltaMovement().distanceToSqr(new Vec3(0, .1, 0)) < 1e-12, "upright flight ignores view");
+            installJetpackPart(player, JetpackPart.WINGS);
+            assertTrue(ModularJetpackItem.mode(ModularJetpackItem.worn(player)) == JetpackMode.TILT_CONTROLS,
+                    "revalidate mode after hardware change");
+            cycleJetpack(player, JetpackMode.TILT_HOVER);
+            cycleJetpack(player, JetpackMode.POWERED_GLIDER);
+            player.setXRot(0);
+            player.setDeltaMovement(Vec3.ZERO);
+            for (int i = 0; i < 5; i++) tickModularJetpack(player);
+            assertTrue(player.getDeltaMovement().z > .5 && HbmPlayerProperties.jetpack(player).extension(1) == 1,
+                    "glide accelerates and extends wings in five ticks");
+            cycleJetpack(player, JetpackMode.GLIDE);
+            int before = ModularJetpackItem.getFuel(ModularJetpackItem.worn(player));
+            tickModularJetpack(player);
+            assertEquals(before, ModularJetpackItem.getFuel(ModularJetpackItem.worn(player)), "free glide consumes no fuel");
+            assertTrue(HbmPlayerProperties.isJetpackGliding(player) && !HbmPlayerProperties.jetpack(player).powered(),
+                    "unpowered glide pose without plume");
+            HbmPlayerProperties.setBackpackEnabled(player, false);
+            for (int i = 0; i < 5; i++) tickModularJetpack(player);
+            assertTrue(HbmPlayerProperties.jetpack(player).extension(1) < 1e-6
+                    && !HbmPlayerProperties.isJetpackGliding(player), "disabled pack folds wings");
+            assertTrue(!plate.getTag().contains("fuel"), "module fields stay off the chestplate root");
+        } finally {
+            HbmPlayerProperties.clearKeyStates(player);
+            HbmPlayerProperties.clearRuntime(player);
+            player.getInventory().clearContent();
+        }
+        helper.succeed();
+    }
+
+    private static void tickModularJetpack(net.minecraft.server.level.ServerPlayer player) {
+        com.hbm.ntm.armor.ArmorModEvents.onLivingTick(
+                new net.minecraftforge.event.entity.living.LivingEvent.LivingTickEvent(player));
+    }
+
+    private static void cycleJetpack(net.minecraft.server.level.ServerPlayer player, JetpackMode expected) {
+        HbmPlayerProperties.setKeyPressed(player, HbmKeybind.CYCLE_JETPACK, true);
+        HbmPlayerProperties.setKeyPressed(player, HbmKeybind.CYCLE_JETPACK, true);
+        HbmPlayerProperties.setKeyPressed(player, HbmKeybind.CYCLE_JETPACK, false);
+        assertTrue(ModularJetpackItem.mode(ModularJetpackItem.worn(player)) == expected, "one rising edge to " + expected);
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "armorRuntime")
+    public static void modularJetpackPowerAndEquipmentChanges(GameTestHelper helper) {
+        var player = gameTestPlayer(helper.getLevel());
+        var pack = new ItemStack(ModItems.JETPACK_MODULAR.get());
+        player.getInventory().clearContent();
+        player.setItemSlot(EquipmentSlot.CHEST, pack);
+        player.setOnGround(false);
+        player.getAbilities().instabuild = false;
+        player.getAbilities().flying = false;
+        HbmPlayerProperties.setBackpackEnabled(player, true);
+        try {
+            installJetpackPart(player, JetpackPart.TANK_JETFUEL);
+            installJetpackPart(player, JetpackPart.THRUSTER_LARGE);
+            installJetpackPart(player, JetpackPart.STABILIZER);
+            cycleJetpack(player, JetpackMode.TILT_HOVER);
+            cycleJetpack(player, JetpackMode.STABILIZER_HOVER);
+            var state = HbmPlayerProperties.jetpack(player);
+            var frame = (ModularJetpackItem) pack.getItem();
+            frame.tryFill(HbmFluids.KEROSENE_REFORM, 5, pack);
+            ModularJetpackItem.setThrottle(pack, 0);
+            player.setDeltaMovement(0, -0.05, 0);
+            tickModularJetpack(player);
+            assertTrue(!state.powered() && player.getDeltaMovement().y == -0.05, "closed throttle disables hover");
+            assertEquals(5000, ModularJetpackItem.getFuel(pack), "closed throttle has no cost");
+            cycleJetpack(player, JetpackMode.STABILIZER);
+            ModularJetpackItem.setThrottle(pack, 0.25);
+            HbmPlayerProperties.setKeyPressed(player, HbmKeybind.JETPACK, true);
+            player.setDeltaMovement(Vec3.ZERO);
+            tickModularJetpack(player);
+            assertTrue(state.powered() && Math.abs(player.getDeltaMovement().y - 0.09375) < 1e-9,
+                    "quarter throttle scales large engine thrust");
+            assertEquals(4375, ModularJetpackItem.getFuel(pack), "quarter throttle fuel cost");
+            ModularJetpackItem.setThrottle(pack, 1);
+            tickModularJetpack(player);
+            assertEquals(1875, ModularJetpackItem.getFuel(pack), "full throttle fuel cost");
+            player.setDeltaMovement(Vec3.ZERO);
+            tickModularJetpack(player);
+            assertTrue(!state.powered() && player.getDeltaMovement().lengthSqr() == 0, "insufficient fuel cuts thrust");
+            assertEquals(1875, ModularJetpackItem.getFuel(pack), "preserve partial tick fuel");
+            ModularJetpackItem.setThrottle(pack, 0.75);
+            tickModularJetpack(player);
+            assertTrue(state.powered() && ModularJetpackItem.getFuel(pack) == 0, "last exact charge powers one tick");
+            tickModularJetpack(player);
+            assertTrue(!state.powered(), "empty stabilizer cuts off");
+            ItemStack saved = ItemStack.of(pack.save(new CompoundTag()));
+            assertTrue(ModularJetpackItem.mode(saved) == JetpackMode.STABILIZER
+                    && ModularJetpackItem.throttle(saved) == 0.75, "serialized mode and throttle");
+            saved.getOrCreateTag().putBoolean("p0", true);
+            saved.getOrCreateTag().putBoolean("p4", true);
+            assertTrue(JetpackPart.in(saved, JetpackPart.Slot.TANK) == JetpackPart.TANK_JETFUEL
+                    && JetpackPart.in(saved, JetpackPart.Slot.ENGINE) == JetpackPart.THRUSTER_LARGE,
+                    "legacy precedence on conflicting tank and engine flags");
+            HbmPlayerProperties.clearJetpack(player);
+            assertTrue(HbmPlayerProperties.jetpack(player) != state, "removed accessory drops its animation");
+        } finally {
+            HbmPlayerProperties.clearKeyStates(player);
+            HbmPlayerProperties.clearRuntime(player);
+            player.getInventory().clearContent();
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "armorRuntime")
+    public static void modularJetpackRemoteEquipmentOrder(GameTestHelper helper) {
+        // A non-local player exercises observer state without requiring a second game client.
+        var player = gameTestPlayer(helper.getLevel());
+        player.getInventory().clearContent();
+        HbmPlayerProperties.clearJetpack(player);
+        var pack = new ItemStack(ModItems.JETPACK_MODULAR.get());
+        pack.getOrCreateTag().putBoolean("p2", true);
+        pack.getOrCreateTag().putBoolean("p4", true);
+        pack.getOrCreateTag().putBoolean("p8", true);
+        pack.getOrCreateTag().putInt("mode", JetpackMode.POWERED_GLIDER.ordinal());
+        pack.getOrCreateTag().putInt("fuel", 10_000);
+        var plate = new ItemStack(Items.IRON_CHESTPLATE);
+        ArmorModHandler.applyMod(plate, pack);
+        var event = new CompoundTag();
+        try {
+            event.putByte("flags", (byte) 1);
+            JetpackFlight.receive(player, event);
+            HbmPlayerProperties.clearUnequippedJetpack(player);
+            event.putByte("flags", (byte) 7);
+            JetpackFlight.receive(player, event);
+            HbmPlayerProperties.clearUnequippedJetpack(player);
+            var state = HbmPlayerProperties.jetpack(player);
+            assertTrue(state.awaitingEquipment() && !state.powered() && !state.gliding(),
+                    "observer state is inactive until the armor arrives");
+            player.setItemSlot(EquipmentSlot.CHEST, plate);
+            var view = ModularJetpackItem.worn(player);
+            var velocity = player.getDeltaMovement();
+            assertTrue(!JetpackFlight.tick(player, view, false) && !state.awaitingEquipment()
+                    && state.powered() && state.gliding(), "apply only the latest observer snapshot");
+            for (int i = 1; i < 5; i++) JetpackFlight.tick(player, view, false);
+            assertTrue(state.extension(1) == 1 && player.getDeltaMovement().equals(velocity)
+                    && ModularJetpackItem.getFuel(view) == 10_000, "visual interpolation cannot apply thrust or consume fuel");
+            event.putByte("flags", (byte) 0);
+            JetpackFlight.receive(player, event);
+            for (int i = 0; i < 5; i++) JetpackFlight.tick(player, view, false);
+            assertTrue(!state.powered() && !state.gliding() && state.extension(1) < 1e-6,
+                    "observer shuts down immediately and folds both wings in five ticks");
+            player.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
+            HbmPlayerProperties.clearUnequippedJetpack(player);
+            assertTrue(HbmPlayerProperties.jetpack(player) != state, "a normal unequip releases observer state");
+        } finally {
+            HbmPlayerProperties.clearRuntime(player);
+            player.getInventory().clearContent();
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "armorRuntime")
+    public static void modularJetpackWingWeapons(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = gameTestPlayer(level);
+        var pack = new ItemStack(ModItems.JETPACK_MODULAR.get());
+        player.getInventory().clearContent();
+        player.getAbilities().instabuild = false;
+        player.getAbilities().flying = false;
+        player.setItemSlot(EquipmentSlot.CHEST, pack);
+        player.setXRot(0);
+        player.setYRot(0);
+        var pos = helper.absolutePos(new BlockPos(1, 1, 1));
+        player.setPos(pos.getX(), pos.getY(), pos.getZ());
+        player.xo = player.getX();
+        player.yo = player.getY();
+        player.zo = player.getZ();
+        HbmPlayerProperties.setBackpackEnabled(player, true);
+        var wings = List.of(JetpackPart.WINGS_LMG, JetpackPart.WINGS_HMG, JetpackPart.WINGS_LASER,
+                JetpackPart.WINGS_ROCKET, JetpackPart.WINGS_BOMB);
+        var ammo = List.of(ModItems.AMMO_STANDARD_R556_SP.get(), ModItems.AMMO_STANDARD_BMG50_FMJ.get(),
+                ModItems.AMMO_STANDARD_CAPACITOR.get(), ModItems.AMMO_STANDARD_ROCKET_HE.get(),
+                ModItems.AMMO_STANDARD_NUKE_STANDARD.get());
+        int[] cooldown = {10, 5, 3, 10, 20};
+        int[] mounts = {2, 1, 2, 1, 1};
+        var bullets = new java.util.ArrayList<BulletProjectileEntity>();
+        java.util.function.Consumer<net.minecraftforge.event.entity.EntityJoinLevelEvent> observe = event -> {
+            if (event.getLevel() == level && event.getEntity() instanceof BulletProjectileEntity bullet) bullets.add(bullet);
+        };
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(observe);
+        try {
+            for (int i = 0; i < wings.size(); i++) {
+                var wing = wings.get(i);
+                installJetpackPart(player, wing);
+                if (i == 0) cycleJetpack(player, JetpackMode.GLIDE);
+                var magazine = JetpackGuns.magazine(pack);
+                assertTrue(magazine != null && magazine.missingBulletConfigNames().isEmpty(), "mapped ammunition " + wing);
+                player.getInventory().setItem(8, new ItemStack(ammo.get(i), 32));
+                if (i >= 3) {
+                    HbmPlayerProperties.setKeyPressed(player, HbmKeybind.RELOAD, true);
+                    player.setOnGround(false);
+                    tickModularJetpack(player);
+                    assertEquals(0, pack.getTag().getInt(magazine.nbtCountKey()), "no airborne reload " + wing);
+                    player.setOnGround(true);
+                    tickModularJetpack(player);
+                    HbmPlayerProperties.setKeyPressed(player, HbmKeybind.RELOAD, false);
+                    assertEquals(i == 3 ? 24 : 2, pack.getTag().getInt(magazine.nbtCountKey()), "rack capacity " + wing);
+                }
+                player.setOnGround(true);
+                pack.getOrCreateTag().putInt("cooldown", 0);
+                HbmPlayerProperties.setKeyPressed(player, HbmKeybind.GUN_JETPACK, true);
+                tickModularJetpack(player);
+                assertEquals(0, bullets.size(), "ground safety " + wing);
+                player.setOnGround(false);
+                player.setDeltaMovement(0, 0, 1);
+                tickModularJetpack(player);
+                assertEquals(mounts[i], bullets.size(), "muzzle count " + wing);
+                // Facing south, the wearer's left is +X. The two simultaneous volleys begin on the right.
+                for (int j = 0; j < bullets.size(); j++) {
+                    var shot = bullets.get(j);
+                    double side = (mounts[i] == 2 && j == 0 ? -1 : 1) * (wing == JetpackPart.WINGS_LASER ? 1 : 1.5);
+                    Vec3 at = player.position().add(side, 0.75, wing == JetpackPart.WINGS_BOMB ? 1.8 : 0);
+                    assertTrue(shot.position().distanceToSqr(at) < 1e-8, "south-facing muzzle " + wing + " " + j);
+                    if (wing == JetpackPart.WINGS_LASER) {
+                        assertTrue(shot.beamInitialized() && shot.beamMovement() != null
+                                && shot.beamMovement().z > 240, "both laser mounts perform forward hitscans");
+                        // The source multiplies the trigonometric lookup vector by 250 without normalizing it.
+                        assertTrue(shot.beamMovement().distanceToSqr(shot.getDeltaMovement().scale(250)) < 1e-12,
+                                "each laser uses 250 times its actual heading");
+                    } else if (wing != JetpackPart.WINGS_BOMB) {
+                        assertTrue(shot.getDeltaMovement().z > 0.8, "both guns and rockets point forward " + wing);
+                    }
+                }
+                assertEquals(cooldown[i], pack.getTag().getInt("cooldown"), "cooldown " + wing);
+                if (i < 3) {
+                    assertEquals(i == 0 ? 30 : 31, player.getInventory().getItem(8).getCount(), "belt cost " + wing);
+                } else {
+                    assertEquals(i == 3 ? 23 : 1, pack.getTag().getInt(magazine.nbtCountKey()), "rack cost " + wing);
+                }
+                if (i == 4) {
+                    assertEquals(1, JetpackGuns.bombs(pack), "one visible bomb");
+                    assertTrue(Math.abs(bullets.get(0).getDeltaMovement().z - .6) < 1e-6, "bomb inherits velocity");
+                }
+                tickModularJetpack(player);
+                assertEquals(mounts[i], bullets.size(), "cooldown prevents double shot " + wing);
+                if (wing == JetpackPart.WINGS_LMG) {
+                    player.getInventory().setItem(8, new ItemStack(ammo.get(i)));
+                    pack.getOrCreateTag().putInt("cooldown", 1);
+                    tickModularJetpack(player);
+                    assertEquals(3, bullets.size(), "one remaining belt round only fires one muzzle");
+                    assertNear(-1.5, bullets.get(2).getX() - player.getX(), 1e-6, "last LMG round uses right wing");
+                    assertTrue(player.getInventory().getItem(8).isEmpty(), "last LMG round consumed");
+                } else if (wing == JetpackPart.WINGS_HMG) {
+                    pack.getOrCreateTag().putInt("cooldown", 1);
+                    tickModularJetpack(player);
+                    assertEquals(2, bullets.size(), "one HMG shot per trigger");
+                    assertNear(-1.5, bullets.get(1).getX() - player.getX(), 1e-6, "second HMG shot uses right wing");
+                    assertEquals(2, pack.getTag().getInt("shotsfired"), "HMG alternating shot counter");
+                }
+                HbmPlayerProperties.setKeyPressed(player, HbmKeybind.GUN_JETPACK, false);
+                bullets.forEach(net.minecraft.world.entity.Entity::discard);
+                bullets.clear();
+            }
+            installJetpackPart(player, JetpackPart.WINGS_ROCKET);
+            assertEquals(23, pack.getTag().getInt(JetpackGuns.magazine(pack).nbtCountKey()), "rocket magazine survives swap");
+            assertEquals(1, JetpackGuns.bombs(pack), "bomb magazine independent of rockets");
+        } finally {
+            net.minecraftforge.common.MinecraftForge.EVENT_BUS.unregister(observe);
+            bullets.forEach(net.minecraft.world.entity.Entity::discard);
+            HbmPlayerProperties.clearKeyStates(player);
+            HbmPlayerProperties.clearRuntime(player);
+            player.getInventory().clearContent();
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "armorRuntime")
+    public static void modularJetpackInstalledWingSalvos(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = gameTestPlayer(level);
+        var plate = new ItemStack(Items.IRON_CHESTPLATE);
+        ArmorModHandler.applyMod(plate, new ItemStack(ModItems.JETPACK_MODULAR.get()));
+        player.getInventory().clearContent();
+        player.getAbilities().instabuild = false;
+        player.getAbilities().flying = false;
+        player.setItemSlot(EquipmentSlot.CHEST, plate);
+        var pos = helper.absolutePos(new BlockPos(1, 1, 1));
+        player.setPos(pos.getX(), pos.getY(), pos.getZ());
+        player.xo = player.getX();
+        player.yo = player.getY();
+        player.zo = player.getZ();
+        player.setYRot(90);
+        player.setXRot(-30);
+        HbmPlayerProperties.setBackpackEnabled(player, true);
+        var bullets = new java.util.ArrayList<BulletProjectileEntity>();
+        java.util.function.Consumer<net.minecraftforge.event.entity.EntityJoinLevelEvent> observe = event -> {
+            if (event.getLevel() == level && event.getEntity() instanceof BulletProjectileEntity bullet) bullets.add(bullet);
+        };
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(observe);
+        try {
+            installJetpackPart(player, JetpackPart.WINGS_ROCKET);
+            cycleJetpack(player, JetpackMode.GLIDE);
+            loadJetpackPair(player, ModItems.AMMO_STANDARD_ROCKET_HE.get());
+            installJetpackPart(player, JetpackPart.WINGS_BOMB);
+            loadJetpackPair(player, ModItems.AMMO_STANDARD_NUKE_STANDARD.get());
+            for (int remaining = 2; remaining > 0; remaining--) {
+                // Recreate the entire chest item between sorties. Both the ammo type and side must survive.
+                plate = ItemStack.of(plate.save(new CompoundTag()));
+                player.setItemSlot(EquipmentSlot.CHEST, plate);
+                var pack = ModularJetpackItem.worn(player);
+                assertEquals(remaining, JetpackGuns.bombs(pack), "visible bombs after save");
+                assertEquals(remaining, pack.getTag().getInt("magcount0"), "rockets after save");
+                fireJetpackRack(player, bullets, remaining, "nuke_standard", 1);
+                assertEquals(remaining, ModularJetpackItem.worn(player).getTag().getInt("magcount0"),
+                        "bomb release leaves rockets alone");
+                installJetpackPart(player, JetpackPart.WINGS_ROCKET);
+                fireJetpackRack(player, bullets, remaining, "rocket_ml_he", 1);
+                assertEquals(remaining - 1, JetpackGuns.bombs(ModularJetpackItem.worn(player)),
+                        "rocket launch leaves bombs alone");
+                if (remaining == 1) fireJetpackRack(player, bullets, 0, "rocket_ml_he", 0);
+                installJetpackPart(player, JetpackPart.WINGS_BOMB);
+            }
+            fireJetpackRack(player, bullets, 0, "nuke_standard", 0);
+            loadJetpackPair(player, ModItems.AMMO_STANDARD_NUKE_TOTS.get());
+            fireJetpackRack(player, bullets, 2, "nuke_tots", 8);
+            fireJetpackRack(player, bullets, 1, "nuke_tots", 8);
+            loadJetpackPair(player, ModItems.AMMO_STANDARD_NUKE_HIVE.get());
+            fireJetpackRack(player, bullets, 2, "nuke_hive", 12);
+            fireJetpackRack(player, bullets, 1, "nuke_hive", 12);
+            assertTrue(!plate.getTag().contains("magcount0") && !plate.getTag().contains("magcount1"),
+                    "rack state stays inside the installed module");
+        } finally {
+            net.minecraftforge.common.MinecraftForge.EVENT_BUS.unregister(observe);
+            bullets.forEach(net.minecraft.world.entity.Entity::discard);
+            HbmPlayerProperties.clearKeyStates(player);
+            HbmPlayerProperties.clearRuntime(player);
+            player.getInventory().clearContent();
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "armorRuntime")
+    public static void modularJetpackShortPresses(GameTestHelper helper) {
+        var player = gameTestPlayer(helper.getLevel());
+        var plate = new ItemStack(Items.IRON_CHESTPLATE);
+        ArmorModHandler.applyMod(plate, new ItemStack(ModItems.JETPACK_MODULAR.get()));
+        player.getInventory().clearContent();
+        player.setItemSlot(EquipmentSlot.CHEST, plate);
+        player.getAbilities().instabuild = false;
+        player.getAbilities().flying = false;
+        player.setOnGround(true);
+        HbmPlayerProperties.setBackpackEnabled(player, true);
+        var bullets = new java.util.ArrayList<BulletProjectileEntity>();
+        java.util.function.Consumer<net.minecraftforge.event.entity.EntityJoinLevelEvent> observe = event -> {
+            if (event.getLevel() == helper.getLevel() && event.getEntity() instanceof BulletProjectileEntity bullet) {
+                bullets.add(bullet);
+            }
+        };
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(observe);
+        try {
+            installJetpackPart(player, JetpackPart.WINGS_BOMB);
+            cycleJetpack(player, JetpackMode.GLIDE);
+            player.getInventory().setItem(8, new ItemStack(ModItems.AMMO_STANDARD_NUKE_STANDARD.get(), 2));
+            tapJetpackKey(player, HbmKeybind.RELOAD);
+            tapJetpackKey(player, HbmKeybind.THROTTLE_DOWN_JETPACK);
+            player.tickCount++;
+            tickModularJetpack(player);
+            assertEquals(2, JetpackGuns.bombs(ModularJetpackItem.worn(player)), "short reload");
+            tickModularJetpack(player);
+            assertNear(59 / 60D, ModularJetpackItem.throttle(ModularJetpackItem.worn(player)), 1e-10,
+                    "a short throttle press adjusts exactly one step");
+            tapJetpackKey(player, HbmKeybind.GUN_JETPACK);
+            tickModularJetpack(player);
+            player.setOnGround(false);
+            tickModularJetpack(player);
+            assertTrue(bullets.isEmpty(), "ground click cannot wait for takeoff");
+            tapJetpackKey(player, HbmKeybind.GUN_JETPACK);
+            installJetpackPart(player, JetpackPart.WINGS);
+            installJetpackPart(player, JetpackPart.WINGS_BOMB);
+            tickModularJetpack(player);
+            assertTrue(bullets.isEmpty(), "old input cannot fire a new wing");
+            tapJetpackKey(player, HbmKeybind.GUN_JETPACK);
+            HbmPlayerProperties.clearMovementKeyStates(player);
+            tickModularJetpack(player);
+            assertTrue(bullets.isEmpty(), "movement reset also clears short presses");
+            tapJetpackKey(player, HbmKeybind.GUN_JETPACK);
+            player.tickCount++;
+            tickModularJetpack(player);
+            assertEquals(1, bullets.size(), "short trigger fires once");
+            tapJetpackKey(player, HbmKeybind.GUN_JETPACK);
+            for (int i = 0; i < 21; i++) tickModularJetpack(player);
+            assertEquals(1, bullets.size(), "a click during cooldown cannot fire later");
+            assertEquals(1, JetpackGuns.bombs(ModularJetpackItem.worn(player)), "only one rack emptied");
+        } finally {
+            net.minecraftforge.common.MinecraftForge.EVENT_BUS.unregister(observe);
+            bullets.forEach(net.minecraft.world.entity.Entity::discard);
+            HbmPlayerProperties.clearKeyStates(player);
+            HbmPlayerProperties.clearRuntime(player);
+            player.getInventory().clearContent();
+        }
+        helper.succeed();
+    }
+
+    private static void tapJetpackKey(net.minecraft.server.level.ServerPlayer player, HbmKeybind key) {
+        HbmPlayerProperties.setKeyPressed(player, key, true);
+        HbmPlayerProperties.setKeyPressed(player, key, false);
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "armorRuntime")
+    public static void modularJetpackRocketTracking(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = gameTestPlayer(level);
+        // Keep the whole flight lane in the loaded test chunk, well above the test structures.
+        var pos = helper.absolutePos(new BlockPos(1, 1, 1));
+        player.setPos((pos.getX() & ~15) + 7.5, level.getMaxBuildHeight() - 16, (pos.getZ() & ~15) + 0.5);
+        player.setXRot(0);
+        player.setYRot(0);
+        player.getInventory().clearContent();
+        player.getAbilities().instabuild = false;
+        player.getAbilities().flying = false;
+        player.setItemSlot(EquipmentSlot.CHEST, new ItemStack(ModItems.JETPACK_MODULAR.get()));
+        HbmPlayerProperties.setBackpackEnabled(player, true);
+        var target = new net.minecraft.world.entity.decoration.ArmorStand(EntityType.ARMOR_STAND, level);
+        target.setNoGravity(true);
+        target.setPos(player.getX(), player.getEyeY() - target.getBbHeight() * 0.5, player.getZ() + 15);
+        var bullets = new java.util.ArrayList<BulletProjectileEntity>();
+        java.util.function.Consumer<net.minecraftforge.event.entity.EntityJoinLevelEvent> observe = event -> {
+            if (event.getLevel() == level && event.getEntity() instanceof BulletProjectileEntity bullet) bullets.add(bullet);
+        };
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(observe);
+        try {
+            var lane = new AABB(player.position().add(-2, 0, -0.4), player.position().add(5, 4, 15.4));
+            assertTrue(level.noCollision(lane) && level.getEntitiesOfClass(Entity.class, lane).isEmpty(),
+                    "clear airborne rocket test lane");
+            assertTrue(level.addFreshEntity(target), "spawn airborne lock-on target");
+            installJetpackPart(player, JetpackPart.WINGS_ROCKET);
+            cycleJetpack(player, JetpackMode.GLIDE);
+            loadJetpackPair(player, ModItems.AMMO_STANDARD_ROCKET_HE.get());
+            assertTrue(StingerGunItem.findLockonTarget(player, 150, 30) == target, "target in the Stinger cone");
+            player.setOnGround(false);
+            player.setDeltaMovement(0, 0, 1);
+            HbmPlayerProperties.setKeyPressed(player, HbmKeybind.GUN_JETPACK, true);
+            tickModularJetpack(player);
+            HbmPlayerProperties.setKeyPressed(player, HbmKeybind.GUN_JETPACK, false);
+            assertEquals(1, bullets.size(), "one guided rocket");
+            var shot = bullets.get(0);
+            assertEquals("rocket_ml_he", shot.config().legacyName(), "guided ML ammunition");
+            assertNear(1.5, shot.getX() - player.getX(), 1e-6, "left rocket rail");
+            assertTrue(shot.getDeltaMovement().z > 0.999, "rocket launches straight ahead");
+            // Tick synchronously and stop before the rocket arms. Move the target across the
+            // flight path to distinguish continuous tracking from a one-time launch correction.
+            for (int tick = 1; tick <= 2; tick++) {
+                if (tick == 2) target.setPos(target.position().add(4, 0, 0));
+                Vec3 start = shot.position();
+                Vec3 motion = shot.getDeltaMovement();
+                Vec3 end = start.add(motion.scale(tick == 1 ? 4 : 4.4));
+                assertTrue(lane.contains(start) && lane.contains(end)
+                        && com.hbm.ntm.bullet.BulletCollisionUtil.findBlockHit(level, shot, start, end) == null,
+                        "safe rocket step " + tick);
+                shot.tickCount = tick;
+                shot.tick();
+                assertTrue(!shot.isRemoved() && shot.position().distanceToSqr(end) < 1e-10,
+                        "ML motor advances before steering on tick " + tick);
+                Vec3 toward = target.getBoundingBox().getCenter().subtract(end);
+                Vec3 expected = motion.lerp(toward, 0.005F * tick).normalize().scale(motion.length());
+                assertTrue(shot.getDeltaMovement().distanceToSqr(expected) < 1e-10,
+                        "rocket tracks the moving target midpoint on tick " + tick);
+                assertTrue(tick == 1 ? shot.getDeltaMovement().x < 0 : shot.getDeltaMovement().x > 0,
+                        "guidance follows the target across the flight path on tick " + tick);
+            }
+        } finally {
+            net.minecraftforge.common.MinecraftForge.EVENT_BUS.unregister(observe);
+            bullets.forEach(net.minecraft.world.entity.Entity::discard);
+            target.discard();
+            HbmPlayerProperties.clearKeyStates(player);
+            HbmPlayerProperties.clearRuntime(player);
+            player.getInventory().clearContent();
+        }
+        helper.succeed();
+    }
+
+    private static void loadJetpackPair(net.minecraft.server.level.ServerPlayer player, Item ammo) {
+        player.getInventory().setItem(8, new ItemStack(ammo, 2));
+        player.setOnGround(true);
+        HbmPlayerProperties.setKeyPressed(player, HbmKeybind.RELOAD, true);
+        tickModularJetpack(player);
+        HbmPlayerProperties.setKeyPressed(player, HbmKeybind.RELOAD, false);
+        var pack = ModularJetpackItem.worn(player);
+        assertTrue(player.getInventory().getItem(8).isEmpty(), "ground reload consumes both items " + ammo);
+        assertEquals(2, pack.getTag().getInt(JetpackGuns.magazine(pack).nbtCountKey()), "loaded pair " + ammo);
+    }
+
+    private static void fireJetpackRack(net.minecraft.server.level.ServerPlayer player, List<BulletProjectileEntity> bullets,
+                                        int remaining, String ammo, int expected) {
+        // Run only armor logic through the normal cooldown. Discard each salvo before a world tick can move it.
+        for (int i = 0; i < 20; i++) tickModularJetpack(player);
+        player.setOnGround(false);
+        Vec3 heading = new Vec3(-Math.sqrt(3) / 2, 0.5, 0);
+        // ServerGamePacketListenerImpl zeroes the apparent position difference before the armor tick.
+        // A real move must override stale motion. A teleport must fall back to the actual velocity.
+        boolean teleport = remaining == 1 && ammo.equals("nuke_tots");
+        player.tickCount++;
+        player.setPos(player.position().add(teleport ? heading.scale(20) : heading));
+        player.xo = player.getX();
+        player.yo = player.getY();
+        player.zo = player.getZ();
+        player.setDeltaMovement(teleport ? heading : new Vec3(0, -0.08, 0));
+        HbmPlayerProperties.setKeyPressed(player, HbmKeybind.GUN_JETPACK, true);
+        tickModularJetpack(player);
+        HbmPlayerProperties.setKeyPressed(player, HbmKeybind.GUN_JETPACK, false);
+        assertEquals(expected, bullets.size(), "salvo size " + ammo + " remaining " + remaining);
+        var pack = ModularJetpackItem.worn(player);
+        assertEquals(Math.max(0, remaining - 1), pack.getTag().getInt(JetpackGuns.magazine(pack).nbtCountKey()),
+                "one rack slot consumed per salvo " + ammo);
+        // At yaw 90, the wearer's left is +Z. Bombs spawn three inherited motion steps ahead of the mount.
+        Vec3 mount = player.position().add(0, 0.75, remaining == 2 ? 1.5 : -1.5);
+        boolean rocket = JetpackPart.WINGS_ROCKET.installed(pack);
+        for (int i = 0; i < bullets.size(); i++) {
+            var shot = bullets.get(i);
+            Vec3 motion = rocket ? heading : heading.scale(0.6).add(0, -i * 0.075, 0);
+            Vec3 origin = rocket ? mount : mount.add(motion.scale(3));
+            assertEquals(ammo, shot.config().legacyName(), "selected payload");
+            assertTrue(shot.position().distanceToSqr(origin) < 1e-8, "rotated launch position " + ammo + " " + i);
+            assertTrue(shot.getDeltaMovement().distanceToSqr(motion) < 1e-8, "rotated launch motion " + ammo + " " + i);
+            shot.discard();
+        }
+        bullets.clear();
     }
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "armorRuntime")
@@ -7762,6 +8598,68 @@ public final class EnergyMk2GameTests {
         player.hurt(source, 12F);
         assertTrue(plate.isEmpty() && Math.abs(20F - player.getHealth() - expected * .9F * .75F) < .00001F,
                 "the final hit gets the insert multiplier before the plate breaks");
+        var returned = player.getInventory().getItem(0);
+        assertTrue(returned.is(ModItems.INSERT_XSAPI.get()) && returned.getDamageValue() == 1
+                        && player.getInventory().countItem(returned.getItem()) == 1,
+                "return exactly one insert after charging the final hit");
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "armorRuntime")
+    public static void armorBreakReturnsOnlyInstalledStacks(GameTestHelper helper) {
+        var player = armorDamageTestPlayer(helper);
+        var plate = new ItemStack(Items.IRON_CHESTPLATE);
+        plate.enchant(net.minecraft.world.item.enchantment.Enchantments.ALL_DAMAGE_PROTECTION, 2);
+        plate.getOrCreateTagElement("example:heat").putInt("resistance", 42);
+        var tags = plate.getOrCreateTag();
+        var enchantments = tags.get("Enchantments").copy();
+        var pack = new ItemStack(ModItems.JETPACK_FLY.get());
+        ((com.hbm.ntm.armor.ArmorModItems.Jetpack) pack.getItem()).setFuel(pack, 327);
+        pack.getOrCreateTagElement("example:settings").putBoolean("enabled", true);
+        var battery = new ItemStack(ModItems.ARMOR_BATTERY.get());
+        battery.getOrCreateTag().putLong("charge", 12345678901L);
+        ArmorModHandler.applyMod(plate, pack);
+        ArmorModHandler.applyMod(plate, battery);
+        player.setItemSlot(EquipmentSlot.CHEST, plate);
+        plate.setDamageValue(plate.getMaxDamage() - 4);
+        var inventory = player.getInventory();
+        inventory.hurtArmor(armorTestArrow(helper), 12F, new int[] {2});
+        assertTrue(!plate.isEmpty() && inventory.items.stream().allMatch(ItemStack::isEmpty)
+                        && ItemStack.matches(pack, ArmorModHandler.pryMod(plate, ArmorModHandler.plate_only)),
+                "ordinary wear must not detach modules");
+        inventory.hurtArmor(armorTestArrow(helper), 4F, new int[] {2});
+        assertTrue(plate.isEmpty() && ItemStack.matches(pack, inventory.getItem(0))
+                        && ItemStack.matches(battery, inventory.getItem(1)) && inventory.getItem(2).isEmpty(),
+                "vanilla break restores the complete modules without copying armor tags");
+        assertTrue(enchantments.equals(tags.get("Enchantments"))
+                        && tags.getCompound("example:heat").getInt("resistance") == 42
+                        && !tags.contains(ArmorModHandler.MOD_COMPOUND_KEY),
+                "only HBM module slots are detached");
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "armorRuntime")
+    public static void armorBreakDropsOverflowAndSkipsSpentInserts(GameTestHelper helper) {
+        var player = armorDamageTestPlayer(helper);
+        var inventory = player.getInventory();
+        for (int i = 0; i < inventory.items.size(); i++) {
+            inventory.setItem(i, new ItemStack(Items.STONE, 64));
+        }
+        var plate = new ItemStack(ModItems.STEEL_CHESTPLATE.get());
+        var insert = new ItemStack(ModItems.INSERT_XSAPI.get());
+        insert.setDamageValue(insert.getMaxDamage() - 1);
+        var pack = new ItemStack(ModItems.JETPACK_FLY.get());
+        ((com.hbm.ntm.armor.ArmorModItems.Jetpack) pack.getItem()).setFuel(pack, 591);
+        ArmorModHandler.applyMod(plate, insert);
+        ArmorModHandler.applyMod(plate, pack);
+        plate.setDamageValue(plate.getMaxDamage() - 1);
+        player.setItemSlot(EquipmentSlot.CHEST, plate);
+        player.hurt(armorTestArrow(helper), 12F);
+        var drops = helper.getLevel().getEntitiesOfClass(ItemEntity.class, player.getBoundingBox().inflate(2),
+                drop -> drop.getItem().is(insert.getItem()) || drop.getItem().is(pack.getItem()));
+        assertTrue(plate.isEmpty() && drops.size() == 1 && ItemStack.matches(pack, drops.get(0).getItem()),
+                "only the intact fueled module should drop when the last hit consumes the insert");
+        drops.get(0).discard();
         helper.succeed();
     }
 
@@ -13319,6 +14217,31 @@ public final class EnergyMk2GameTests {
         assertCommandVisibleMessage(level, machinePos, "hbm energy ports " + commandPos(machinePos), 1,
                 "Energy ports at " + machinePos.toShortString(), "total=8", "networked=");
 
+        BlockPos clicked = machinePos.west(2).south();
+        var plugSounds = new ArrayList<PlayLevelSoundEvent.AtPosition>();
+        java.util.function.Consumer<PlayLevelSoundEvent.AtPosition> listener = event -> {
+            if (event.getLevel() == level && event.getSound() != null && event.getSound().value() == ModSounds.ITEM_UPGRADE_PLUG.get()) {
+                plugSounds.add(event);
+            }
+        };
+        MinecraftForge.EVENT_BUS.addListener(listener);
+        try {
+            cyclotron.getItems().setStackInSlot(CyclotronBlockEntity.SLOT_UPGRADE_0, new ItemStack(ModItems.UPGRADE_SPEED_1.get()));
+            cyclotron.getItems().setStackInSlot(CyclotronBlockEntity.SLOT_UPGRADE_0, ItemStack.EMPTY);
+            assertTrue(plugSounds.isEmpty(), "cyclotron ordinary upgrade slots do not play the special plug sound");
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.legacyItem("powder_balefire").get()));
+            var result = level.getBlockState(clicked).use(level, player, InteractionHand.MAIN_HAND, blockHit(clicked));
+            assertTrue(result.consumesAction() && cyclotron.getPlug(0) && player.getMainHandItem().isEmpty(),
+                    "cyclotron installs the plug through a peripheral block");
+            assertTrue(plugSounds.size() == 1, "one sound per installed cyclotron plug");
+            var sound = plugSounds.get(0);
+            assertTrue(sound.getPosition().equals(Vec3.atCenterOf(clicked)) && sound.getSource() == SoundSource.PLAYERS
+                    && sound.getNewVolume() == 1.5F && sound.getNewPitch() == 1.0F,
+                    "cyclotron plug sound must use player volume at " + clicked + ", got " + sound.getSource() + " " + sound.getPosition());
+        } finally {
+            MinecraftForge.EVENT_BUS.unregister(listener);
+            player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        }
         helper.succeed();
     }
 
@@ -21300,6 +22223,50 @@ public final class EnergyMk2GameTests {
         helper.succeed();
     }
 
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "energy_workspace", batch = "fluidTankLadder")
+    public static void fluidTankLadderFollowsFrameAndConsumesContact(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(8, 4, 8));
+        var player = FakePlayerFactory.get(level, new com.mojang.authlib.GameProfile(
+                java.util.UUID.randomUUID(), "tank_ladder"));
+        player.moveTo(pos.getX(), pos.getY(), pos.getZ(), 0, 0);
+        level.addNewPlayer(player);
+        try {
+            for (Direction facing : Direction.Plane.HORIZONTAL) {
+                BlockState state = ModBlocks.MACHINE_FLUIDTANK.get().defaultBlockState()
+                        .setValue(HorizontalMachineBlock.FACING, facing);
+                level.setBlock(pos, state, Block.UPDATE_ALL);
+                var tank = (FluidTankBlockEntity) level.getBlockEntity(pos);
+                // Transform the Frame rungs (+X end, +0.5 Z) by the renderer's actual yaw.
+                float yaw = ((com.hbm.ntm.block.FluidTankBlock) state.getBlock()).definition().yRotation(state);
+                Vec3 center = Vec3.atBottomCenterOf(pos).add(0, 1, 0);
+                Vec3 offset = new Vec3(2.8D, 0, 0.5D).yRot((float) Math.toRadians(yaw));
+                Vec3 contact = center.add(offset);
+                player.moveTo(contact.x, contact.y, contact.z, 0, 0);
+                player.horizontalCollision = true;
+                player.fallDistance = 4.0F;
+                player.setDeltaMovement(0.4D, -0.6D, -0.4D);
+                FluidTankBlockEntity.serverTick(level, pos, state, tank);
+                assertTrue(HbmPlayerProperties.isOnLadder(player), "ladder contact " + facing);
+                HbmPlayerProperties.tickRuntime(player);
+                assertTrue(player.getDeltaMovement().equals(new Vec3(0.15D, 0.2D, -0.15D))
+                        && player.fallDistance == 0 && !HbmPlayerProperties.isOnLadder(player),
+                        "climb and consume contact " + facing);
+                player.moveTo(contact.x, pos.getY() + 2.875D, contact.z, 0, 0);
+                tank.markPlayersOnFauxLadder(level, pos, state);
+                assertTrue(!HbmPlayerProperties.isOnLadder(player), "clear at ladder top " + facing);
+                Vec3 opposite = center.subtract(offset);
+                player.moveTo(opposite.x, opposite.y, opposite.z, 0, 0);
+                tank.markPlayersOnFauxLadder(level, pos, state);
+                assertTrue(!HbmPlayerProperties.isOnLadder(player), "opposite end " + facing);
+            }
+        } finally {
+            level.removePlayerImmediately(player, net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+            level.removeBlock(pos, false);
+        }
+        helper.succeed();
+    }
+
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "uninosFluidTank")
     public static void fluidTankModesUseLegacyUninosNodeAndPortContracts(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
@@ -26179,6 +27146,29 @@ public final class EnergyMk2GameTests {
         } finally {
             clearBox(level, firstAccessPos, secondAccessPos);
         }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "energy_workspace", batch = "fluidValveArms")
+    public static void closedValvesKeepMatchingDuctArms(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(6, 4, 6));
+        level.setBlock(pos.west(), ModBlocks.FLUID_DUCT_NEO.get().defaultBlockState(), Block.UPDATE_ALL);
+        var pipe = (FluidPipeBlockEntity) level.getBlockEntity(pos.west());
+        pipe.setFluidType(HbmFluids.WATER);
+        for (Block block : List.of(ModBlocks.FLUID_VALVE.get(), ModBlocks.FLUID_SWITCH.get(),
+                ModBlocks.FLUID_COUNTER_VALVE.get())) {
+            level.setBlock(pos, block.defaultBlockState(), Block.UPDATE_ALL);
+            var valve = (FluidValveBlockEntity) level.getBlockEntity(pos);
+            valve.setFluidType(HbmFluids.WATER);
+            assertTrue(pipe.getBlockState().getValue(FluidPipeBlock.EAST) && valve.getFluidNode() == null,
+                    "matching duct reaches closed valve without enabling flow " + block);
+            valve.setFluidType(HbmFluids.DIESEL);
+            assertTrue(!pipe.getBlockState().getValue(FluidPipeBlock.EAST) && valve.getFluidNode() == null,
+                    "different fluid disconnects the duct from closed valve " + block);
+            level.removeBlock(pos, false);
+        }
+        level.removeBlock(pos.west(), false);
         helper.succeed();
     }
 

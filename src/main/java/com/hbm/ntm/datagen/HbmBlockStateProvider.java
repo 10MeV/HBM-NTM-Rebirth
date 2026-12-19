@@ -421,7 +421,7 @@ public class HbmBlockStateProvider extends BlockStateProvider {
                 facing -> inverseLegacyYaw(bat9000Rotation(facing)));
         bigAssTankWithItemRenderer();
         legacyMachineStaticWithCustomItem(ModBlocks.MACHINE_FLUIDTANK, "machine_fluidtank",
-                HbmBlockStateProvider::southZeroRotation);
+                facing -> inverseLegacyYaw(southZeroRotation(facing)));
         hexafluorideTankWithCustomItem(ModBlocks.MACHINE_UF6_TANK, "machine_uf6_tank");
         hexafluorideTankWithCustomItem(ModBlocks.MACHINE_PUF6_TANK, "machine_puf6_tank");
         existingModelWithCustomItemNoRotation(ModBlocks.MACHINE_STORAGE_DRUM, "machine_storage_drum");

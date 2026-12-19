@@ -53,6 +53,7 @@ public class ItemMachineUpgrade extends Item {
         GAS_CENTRIFUGE,
         CRYSTALLIZER,
         STACK,
-        EJECTOR
+        EJECTOR,
+        SCREM
     }
 }

@@ -1,6 +1,7 @@
 package com.hbm.ntm.client.obj;
 
 import com.hbm.ntm.HbmNtm;
+import com.hbm.ntm.client.plume.PlumeOcclusion;
 import com.hbm.ntm.client.render.HbmInstancedGlCompat;
 import com.hbm.ntm.client.render.HbmOptimizedRenderShaders;
 import com.hbm.ntm.client.render.HbmGlVaoSafety;
@@ -94,6 +95,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Consumer;
 
 /**
  * Minimal modern carrier for the old HFRWavefrontObject group rendering path.
@@ -107,6 +109,7 @@ public final class LegacyWavefrontModel {
     private static final int MAX_FALLBACK_DETAIL_LENGTH = 240;
     private static final Matrix4f IDENTITY_POSITION = new Matrix4f();
     private static final Matrix3f IDENTITY_NORMAL = new Matrix3f();
+    private static final Vector4f PLUME_MASK_POSITION = new Vector4f();
     private static final CpuPreparedRenderBackend CPU_BACKEND = new CpuPreparedRenderBackend();
     private static final RenderBackend RENDER_BACKEND = new ExperimentalGpuPreparedRenderBackend(CPU_BACKEND);
     private static final CacheMetrics CACHE_METRICS = new CacheMetrics();
@@ -190,7 +193,9 @@ public final class LegacyWavefrontModel {
     /** Animated evaluated geometry uses the existing transient backend; no persistent GPU handles are retained. */
     static void renderPreparedMeshTransient(PreparedMesh mesh, ResourceLocation texture, PoseStack pose,
             MultiBufferSource buffer, int light, int overlay, LegacyTexturedRenderMode mode) {
-        RENDER_BACKEND.renderTexturedTransient(mesh.data.batch(), texture, pose, buffer, light, overlay,
+        PreparedBatch batch = mesh.data.batch();
+        collectPlumeMask(batch, pose, buffer, mode, texture, null, UvTransform.DEFAULT, 255, false);
+        RENDER_BACKEND.renderTexturedTransient(batch, texture, pose, buffer, light, overlay,
                 255, 255, 255, 255, false, true, mode, UvTransform.DEFAULT,
                 RenderBackendFallbackReason.TEXTURED_SOURCE_FRAME);
     }
@@ -198,9 +203,11 @@ public final class LegacyWavefrontModel {
     /** Immutable evaluated source frames use the same bounded GPU caches and compatibility gates as OBJ parts. */
     static void renderPreparedMeshCached(PreparedMesh mesh, ResourceLocation texture, PoseStack pose,
             MultiBufferSource buffer, int light, int overlay, LegacyTexturedRenderMode mode, UvTransform uv) {
+        PreparedBatch batch = mesh.sourceFrameBatch();
+        collectPlumeMask(batch, pose, buffer, mode, texture, null, uv, 255, true);
         if (RENDER_BACKEND instanceof ExperimentalGpuPreparedRenderBackend gpu)
-            gpu.renderSourceFrameCached(mesh.sourceFrameBatch(), texture, pose, buffer, light, overlay, mode, uv);
-        else RENDER_BACKEND.renderTextured(mesh.sourceFrameBatch(), texture, pose, buffer, light, overlay,
+            gpu.renderSourceFrameCached(batch, texture, pose, buffer, light, overlay, mode, uv);
+        else RENDER_BACKEND.renderTextured(batch, texture, pose, buffer, light, overlay,
                     255, 255, 255, 255, false, true, mode, uv);
     }
 
@@ -240,6 +247,9 @@ public final class LegacyWavefrontModel {
         private void add(PreparedBatch batch, PoseStack pose, MultiBufferSource buffer,
                 int light, int overlay, ResourceLocation texture, boolean smoothing) {
             if (submitted) throw new IllegalStateException("Ordered alpha collector already submitted");
+            // The sorted runs below may split a single source surface across many GPU draws.
+            collectPlumeMask(batch, pose, buffer, LegacyTexturedRenderMode.TRANSLUCENT_NO_DEPTH_WRITE,
+                    texture, null, UvTransform.DEFAULT, 255, true);
             boolean borrowed = !localPass && !HbmRenderFrameFlags.canDefer(buffer);
             if (borrowed) immediate = true;
             var source = new OrderedAlphaSource(batch, pose, buffer, light, overlay, texture, smoothing, borrowed);
@@ -739,6 +749,7 @@ public final class LegacyWavefrontModel {
         if (batch == null) {
             return;
         }
+        collectPlumeMask(batch, poseStack, buffer, renderMode, textureLocation, null, uvTransform, alpha, false);
         RENDER_BACKEND.renderTexturedTransient(batch, textureLocation, poseStack, buffer, packedLight,
                 packedOverlay, red, green, blue, alpha, legacyShadow, smoothing, renderMode, uvTransform,
                 RenderBackendFallbackReason.TEXTURED_CLIPPED);
@@ -776,6 +787,7 @@ public final class LegacyWavefrontModel {
                 cacheClippedBatch(key, batch);
             }
         }
+        collectPlumeMask(batch, poseStack, buffer, mode, textureLocation, null, UvTransform.DEFAULT, 255, false);
         RENDER_BACKEND.renderTexturedTransient(batch, textureLocation, poseStack, buffer, light, overlay,
                 255, 255, 255, 255, false, smoothing, mode, UvTransform.DEFAULT,
                 RenderBackendFallbackReason.TEXTURED_CLIPPED);
@@ -919,6 +931,7 @@ public final class LegacyWavefrontModel {
         if (batch.empty()) {
             return false;
         }
+        collectPlumeMask(batch, poseStack, buffer, renderMode, null, null, UvTransform.DEFAULT, alpha, false);
         RENDER_BACKEND.renderUntexturedTransient(batch, poseStack, buffer,
                 color >> 16 & 255, color >> 8 & 255, color & 255, alpha, renderMode,
                 RenderBackendFallbackReason.UNTEXTURED_DIRECT_QUAD);
@@ -931,6 +944,7 @@ public final class LegacyWavefrontModel {
         if (batch.empty()) {
             return false;
         }
+        collectPlumeMask(batch, poseStack, buffer, renderMode, null, null, UvTransform.DEFAULT, alpha, false);
         RENDER_BACKEND.renderUntexturedTransient(batch, poseStack, buffer,
                 color >> 16 & 255, color >> 8 & 255, color & 255, alpha, renderMode,
                 RenderBackendFallbackReason.UNTEXTURED_DIRECT_QUADS);
@@ -949,6 +963,7 @@ public final class LegacyWavefrontModel {
                 vertexColor(x2, y2, z2, color2, alpha2),
                 vertexColor(x3, y3, z3, color3, alpha3));
         LegacyTexturedRenderMode resolvedRenderMode = renderModeForPose(renderMode, poseStack.last().pose());
+        collectPlumeQuad(quad, poseStack, buffer, resolvedRenderMode, false);
         RENDER_BACKEND.renderUntexturedVertexColorTransient(quad, poseStack, buffer, resolvedRenderMode,
                 RenderBackendFallbackReason.UNTEXTURED_DIRECT_VERTEX_COLOR_QUAD);
         return true;
@@ -964,6 +979,10 @@ public final class LegacyWavefrontModel {
                 vertexColor(x1, y1, z1, color1, alpha1),
                 vertexColor(x2, y2, z2, color2, alpha2));
         LegacyTexturedRenderMode resolvedRenderMode = renderModeForPose(renderMode, poseStack.last().pose());
+        if (collectsPlumeMask(buffer, resolvedRenderMode)) {
+            emitColoredTriangle(PlumeOcclusion.mask(null, resolvedRenderMode, VertexFormat.Mode.TRIANGLES),
+                    poseStack.last().pose(), triangle);
+        }
         RENDER_BACKEND.renderUntexturedVertexColorTransientTriangle(triangle, poseStack, buffer, resolvedRenderMode,
                 RenderBackendFallbackReason.UNTEXTURED_DIRECT_VERTEX_COLOR_TRIANGLE);
         return true;
@@ -986,6 +1005,13 @@ public final class LegacyWavefrontModel {
             return false;
         }
         LegacyTexturedRenderMode resolvedRenderMode = renderModeForPose(renderMode, poseStack.last().pose());
+        if (collectsPlumeMask(buffer, resolvedRenderMode)) {
+            VertexConsumer mask = PlumeOcclusion.mask(null, resolvedRenderMode, VertexFormat.Mode.TRIANGLES);
+            Matrix4f position = poseStack.last().pose();
+            for (UntexturedVertexColorTransientTriangle triangle : triangles) {
+                emitColoredTriangle(mask, position, triangle);
+            }
+        }
         RENDER_BACKEND.renderUntexturedVertexColorTransientTriangles(triangles, poseStack, buffer,
                 resolvedRenderMode,
                 RenderBackendFallbackReason.UNTEXTURED_DIRECT_VERTEX_COLOR_TRIANGLE);
@@ -1019,17 +1045,16 @@ public final class LegacyWavefrontModel {
             double x2, double y2, double z2, int color2, int alpha2,
             double x3, double y3, double z3, int color3, int alpha3) {
         LegacyTexturedRenderMode resolvedRenderMode = renderModeForPose(renderMode, poseStack.last().pose());
-        RENDER_BACKEND.renderUntexturedVertexColorTransient(new UntexturedVertexColorTransientQuad(
+        UntexturedVertexColorTransientQuad front = new UntexturedVertexColorTransientQuad(
                 vertexColor(x0, y0, z0, color0, alpha0),
                 vertexColor(x1, y1, z1, color1, alpha1),
                 vertexColor(x2, y2, z2, color2, alpha2),
-                vertexColor(x3, y3, z3, color3, alpha3)), poseStack, buffer, resolvedRenderMode,
+                vertexColor(x3, y3, z3, color3, alpha3));
+        collectPlumeQuad(front, poseStack, buffer, resolvedRenderMode, true);
+        RENDER_BACKEND.renderUntexturedVertexColorTransient(front, poseStack, buffer, resolvedRenderMode,
                 RenderBackendFallbackReason.UNTEXTURED_DIRECT_VERTEX_COLOR_QUAD);
         RENDER_BACKEND.renderUntexturedVertexColorTransient(new UntexturedVertexColorTransientQuad(
-                vertexColor(x3, y3, z3, color3, alpha3),
-                vertexColor(x2, y2, z2, color2, alpha2),
-                vertexColor(x1, y1, z1, color1, alpha1),
-                vertexColor(x0, y0, z0, color0, alpha0)), poseStack, buffer, resolvedRenderMode,
+                front.v3(), front.v2(), front.v1(), front.v0()), poseStack, buffer, resolvedRenderMode,
                 RenderBackendFallbackReason.UNTEXTURED_DIRECT_VERTEX_COLOR_QUAD);
         return true;
     }
@@ -1081,6 +1106,7 @@ public final class LegacyWavefrontModel {
         if (batch.empty()) {
             return false;
         }
+        collectPlumeMask(batch, poseStack, buffer, renderMode, textureLocation, null, UvTransform.DEFAULT, alpha, false);
         RENDER_BACKEND.renderTexturedTransient(batch, textureLocation, poseStack, buffer, packedLight, packedOverlay,
                 color >> 16 & 255, color >> 8 & 255, color & 255, alpha, false, false, renderMode,
                 UvTransform.DEFAULT, RenderBackendFallbackReason.TEXTURED_DIRECT_QUAD);
@@ -1139,6 +1165,9 @@ public final class LegacyWavefrontModel {
                     color >> 16 & 255, color >> 8 & 255, color & 255, alpha, false, false, UvTransform.DEFAULT);
             return true;
         }
+        // This transient batch already stores atlas coordinates.
+        collectPlumeMask(batch, poseStack, buffer, renderMode, InventoryMenu.BLOCK_ATLAS, null,
+                UvTransform.DEFAULT, alpha, false);
         RENDER_BACKEND.renderTexturedTransient(batch, InventoryMenu.BLOCK_ATLAS, poseStack, buffer, packedLight,
                 packedOverlay, color >> 16 & 255, color >> 8 & 255, color & 255, alpha, false, false,
                 renderMode, UvTransform.DEFAULT, RenderBackendFallbackReason.SPRITE_DIRECT_QUAD);
@@ -1377,6 +1406,7 @@ public final class LegacyWavefrontModel {
             selection.warnMissingNamedGroups(this);
             return;
         }
+        collectPlumeMask(batch, poseStack, buffer, renderMode, null, null, UvTransform.DEFAULT, alpha, false);
         RENDER_BACKEND.renderUntexturedTransient(batch, poseStack, buffer, red, green, blue, alpha, renderMode,
                 RenderBackendFallbackReason.UNTEXTURED_CLIPPED);
         selection.warnMissingNamedGroups(this);
@@ -1887,6 +1917,13 @@ public final class LegacyWavefrontModel {
         if (batch == null || batch.empty()) {
             return;
         }
+        if (HbmRenderFrameFlags.usesEntityBuffer()) {
+            // The shader pack owns the entity pass. Keep its buffer, draw order and vertex format.
+            CPU_BACKEND.renderTextured(batch, textureLocation, poseStack, buffer, packedLight, packedOverlay,
+                    red, green, blue, alpha, legacyShadow, smoothing, renderMode, uvTransform);
+            return;
+        }
+        collectPlumeMask(batch, poseStack, buffer, renderMode, textureLocation, null, uvTransform, alpha, true);
         RENDER_BACKEND.renderTextured(batch, textureLocation, poseStack, buffer, packedLight, packedOverlay,
                 red, green, blue, alpha, legacyShadow, smoothing, renderMode, uvTransform);
     }
@@ -1942,6 +1979,7 @@ public final class LegacyWavefrontModel {
                     legacyShadow, partBrightness, uvTransform);
             return;
         }
+        collectPlumeMask(batch, poseStack, buffer, renderMode, InventoryMenu.BLOCK_ATLAS, sprite, uvTransform, alpha, true);
         RENDER_BACKEND.renderSprite(batch, sprite, poseStack, buffer, packedLight, packedOverlay,
                 red, green, blue, alpha, legacyShadow, partBrightness, renderMode, uvTransform);
     }
@@ -1980,7 +2018,69 @@ public final class LegacyWavefrontModel {
         if (batch == null || batch.empty()) {
             return;
         }
+        collectPlumeMask(batch, poseStack, buffer, renderMode, null, null, UvTransform.DEFAULT, alpha, true);
         RENDER_BACKEND.renderUntextured(batch, poseStack, buffer, red, green, blue, alpha, renderMode);
+    }
+
+    private static boolean collectsPlumeMask(MultiBufferSource buffer, LegacyTexturedRenderMode mode) {
+        // A shader pack can wrap the world source per block entity. Use the machine scope
+        // in that case. Neither the wrapper nor the host's consumer escapes this call.
+        return PlumeOcclusion.accepts(mode)
+                && (HbmRenderFrameFlags.canDefer(buffer) || HbmRenderFrameCulling.currentMachineRendererSubmissionScope() != null)
+                && !(buffer instanceof com.hbm.ntm.client.model.LegacyStaticQuadCollector)
+                && !LegacyItemRenderContext.isActive() && !LegacyModelViewRenderContext.isActive();
+    }
+
+    private static void collectPlumeQuad(UntexturedVertexColorTransientQuad quad, PoseStack pose,
+            MultiBufferSource buffer, LegacyTexturedRenderMode mode, boolean doubleSided) {
+        if (!collectsPlumeMask(buffer, mode)) return;
+        // Opposite windings describe one surface. Mask both sides with a single unculled quad.
+        if (doubleSided && (mode == LegacyTexturedRenderMode.TRANSLUCENT_CULL_DEPTH_WRITE
+                || mode == LegacyTexturedRenderMode.TRANSLUCENT_REVERSED_CULL_DEPTH_WRITE)) {
+            mode = LegacyTexturedRenderMode.TRANSLUCENT_DEPTH_WRITE;
+        }
+        emitColoredQuad(PlumeOcclusion.mask(null, mode, VertexFormat.Mode.QUADS), pose.last().pose(), quad);
+    }
+
+    /** Observe a source submission once, before sorting, dynamic UV deferral or a backend retry. */
+    private static void collectPlumeMask(PreparedBatch batch, PoseStack poseStack, MultiBufferSource buffer,
+            LegacyTexturedRenderMode mode, ResourceLocation texture, TextureAtlasSprite sprite, UvTransform uv,
+            int alpha, boolean modelFade) {
+        if (!collectsPlumeMask(buffer, mode) || alpha <= 0 || batch.empty()) return;
+        Matrix4f position = poseStack.last().pose();
+        if (modelFade) {
+            alpha = ExperimentalGpuPreparedRenderBackend.fadedAlpha(alpha, HbmRenderFrameCulling.currentStaticModelFade());
+            if (alpha == 0) return;
+        }
+        if (!batch.geometryKey().intersectsPlume(position)) return;
+        LegacyTexturedRenderMode resolved = renderModeForPose(mode, position);
+        emitPlumeMask(batch.quadVertices(), VertexFormat.Mode.QUADS, position, resolved, texture, sprite, uv, alpha);
+        emitPlumeMask(batch.triangleVertices(), VertexFormat.Mode.TRIANGLES, position, resolved, texture, sprite, uv, alpha);
+    }
+
+    private static void emitPlumeMask(List<PreparedVertex> vertices, VertexFormat.Mode primitive,
+            Matrix4f position, LegacyTexturedRenderMode mode, ResourceLocation texture, TextureAtlasSprite sprite,
+            UvTransform transform, int alpha) {
+        if (vertices.isEmpty()) return;
+        VertexConsumer mask = PlumeOcclusion.mask(texture, mode, primitive);
+        // The world pass is render-thread only. Reuse a single point for its camera-space transform.
+        Vector4f view = PLUME_MASK_POSITION;
+        for (int i = 0; i < vertices.size(); i++) {
+            PreparedVertex vertex = vertices.get(i);
+            Vector3f point = vertex.position();
+            view.set(point.x(), point.y(), point.z(), 1.0F).mul(position);
+            mask.vertex(view.x(), view.y(), view.z()).color(255, 255, 255, alpha);
+            if (texture != null) {
+                float u = transformU(vertex.uv(), vertex.averageUv(), transform);
+                float v = transformV(vertex.uv(), vertex.averageUv(), transform);
+                if (sprite != null) {
+                    u = sprite.getU(u * 16.0D);
+                    v = sprite.getV(v * 16.0D);
+                }
+                mask.uv(u, v);
+            }
+            mask.endVertex();
+        }
     }
 
     private static void emitPreparedVertices(List<PreparedVertex> vertices, VertexConsumer consumer, Matrix4f position,
@@ -3276,7 +3376,11 @@ public final class LegacyWavefrontModel {
             PoseStack poseStack, MultiBufferSource buffer, LegacyTexturedRenderMode renderMode) {
         int alpha = quad.minimumAlpha();
         VertexConsumer consumer = buffer.getBuffer(LegacyUntexturedQuadRenderer.type(renderMode, alpha));
-        Matrix4f position = poseStack.last().pose();
+        emitColoredQuad(consumer, poseStack.last().pose(), quad);
+    }
+
+    private static void emitColoredQuad(VertexConsumer consumer, Matrix4f position,
+            UntexturedVertexColorTransientQuad quad) {
         emitUntexturedVertexColor(consumer, position, quad.v0());
         emitUntexturedVertexColor(consumer, position, quad.v1());
         emitUntexturedVertexColor(consumer, position, quad.v2());
@@ -3288,7 +3392,11 @@ public final class LegacyWavefrontModel {
         int alpha = triangle.minimumAlpha();
         VertexConsumer consumer = buffer.getBuffer(LegacyUntexturedQuadRenderer.type(renderMode, alpha,
                 VertexFormat.Mode.TRIANGLES));
-        Matrix4f position = poseStack.last().pose();
+        emitColoredTriangle(consumer, poseStack.last().pose(), triangle);
+    }
+
+    private static void emitColoredTriangle(VertexConsumer consumer, Matrix4f position,
+            UntexturedVertexColorTransientTriangle triangle) {
         emitUntexturedVertexColor(consumer, position, triangle.v0());
         emitUntexturedVertexColor(consumer, position, triangle.v1());
         emitUntexturedVertexColor(consumer, position, triangle.v2());
@@ -3305,9 +3413,7 @@ public final class LegacyWavefrontModel {
                 VertexFormat.Mode.TRIANGLES));
         Matrix4f position = poseStack.last().pose();
         for (UntexturedVertexColorTransientTriangle triangle : triangles) {
-            emitUntexturedVertexColor(consumer, position, triangle.v0());
-            emitUntexturedVertexColor(consumer, position, triangle.v1());
-            emitUntexturedVertexColor(consumer, position, triangle.v2());
+            emitColoredTriangle(consumer, position, triangle);
         }
     }
 
@@ -4649,6 +4755,8 @@ public final class LegacyWavefrontModel {
         private final InstancedBatch orderedInstanceBatch = new InstancedBatch();
         private final Map<IrisCompanionQueueKey, IrisCompanionQueuedBatch> pendingIrisCompanionBatches =
                 new LinkedHashMap<>();
+        private final List<MachineOverlay> pendingMachineOverlays = new ArrayList<>();
+        private OrderedOpaqueTarget pendingMachineCutout;
         private final List<InstancedBatch> instancedFlushScratch = new ArrayList<>();
         private final List<IrisCompanionQueuedBatch> irisCompanionFlushScratch = new ArrayList<>();
         private final IrisCompanionInstancePool irisCompanionInstancePool = new IrisCompanionInstancePool();
@@ -4997,10 +5105,54 @@ public final class LegacyWavefrontModel {
             return IRIS_UNTEXTURED_WHITE_TEXTURE;
         }
 
+        // Dynamic UVs and clipped geometry cannot use the ordinary instanced mesh cache.
+        // Drawing them immediately would blend against the world before the queued machine body.
+        private boolean needsMachineOverlayTail(MultiBufferSource buffer, LegacyTexturedRenderMode mode) {
+            return supportsInstancedTail(mode)
+                    && (!pendingInstancedBatches.isEmpty() || !pendingIrisCompanionBatches.isEmpty())
+                    && HbmRenderFrameCulling.inMachineRendererScope() && HbmRenderFrameFlags.canDefer(buffer)
+                    && !LegacyItemRenderContext.isActive() && !LegacyModelViewRenderContext.isActive()
+                    && !HbmShaderCompatibilityDetector.isRenderingShadowPass();
+        }
+
+        private record MachineOverlay(int priority, float distanceSq, Runnable draw) { }
+
+        private boolean deferDynamicUv(MultiBufferSource buffer, LegacyTexturedRenderMode mode, UvTransform uv) {
+            // Iris already sorts normal alpha with its other companion meshes, including dynamic UVs.
+            return !uv.gpuMeshCacheable() && needsMachineOverlayTail(buffer, mode)
+                    && !(HbmRenderFrameFlags.current().shaderPackDetected() && supportsIrisCompanionNormalAlphaTail(mode));
+        }
+
+        private void deferMachineOverlay(PoseStack pose, LegacyTexturedRenderMode mode, Consumer<PoseStack> draw) {
+            // Both the BER and the presenter release their scratch poses on return.
+            PoseStack snapshot = new PoseStack();
+            snapshot.last().pose().set(pose.last().pose());
+            snapshot.last().normal().set(pose.last().normal());
+            pendingMachineOverlays.add(new MachineOverlay(instancedTailPriority(mode),
+                    viewSortDepthSq(snapshot.last().pose()),
+                    HbmRenderFrameCulling.captureMachineRendererSubmissionScope(() -> draw.accept(snapshot))));
+        }
+
+        private void flushMachineOverlays() {
+            if (pendingMachineOverlays.isEmpty()) return;
+            // Both GPU queues are drained now. Reuse the original transient draw and its failure fallback.
+            pendingMachineOverlays.sort((a, b) -> a.priority != b.priority
+                    ? Integer.compare(a.priority, b.priority) : Float.compare(b.distanceSq, a.distanceSq));
+            for (MachineOverlay overlay : pendingMachineOverlays) overlay.draw.run();
+            pendingMachineOverlays.clear();
+            HbmIrisRenderBatch.closePersistentIfActive();
+        }
+
         @Override
         public void renderTextured(PreparedBatch batch, ResourceLocation textureLocation, PoseStack poseStack,
                 MultiBufferSource buffer, int packedLight, int packedOverlay, int red, int green, int blue, int alpha,
                 boolean legacyShadow, boolean smoothing, LegacyTexturedRenderMode renderMode, UvTransform uvTransform) {
+            if (deferDynamicUv(buffer, renderMode, uvTransform)) {
+                deferMachineOverlay(poseStack, renderMode, pose -> renderTextured(batch, textureLocation, pose,
+                        buffer, packedLight, packedOverlay, red, green, blue, alpha, legacyShadow, smoothing,
+                        renderMode, uvTransform));
+                return;
+            }
             RenderBackendFallbackReason fallback = unsupportedTexturedReason(batch, alpha, legacyShadow, renderMode, uvTransform);
             if (fallback != RenderBackendFallbackReason.NONE) {
                 renderTexturedCpuFallback(fallback, batch, textureLocation, poseStack, buffer, packedLight, packedOverlay,
@@ -5157,6 +5309,12 @@ public final class LegacyWavefrontModel {
                 boolean legacyShadow, boolean partBrightness, LegacyTexturedRenderMode renderMode,
                 UvTransform uvTransform) {
             if (batch.empty()) {
+                return;
+            }
+            if (deferDynamicUv(buffer, renderMode, uvTransform)) {
+                deferMachineOverlay(poseStack, renderMode, pose -> renderSprite(batch, sprite, pose,
+                        buffer, packedLight, packedOverlay, red, green, blue, alpha, legacyShadow, partBrightness,
+                        renderMode, uvTransform));
                 return;
             }
             RenderBackendFallbackReason fallback = unsupportedSpriteReason(batch, alpha, legacyShadow, renderMode,
@@ -5396,6 +5554,13 @@ public final class LegacyWavefrontModel {
             RenderBackendFallbackReason unsupported = unsupportedTexturedTransientReason(batch, legacyShadow);
             LegacyTexturedRenderMode alphaMode = renderModeForPose(renderMode, poseStack.last().pose())
                     .withAlpha(alpha);
+            if (fallbackReason == RenderBackendFallbackReason.TEXTURED_CLIPPED
+                    && needsMachineOverlayTail(buffer, alphaMode)) {
+                deferMachineOverlay(poseStack, alphaMode, pose -> renderTexturedTransient(batch, textureLocation,
+                        pose, buffer, packedLight, packedOverlay, red, green, blue, alpha, legacyShadow, smoothing,
+                        renderMode, uvTransform, fallbackReason));
+                return;
+            }
             HbmRenderFrameFlags.Snapshot flags = HbmRenderFrameFlags.current();
             if (unsupported == RenderBackendFallbackReason.GPU_SHADER_ACTIVE
                     && canUseIrisTexturedTransientCompanionPath(flags, alphaMode, alpha, legacyShadow,
@@ -6147,7 +6312,8 @@ public final class LegacyWavefrontModel {
         }
 
         private static boolean canUseInstancedUntexturedPath(LegacyTexturedRenderMode renderMode, int alpha) {
-            return !renderMode.translucent() && alpha == 255;
+            return (!renderMode.translucent() && alpha == 255)
+                    || (supportsInstancedNormalAlphaTail(renderMode) && HbmRenderFrameCulling.inMachineRendererScope());
         }
 
         private static boolean canUseIrisUntexturedSingleMeshPath(HbmRenderFrameFlags.Snapshot flags,
@@ -6405,6 +6571,19 @@ public final class LegacyWavefrontModel {
                     fallbackDetail("gpu-textured", reason, batch, textureLocation, renderMode, 1));
             cpuFallback.renderTextured(batch, textureLocation, poseStack, buffer, packedLight, packedOverlay,
                     red, green, blue, alpha, legacyShadow, smoothing, renderMode, uvTransform);
+            // Iris cannot carry lightmap-only fluid. Its CPU type shares the fallback builder,
+            // so a material switch finishes all but the last primitive before queued glass draws.
+            if (renderMode == LegacyTexturedRenderMode.LIGHTMAP_ONLY_CUTOUT_NO_CULL
+                    && HbmRenderFrameCulling.inMachineRendererScope() && HbmRenderFrameFlags.canDefer(buffer)
+                    && HbmRenderFrameFlags.current().irisExtendedShaderPathEnabled()
+                    && !LegacyItemRenderContext.isActive() && !LegacyModelViewRenderContext.isActive()
+                    && !HbmShaderCompatibilityDetector.isRenderingShadowPass()
+                    && buffer instanceof MultiBufferSource.BufferSource world) {
+                VertexFormat.Mode primitive = batch.triangleVertices().isEmpty()
+                        ? VertexFormat.Mode.QUADS : VertexFormat.Mode.TRIANGLES;
+                pendingMachineCutout = new OrderedOpaqueTarget(world, renderMode.renderType(textureLocation, primitive),
+                        HbmRenderFrameCulling.currentMachineRendererSubmissionScope());
+            }
         }
 
         private void renderTexturedIrisCompanionCpuFallback(RenderBackendFallbackReason reason, PreparedBatch batch,
@@ -10418,6 +10597,8 @@ public final class LegacyWavefrontModel {
         @Override
         public void clear(RenderBackendClearReason reason) {
             clearOrderedAlpha();
+            pendingMachineOverlays.clear();
+            pendingMachineCutout = null;
             if (RenderSystem.isOnRenderThread()) {
                 GUI_BUFFERED_MESH_CACHE.clear();
             } else {
@@ -10521,6 +10702,12 @@ public final class LegacyWavefrontModel {
                     try {
                         HbmIrisRenderBatch.closePersistentIfActive();
                         Matrix4f resolvedProjection = null;
+                        OrderedOpaqueTarget cutout = pendingMachineCutout;
+                        pendingMachineCutout = null;
+                        if (cutout != null && !pendingIrisCompanionBatches.isEmpty()) {
+                            HbmRenderFrameCulling.runWithMachineRendererSubmissionScope(cutout.scope,
+                                    () -> cutout.buffer.endBatch(cutout.type));
+                        }
                         if (!pendingIrisCompanionBatches.isEmpty()) {
                             resolvedProjection = resolveProjectionMatrix(projectionMatrix);
                             flushIrisCompanionBatches(resolvedProjection);
@@ -10532,6 +10719,7 @@ public final class LegacyWavefrontModel {
                             }
                             flushInstancedBatches(resolvedProjection);
                         }
+                        flushMachineOverlays();
                         flushOrderedAlphaTail();
                     } catch (Throwable throwable) {
                         discardPendingBackendFlush(stage, throwable);
@@ -10595,6 +10783,8 @@ public final class LegacyWavefrontModel {
 
         private void discardPendingBackendFlush(RenderBackendFlushStage stage, Throwable throwable) {
             PENDING_ORDERED_ALPHA.clear();
+            pendingMachineOverlays.clear();
+            pendingMachineCutout = null;
             HbmNtm.LOGGER.error(
                     "Legacy OBJ render backend flush failed at {}; discarding pending instanced/companion batches",
                     stage, throwable);
@@ -10610,6 +10800,8 @@ public final class LegacyWavefrontModel {
         }
 
         private void discardStaleOptimizedQueuesAtFrameEnd() {
+            pendingMachineOverlays.clear();
+            pendingMachineCutout = null;
             if (pendingInstancedBatches.isEmpty() && pendingIrisCompanionBatches.isEmpty()) {
                 return;
             }
@@ -13845,6 +14037,15 @@ public final class LegacyWavefrontModel {
         private final int hashCode;
         private final long lightSampleHash;
         private final OrderedLightDomain lightDomain;
+        private InstancedMeshBounds plumeBounds;
+
+        private boolean intersectsPlume(Matrix4f pose) {
+            // Small and mixed primitives already get tested face by face by the mask consumer.
+            if (quads.size() + triangles.size() <= 8 || (!quads.isEmpty() && !triangles.isEmpty())) return true;
+            if (plumeBounds == null) plumeBounds = InstancedMeshBounds.of(quads.isEmpty() ? triangles : quads);
+            return PlumeOcclusion.intersects(pose, plumeBounds.minX(), plumeBounds.minY(), plumeBounds.minZ(),
+                    plumeBounds.maxX(), plumeBounds.maxY(), plumeBounds.maxZ());
+        }
 
         private PreparedGeometryKey(List<PreparedVertex> quads, List<PreparedVertex> triangles) {
             this(quads, triangles, null);

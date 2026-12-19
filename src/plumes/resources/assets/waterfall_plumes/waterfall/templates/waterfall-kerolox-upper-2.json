@@ -1,0 +1,936 @@
+{
+  "format": 1,
+  "templateName": "waterfall-kerolox-upper-2",
+  "sourceSha256": "8d9345b07c23824b72b94c60553a3b04c499ae7253682538d74fc83399304ec8",
+  "root": {
+    "type": "EFFECTTEMPLATE",
+    "values": {
+      "templateName": [
+        "waterfall-kerolox-upper-2"
+      ]
+    },
+    "children": [
+      {
+        "type": "EFFECT",
+        "values": {
+          "name": [
+            "newEffect"
+          ],
+          "parentName": [
+            "thrustTransform"
+          ]
+        },
+        "children": [
+          {
+            "type": "MODEL",
+            "values": {
+              "path": [
+                "Waterfall/FX/fx-cylinder"
+              ],
+              "positionOffset": [
+                "0,-0.300000012,0"
+              ],
+              "rotationOffset": [
+                "0,0,0"
+              ],
+              "scaleOffset": [
+                "0.699999988,8,0.699999988"
+              ]
+            },
+            "children": [
+              {
+                "type": "MATERIAL",
+                "values": {
+                  "transform": [
+                    "Cylinder"
+                  ],
+                  "shader": [
+                    "Waterfall/Additive (Dynamic)"
+                  ]
+                },
+                "children": [
+                  {
+                    "type": "TEXTURE",
+                    "values": {
+                      "textureSlotName": [
+                        "_MainTex"
+                      ],
+                      "texturePath": [
+                        "Waterfall/FX/fx-noise-4"
+                      ],
+                      "textureScale": [
+                        "1,1"
+                      ],
+                      "textureOffset": [
+                        "0,0"
+                      ]
+                    },
+                    "children": []
+                  },
+                  {
+                    "type": "COLOR",
+                    "values": {
+                      "colorName": [
+                        "_StartTint"
+                      ],
+                      "colorValue": [
+                        "0.913725495,0.643137276,0.352941185,1"
+                      ]
+                    },
+                    "children": []
+                  },
+                  {
+                    "type": "COLOR",
+                    "values": {
+                      "colorName": [
+                        "_EndTint"
+                      ],
+                      "colorValue": [
+                        "0.925490201,0.882352948,0.882352948,1"
+                      ]
+                    },
+                    "children": []
+                  },
+                  {
+                    "type": "FLOAT",
+                    "values": {
+                      "floatName": [
+                        "_TintFalloff"
+                      ],
+                      "value": [
+                        "1.06166494"
+                      ]
+                    },
+                    "children": []
+                  },
+                  {
+                    "type": "FLOAT",
+                    "values": {
+                      "floatName": [
+                        "_Falloff"
+                      ],
+                      "value": [
+                        "4.2023778"
+                      ]
+                    },
+                    "children": []
+                  },
+                  {
+                    "type": "FLOAT",
+                    "values": {
+                      "floatName": [
+                        "_Noise"
+                      ],
+                      "value": [
+                        "6.03332853"
+                      ]
+                    },
+                    "children": []
+                  },
+                  {
+                    "type": "FLOAT",
+                    "values": {
+                      "floatName": [
+                        "_SymmetryStrength"
+                      ],
+                      "value": [
+                        "0.0399999991"
+                      ]
+                    },
+                    "children": []
+                  },
+                  {
+                    "type": "FLOAT",
+                    "values": {
+                      "floatName": [
+                        "_Symmetry"
+                      ],
+                      "value": [
+                        "19.2919712"
+                      ]
+                    },
+                    "children": []
+                  },
+                  {
+                    "type": "FLOAT",
+                    "values": {
+                      "floatName": [
+                        "_FadeIn"
+                      ],
+                      "value": [
+                        "0.00499999989"
+                      ]
+                    },
+                    "children": []
+                  },
+                  {
+                    "type": "FLOAT",
+                    "values": {
+                      "floatName": [
+                        "_FadeOut"
+                      ],
+                      "value": [
+                        "0.343777239"
+                      ]
+                    },
+                    "children": []
+                  },
+                  {
+                    "type": "FLOAT",
+                    "values": {
+                      "floatName": [
+                        "_TileY"
+                      ],
+                      "value": [
+                        "1.71389401"
+                      ]
+                    },
+                    "children": []
+                  },
+                  {
+                    "type": "FLOAT",
+                    "values": {
+                      "floatName": [
+                        "_SpeedY"
+                      ],
+                      "value": [
+                        "65"
+                      ]
+                    },
+                    "children": []
+                  },
+                  {
+                    "type": "FLOAT",
+                    "values": {
+                      "floatName": [
+                        "_Fresnel"
+                      ],
+                      "value": [
+                        "0.657221198"
+                      ]
+                    },
+                    "children": []
+                  },
+                  {
+                    "type": "FLOAT",
+                    "values": {
+                      "floatName": [
+                        "_Brightness"
+                      ],
+                      "value": [
+                        "1.45499933"
+                      ]
+                    },
+                    "children": []
+                  },
+                  {
+                    "type": "FLOAT",
+                    "values": {
+                      "floatName": [
+                        "_ExpandLinear"
+                      ],
+                      "value": [
+                        "-0.123330027"
+                      ]
+                    },
+                    "children": []
+                  },
+                  {
+                    "type": "FLOAT",
+                    "values": {
+                      "floatName": [
+                        "_TileX"
+                      ],
+                      "value": [
+                        "2"
+                      ]
+                    },
+                    "children": []
+                  },
+                  {
+                    "type": "FLOAT",
+                    "values": {
+                      "floatName": [
+                        "_FresnelInvert"
+                      ],
+                      "value": [
+                        "0"
+                      ]
+                    },
+                    "children": []
+                  },
+                  {
+                    "type": "FLOAT",
+                    "values": {
+                      "floatName": [
+                        "_SpeedX"
+                      ],
+                      "value": [
+                        "0"
+                      ]
+                    },
+                    "children": []
+                  },
+                  {
+                    "type": "FLOAT",
+                    "values": {
+                      "floatName": [
+                        "_ExpandSquare"
+                      ],
+                      "value": [
+                        "-0.505554795"
+                      ]
+                    },
+                    "children": []
+                  },
+                  {
+                    "type": "FLOAT",
+                    "values": {
+                      "floatName": [
+                        "_ExpandBounded"
+                      ],
+                      "value": [
+                        "1.71888626"
+                      ]
+                    },
+                    "children": []
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "SCALEMODIFIER",
+            "values": {
+              "name": [
+                "scaleAtmo"
+              ],
+              "controllerName": [
+                "atmosphereDepth"
+              ],
+              "transformName": [
+                "Cylinder"
+              ],
+              "combinationType": [
+                "REPLACE"
+              ],
+              "useRandomness": [
+                "False"
+              ],
+              "randomnessController": [
+                "random"
+              ],
+              "randomnessScale": [
+                "1"
+              ]
+            },
+            "children": [
+              {
+                "type": "xCurve",
+                "values": {
+                  "key": [
+                    "0 1 0 0",
+                    "1 1 0 0"
+                  ]
+                },
+                "children": []
+              },
+              {
+                "type": "yCurve",
+                "values": {
+                  "key": [
+                    "0 3 0 0",
+                    "1 0.8 0 0"
+                  ]
+                },
+                "children": []
+              },
+              {
+                "type": "zCurve",
+                "values": {
+                  "key": [
+                    "0 1 0 0",
+                    "1 1 0 0"
+                  ]
+                },
+                "children": []
+              }
+            ]
+          },
+          {
+            "type": "FLOATMODIFIER",
+            "values": {
+              "name": [
+                "brightnessThrottle"
+              ],
+              "controllerName": [
+                "throttle"
+              ],
+              "transformName": [
+                "Cylinder"
+              ],
+              "combinationType": [
+                "REPLACE"
+              ],
+              "useRandomness": [
+                "False"
+              ],
+              "randomnessController": [
+                "random"
+              ],
+              "randomnessScale": [
+                "1"
+              ],
+              "floatName": [
+                "_Brightness"
+              ]
+            },
+            "children": [
+              {
+                "type": "floatCurve",
+                "values": {
+                  "key": [
+                    "0 0 0 0",
+                    "1 1 0 0"
+                  ]
+                },
+                "children": []
+              }
+            ]
+          },
+          {
+            "type": "FLOATMODIFIER",
+            "values": {
+              "name": [
+                "brightnessAtmo"
+              ],
+              "controllerName": [
+                "atmosphereDepth"
+              ],
+              "transformName": [
+                "Cylinder"
+              ],
+              "combinationType": [
+                "MULTIPLY"
+              ],
+              "useRandomness": [
+                "False"
+              ],
+              "randomnessController": [
+                "random"
+              ],
+              "randomnessScale": [
+                "1"
+              ],
+              "floatName": [
+                "_Brightness"
+              ]
+            },
+            "children": [
+              {
+                "type": "floatCurve",
+                "values": {
+                  "key": [
+                    "0 0.2 0 0",
+                    "1 0.8 0 0"
+                  ]
+                },
+                "children": []
+              }
+            ]
+          },
+          {
+            "type": "FLOATMODIFIER",
+            "values": {
+              "name": [
+                "spreadAtmo"
+              ],
+              "controllerName": [
+                "atmosphereDepth"
+              ],
+              "transformName": [
+                "Cylinder"
+              ],
+              "combinationType": [
+                "REPLACE"
+              ],
+              "useRandomness": [
+                "False"
+              ],
+              "randomnessController": [
+                "random"
+              ],
+              "randomnessScale": [
+                "1"
+              ],
+              "floatName": [
+                "_ExpandLinear"
+              ]
+            },
+            "children": [
+              {
+                "type": "floatCurve",
+                "values": {
+                  "key": [
+                    "0 28 0 0",
+                    "1 1 0 0"
+                  ]
+                },
+                "children": []
+              }
+            ]
+          },
+          {
+            "type": "FLOATMODIFIER",
+            "values": {
+              "name": [
+                "falloffatmo"
+              ],
+              "controllerName": [
+                "atmosphereDepth"
+              ],
+              "transformName": [
+                "Cylinder"
+              ],
+              "combinationType": [
+                "REPLACE"
+              ],
+              "useRandomness": [
+                "True"
+              ],
+              "randomnessController": [
+                "random"
+              ],
+              "randomnessScale": [
+                "0.0500000007"
+              ],
+              "floatName": [
+                "_Falloff"
+              ]
+            },
+            "children": [
+              {
+                "type": "floatCurve",
+                "values": {
+                  "key": [
+                    "0 15 0 0",
+                    "1 12 0 0"
+                  ]
+                },
+                "children": []
+              }
+            ]
+          },
+          {
+            "type": "FLOATMODIFIER",
+            "values": {
+              "name": [
+                "noiseAtmo"
+              ],
+              "controllerName": [
+                "atmosphereDepth"
+              ],
+              "transformName": [
+                "Cylinder"
+              ],
+              "combinationType": [
+                "REPLACE"
+              ],
+              "useRandomness": [
+                "False"
+              ],
+              "randomnessController": [
+                "random"
+              ],
+              "randomnessScale": [
+                "1"
+              ],
+              "floatName": [
+                "_Noise"
+              ]
+            },
+            "children": [
+              {
+                "type": "floatCurve",
+                "values": {
+                  "key": [
+                    "0 3 0 0",
+                    "1 7 0 0"
+                  ]
+                },
+                "children": []
+              }
+            ]
+          },
+          {
+            "type": "FLOATMODIFIER",
+            "values": {
+              "name": [
+                "aBounding"
+              ],
+              "controllerName": [
+                "atmosphereDepth"
+              ],
+              "transformName": [
+                "Cylinder"
+              ],
+              "combinationType": [
+                "REPLACE"
+              ],
+              "useRandomness": [
+                "False"
+              ],
+              "randomnessController": [
+                "random"
+              ],
+              "randomnessScale": [
+                "1"
+              ],
+              "floatName": [
+                "_ExpandBounded"
+              ]
+            },
+            "children": [
+              {
+                "type": "floatCurve",
+                "values": {
+                  "key": [
+                    "0 0 0 0",
+                    "1 -1.3 0 0"
+                  ]
+                },
+                "children": []
+              }
+            ]
+          },
+          {
+            "type": "COLORMODIFIER",
+            "values": {
+              "name": [
+                "aStartTint"
+              ],
+              "controllerName": [
+                "atmosphereDepth"
+              ],
+              "transformName": [
+                "Cylinder"
+              ],
+              "combinationType": [
+                "REPLACE"
+              ],
+              "useRandomness": [
+                "False"
+              ],
+              "randomnessController": [
+                "random"
+              ],
+              "randomnessScale": [
+                "1"
+              ],
+              "colorName": [
+                "_StartTint"
+              ]
+            },
+            "children": [
+              {
+                "type": "rCurve",
+                "values": {
+                  "key": [
+                    "0 1 0 0",
+                    "1 1 0 0"
+                  ]
+                },
+                "children": []
+              },
+              {
+                "type": "gCurve",
+                "values": {
+                  "key": [
+                    "0 1 0 0",
+                    "1 0.1 0 0"
+                  ]
+                },
+                "children": []
+              },
+              {
+                "type": "bCurve",
+                "values": {
+                  "key": [
+                    "0 1 0 0",
+                    "1 0 0 0"
+                  ]
+                },
+                "children": []
+              },
+              {
+                "type": "aCurve",
+                "values": {},
+                "children": []
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "EFFECT",
+        "values": {
+          "name": [
+            "engineLight"
+          ],
+          "parentName": [
+            "thrustTransform"
+          ]
+        },
+        "children": [
+          {
+            "type": "MODEL",
+            "values": {
+              "path": [
+                "Waterfall/FX/fx-point-light"
+              ],
+              "positionOffset": [
+                "0,0,0"
+              ],
+              "rotationOffset": [
+                "0,0,0"
+              ],
+              "scaleOffset": [
+                "1,1,1"
+              ]
+            },
+            "children": [
+              {
+                "type": "LIGHT",
+                "values": {
+                  "transform": [
+                    "Light"
+                  ],
+                  "intensity": [
+                    "1.09522283"
+                  ],
+                  "range": [
+                    "8"
+                  ],
+                  "lightType": [
+                    "Point"
+                  ],
+                  "color": [
+                    "0.858823538,0.615686297,0.345098048,1"
+                  ],
+                  "angle": [
+                    "0"
+                  ]
+                },
+                "children": []
+              }
+            ]
+          },
+          {
+            "type": "LIGHTFLOATMODIFIER",
+            "values": {
+              "name": [
+                "tBright"
+              ],
+              "controllerName": [
+                "throttle"
+              ],
+              "transformName": [
+                "Light"
+              ],
+              "combinationType": [
+                "REPLACE"
+              ],
+              "useRandomness": [
+                "False"
+              ],
+              "randomnessController": [
+                "random"
+              ],
+              "randomnessScale": [
+                "1"
+              ],
+              "floatName": [
+                "Intensity"
+              ]
+            },
+            "children": [
+              {
+                "type": "floatCurve",
+                "values": {
+                  "key": [
+                    "0 0 0 0",
+                    "0.01 0.1 0 0",
+                    "1 2 0 0"
+                  ]
+                },
+                "children": []
+              }
+            ]
+          },
+          {
+            "type": "LIGHTFLOATMODIFIER",
+            "values": {
+              "name": [
+                "rBright"
+              ],
+              "controllerName": [
+                "random"
+              ],
+              "transformName": [
+                "Light"
+              ],
+              "combinationType": [
+                "MULTIPLY"
+              ],
+              "useRandomness": [
+                "False"
+              ],
+              "randomnessController": [
+                "random"
+              ],
+              "randomnessScale": [
+                "1"
+              ],
+              "floatName": [
+                "Intensity"
+              ]
+            },
+            "children": [
+              {
+                "type": "floatCurve",
+                "values": {
+                  "key": [
+                    "0 0.7 0 0",
+                    "1 1.2 0 0"
+                  ]
+                },
+                "children": []
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "controllerDefinitions": [
+    {
+      "type": "CONTROLLER",
+      "values": {
+        "name": [
+          "atmosphereDepth"
+        ],
+        "linkedTo": [
+          "atmosphere_density"
+        ]
+      },
+      "children": []
+    },
+    {
+      "type": "CONTROLLER",
+      "values": {
+        "name": [
+          "throttle"
+        ],
+        "linkedTo": [
+          "throttle"
+        ]
+      },
+      "children": []
+    },
+    {
+      "type": "CONTROLLER",
+      "values": {
+        "name": [
+          "random"
+        ],
+        "linkedTo": [
+          "random"
+        ],
+        "range": [
+          "-1,1"
+        ]
+      },
+      "children": []
+    }
+  ],
+  "controllerEvidence": [
+    {
+      "source": "WaterfallRestock/Patches/RestockPlus/RestockPlusSchnauzer.cfg",
+      "sourceSha256": "dab4251cab0a1318c26d24c438a835a031c1d63f1dbe37ce658fda973f8e1423",
+      "definitions": [
+        {
+          "type": "CONTROLLER",
+          "values": {
+            "name": [
+              "atmosphereDepth"
+            ],
+            "linkedTo": [
+              "atmosphere_density"
+            ]
+          },
+          "children": []
+        },
+        {
+          "type": "CONTROLLER",
+          "values": {
+            "name": [
+              "throttle"
+            ],
+            "linkedTo": [
+              "throttle"
+            ]
+          },
+          "children": []
+        },
+        {
+          "type": "CONTROLLER",
+          "values": {
+            "name": [
+              "random"
+            ],
+            "linkedTo": [
+              "random"
+            ],
+            "range": [
+              "-1,1"
+            ]
+          },
+          "children": []
+        }
+      ]
+    }
+  ],
+  "sourceExhaustDirection": [
+    0,
+    -1,
+    0
+  ],
+  "experimentControllerDomains": {
+    "random": [
+      0.0,
+      1.0
+    ]
+  },
+  "controllerPolicy": "Template-owned curves retained; absent MODULE controllers are explicit experiment inputs, not recovered original engine definitions.",
+  "modelResources": {
+    "Waterfall/FX/fx-complex-plume-1": "waterfall_plumes:waterfall/meshes/fx-complex-plume-1.json",
+    "Waterfall/FX/fx-cylinder": "waterfall_plumes:waterfall/meshes/fx-cylinder.json",
+    "Waterfall/FX/fx-point-light": "waterfall_plumes:waterfall/meshes/fx-point-light.json",
+    "Waterfall/FX/fx-sharp-plane": "waterfall_plumes:waterfall/meshes/fx-sharp-plane.json",
+    "Waterfall/FX/fx-simple-shock-1": "waterfall_plumes:waterfall/meshes/fx-simple-shock-1.json",
+    "Waterfall/FX/fx-volumetric-cones": "waterfall_plumes:waterfall/meshes/fx-volumetric-cones.json",
+    "Waterfall/FX/fx-volumetric-simple": "waterfall_plumes:waterfall/meshes/fx-volumetric-simple.json"
+  },
+  "textureResources": {
+    "Waterfall/FX/fx-alpha-noise-1": "waterfall_plumes:waterfall/textures/fx-alpha-noise-1.png",
+    "Waterfall/FX/fx-katniss-noise-2": "waterfall_plumes:waterfall/textures/fx-katniss-noise-2.png",
+    "Waterfall/FX/fx-katniss-noise-3": "waterfall_plumes:waterfall/textures/fx-katniss-noise-3.png",
+    "Waterfall/FX/fx-katniss-noise-3-blurred": "waterfall_plumes:waterfall/textures/fx-katniss-noise-3-blurred.png",
+    "Waterfall/FX/fx-noise-1": "waterfall_plumes:waterfall/textures/fx-noise-1.png",
+    "Waterfall/FX/fx-noise-1.tga": "waterfall_plumes:waterfall/textures/fx-noise-1.png",
+    "Waterfall/FX/fx-noise-2": "waterfall_plumes:waterfall/textures/fx-noise-2.png",
+    "Waterfall/FX/fx-noise-3": "waterfall_plumes:waterfall/textures/fx-noise-3.png",
+    "Waterfall/FX/fx-noise-4": "waterfall_plumes:waterfall/textures/fx-noise-4.png",
+    "Waterfall/FX/fx-noise-6": "waterfall_plumes:waterfall/textures/fx-noise-6.png"
+  }
+}

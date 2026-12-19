@@ -3,7 +3,7 @@ package com.hbm.ntm.client.screen;
 import com.hbm.ntm.HbmNtm;
 import com.hbm.ntm.menu.MiningLaserMenu;
 import com.hbm.ntm.network.ModMessages;
-import java.util.List;
+import java.util.ArrayList;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
@@ -59,18 +59,10 @@ public class MiningLaserScreen extends AbstractContainerScreen<MiningLaserMenu> 
             LegacyGuiElements.renderFluidTooltip(graphics, font, menu.getOilTank(),
                     menu.oilTooltip(false), mouseX, mouseY);
         } else if (isLegacyHovering(87, 31, 8, 8, mouseX, mouseY)) {
+            var lines = new ArrayList<>(LegacyGuiElements.getUpgradeInfo(menu));
+            menu.appendLaserUpgradeInfo(lines);
             LegacyGuiElements.renderCustomInfoTooltip(graphics, font, mouseX, mouseY,
-                    leftPos + 87, topPos + 31, 8, 8, leftPos + 141, topPos + 55, List.of(
-                    Component.translatable("text.hbm_ntm_rebirth.a73ed5dde47c"),
-                    Component.translatable("text.hbm_ntm_rebirth.4b2da36c351f"),
-                    Component.translatable("text.hbm_ntm_rebirth.45fff7ba03d0"),
-                    Component.translatable("text.hbm_ntm_rebirth.8a5e3b5a1fe1"),
-                    Component.translatable("text.hbm_ntm_rebirth.e6b2bebc68dc"),
-                    Component.translatable("text.hbm_ntm_rebirth.146b8a162beb"),
-                    Component.translatable("text.hbm_ntm_rebirth.95723b7e8906"),
-                    Component.translatable("text.hbm_ntm_rebirth.19ceffb548f2"),
-                    Component.translatable("text.hbm_ntm_rebirth.634266397508"),
-                    Component.translatable("text.hbm_ntm_rebirth.0319561d1301")));
+                    leftPos + 87, topPos + 31, 8, 8, leftPos + 141, topPos + 55, lines);
         }
         renderTooltip(graphics, mouseX, mouseY);
     }

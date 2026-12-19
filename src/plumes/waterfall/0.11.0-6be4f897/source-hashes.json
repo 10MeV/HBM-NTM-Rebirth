@@ -1,0 +1,404 @@
+{
+  "version": "0.11.0.0",
+  "sourceCommit": "6be4f897ad86577c6ce2c17e6da0848b14d5250a",
+  "releaseArchiveSha256": "6105d6e5204af8690c505ff871102db5ed076a64461f382324dd92fa170b1b46",
+  "releaseCheckedFileCount": 31,
+  "files": [
+    {
+      "path": "README.md",
+      "sha256": "6f792dcbe6d009b27d67d593e5c930d71db800e45d40f40d454569534964e95f"
+    },
+    {
+      "path": "LICENSE.md",
+      "sha256": "a5ac524dd78927985e9a862e8cf5e3c3e5373710b7125379505169d222cc28c1"
+    },
+    {
+      "path": "CHANGELOG.md",
+      "sha256": "8ca7fcdefbe8cdda0ba04c402330b0f8f2a9715d79082c03290b2e93de98d347"
+    },
+    {
+      "path": "GameData/Waterfall/Waterfall.version",
+      "sha256": "77a5d488a73cb2e3d7f18fa3b854f0e450b67fc85c58c088f8538c23ac35cb49"
+    },
+    {
+      "path": "GameData/Waterfall/WaterfallSettings.cfg",
+      "sha256": "fdf490483aad0a5fdafa62fb952ad2441b64562f1a23844c76d9bfde6428e7eb"
+    },
+    {
+      "path": "GameData/Waterfall/WaterfallModels.cfg",
+      "sha256": "487b84671fe092552e8bcfe856fbdff6e0ba892226cb623b805580fad3fb1385"
+    },
+    {
+      "path": "GameData/Waterfall/WaterfallTextures.cfg",
+      "sha256": "53654566a81900ec35ffdc853a2a7a20d2fad59de15c7bd73b935690fe6188af"
+    },
+    {
+      "path": "GameData/Waterfall/WaterfallShaders.cfg",
+      "sha256": "f873481af10d6240f87facbe346674087fdfdcbc8637e49831c240b7363a7e7c"
+    },
+    {
+      "path": "GameData/Waterfall/Templates/waterfall-kerolox-upper-2.cfg",
+      "sha256": "8d9345b07c23824b72b94c60553a3b04c499ae7253682538d74fc83399304ec8"
+    },
+    {
+      "path": "GameData/Waterfall/Templates/waterfall-kerolox-lower-5.cfg",
+      "sha256": "163eb6a1d880762cba844bd545ad709fe34cbc6525b2d33c290cda0849b823bc"
+    },
+    {
+      "path": "GameData/Waterfall/Templates/waterfall-kerolox-lower-5-film-cooled.cfg",
+      "sha256": "504c94656aec4c0667325ceb042b26bef26229d1e5b74d5545639518ba78619b"
+    },
+    {
+      "path": "GameData/Waterfall/Templates/waterfall-methalox-lower-raptor-1.cfg",
+      "sha256": "b9c23bbc12ccf5ef01f827df889cb631f646fa0d4e7359b711571b80aa6aafd6"
+    },
+    {
+      "path": "GameData/Waterfall/Templates/waterfall-methalox-upper-raptor-1.cfg",
+      "sha256": "65217f5fd527b5d6b6f277e47162864137ca71a86fb84c10bc5e9c67b1f93cd7"
+    },
+    {
+      "path": "GameData/Waterfall/Templates/waterfall-methalox-upper-2.cfg",
+      "sha256": "890adee1973c31e3b068f49bc6590d53259637ec7da088ba1c4cf7efd52542a4"
+    },
+    {
+      "path": "GameData/Waterfall/Templates/waterfall-hydrolox-rs25-1.cfg",
+      "sha256": "bbbca15c4cf2ba24ae1871be48bd2931c60bb7ed16f8783db5cb6566e2f7f4d5"
+    },
+    {
+      "path": "GameData/Waterfall/Templates/waterfall-hydrolox-rs25-2.cfg",
+      "sha256": "bb49bde307a05bd3d3c651f3d2a1dfcbacc887443b8d1f08446970798f768a10"
+    },
+    {
+      "path": "GameData/Waterfall/Templates/waterfall-hypergolic-UDMH-NTO-lower-1.cfg",
+      "sha256": "33713d3167795411f421b12ec142c895b3597b0326327ce2bb41775a37f3ed07"
+    },
+    {
+      "path": "GameData/Waterfall/Templates/waterfall-hypergolic-IRFNA-UDMH-upper-1.cfg",
+      "sha256": "9205a51854ad6d0a6e736fecab31caf82d92bfffcd10955acdb401d748b5b6d2"
+    },
+    {
+      "path": "GameData/Waterfall/FX/fx-complex-plume-1.mu",
+      "sha256": "402dd771544ccf718cf41b96c3e7999a7216b14701f72d819c970ee451b0c406"
+    },
+    {
+      "path": "GameData/Waterfall/FX/fx-cylinder.mu",
+      "sha256": "10b474ddbbd1edbd7dc84cfe358ccc1514f0ef63d0e76c47a7d96ca1cf42a8c9"
+    },
+    {
+      "path": "GameData/Waterfall/FX/fx-point-light.mu",
+      "sha256": "3a59d0e417e6a799ed2b5f4c02cfb855fef35594be9c925ec985f596aacc1209"
+    },
+    {
+      "path": "GameData/Waterfall/FX/fx-sharp-plane.mu",
+      "sha256": "553121939955775931c14bf5840f233134c31cb3a3f245c0e3db4ec74d7dd8ad"
+    },
+    {
+      "path": "GameData/Waterfall/FX/fx-simple-shock-1.mu",
+      "sha256": "0a903323630f106ce42498e239e3e9b1d2d64ff2cc30a88fbead2334b3f95e80"
+    },
+    {
+      "path": "GameData/Waterfall/FX/fx-volumetric-cones.mu",
+      "sha256": "8d71a9eb6df6893f4b0bc741b5a036e2a695aa902472613bf5f7a68c23cffe54"
+    },
+    {
+      "path": "GameData/Waterfall/FX/fx-volumetric-simple.mu",
+      "sha256": "e49612f561d991611739cebca9c063d1b1338f384523ce58eb56d7c82a058c9c"
+    },
+    {
+      "path": "GameData/Waterfall/FX/fx-alpha-noise-1.dds",
+      "sha256": "8a568bfe786f007079505144447f1722c3bf9ec0a554392693603ff9b6438b31"
+    },
+    {
+      "path": "GameData/Waterfall/FX/fx-katniss-noise-2.dds",
+      "sha256": "be0364d09955a3efaa5aecc811507afb3bf8182de7b254f4b6fc5a7898dda5d1"
+    },
+    {
+      "path": "GameData/Waterfall/FX/fx-katniss-noise-3.dds",
+      "sha256": "4df5b68ac9b84ead246bb8e76d8e5af08de44e5b711d563ae1d0e3702a60fc1e"
+    },
+    {
+      "path": "GameData/Waterfall/FX/fx-katniss-noise-3-blurred.dds",
+      "sha256": "07d26ed3895bc2ce173b166cab560e4e530f1db6aef09e057fc0ff9faa545e6f"
+    },
+    {
+      "path": "GameData/Waterfall/FX/fx-noise-1.dds",
+      "sha256": "6cecbfd4c4e148c4c4bb11baa1d2037f89af44bfe9bd34be4db0ce3beb964b78"
+    },
+    {
+      "path": "GameData/Waterfall/FX/fx-noise-2.dds",
+      "sha256": "d8262828ec0bb469f1a8cbb50a2f0b17cbaefeee7b4d5e968eb229bcc2460277"
+    },
+    {
+      "path": "GameData/Waterfall/FX/fx-noise-3.dds",
+      "sha256": "be73f6e2e51c8fa0087cb7524fa5176ff8892f195aba8c0dcc82857e60f131f0"
+    },
+    {
+      "path": "GameData/Waterfall/FX/fx-noise-4.dds",
+      "sha256": "f00d287d48ef000260aea3c6bb44d650cce8845080fc99414aab8584418efb1b"
+    },
+    {
+      "path": "GameData/Waterfall/FX/fx-noise-6.dds",
+      "sha256": "0fe01e72ecd677701aa7ea55c2a965031140786137ffa6b8abb7b165a4bd7429"
+    },
+    {
+      "path": "Source/ShaderLab/Additive Cones Volumetric.shader",
+      "sha256": "9f5a0c0474cd635b7be3f77b71887999f0fc7d8ae6fb71735cf126274dba0475"
+    },
+    {
+      "path": "Source/ShaderLab/Additive Directional.shader",
+      "sha256": "d25108ef08c96f94de788d6565b2e13c009ce66963e776723469d82e80092e3b"
+    },
+    {
+      "path": "Source/ShaderLab/Additive Dynamic.shader",
+      "sha256": "4f6802ebd8b1f45127075d60828952341aa7c2ef4c31ad3e1e6a03632eac549e"
+    },
+    {
+      "path": "Source/ShaderLab/Additive Echo.shader",
+      "sha256": "886e1e311e0875361d2c9dd13330ebadc1b6635d8027b653f4d4323a898c1031"
+    },
+    {
+      "path": "Source/ShaderLab/Additive Volumetric.shader",
+      "sha256": "b466beef7d49f45b26e49bc8b40609388ddfe2b7efe208f7e41348be1b365cfd"
+    },
+    {
+      "path": "Source/ShaderLab/Additive.shader",
+      "sha256": "a325bc0721c66c5bd0f2a99ebce7e55a6a1cd32aa6ea09c18ab1ea1d9d2b9449"
+    },
+    {
+      "path": "Source/ShaderLab/Alpha Directional.shader",
+      "sha256": "86378c25970b154366ce471914ba0b1ab8c04119aaf0f2a071d9aac2e6fee639"
+    },
+    {
+      "path": "Source/ShaderLab/Alpha Dynamic.shader",
+      "sha256": "3b52ea95680bc84393714548a152ba1a3d4afb5fbca0855f61200ea2ec1ebd9a"
+    },
+    {
+      "path": "Source/ShaderLab/Billboard Additive.shader",
+      "sha256": "24f81a414d44a9be2f11211824ac65dd91473748f9e94c87bde71ca315913d83"
+    },
+    {
+      "path": "Source/ShaderLab/Billboard Directional.shader",
+      "sha256": "7f9e3dd558a2bf9912fe246fda61365e564446c54ff6470e23d595593506a3a9"
+    },
+    {
+      "path": "Source/ShaderLab/Distort Dynamic.shader",
+      "sha256": "accdde8ef8fc9c2a7593e56cd4092ef9d1d9af6b0680e4e49ba34531580916df"
+    },
+    {
+      "path": "Source/ShaderLab/ProceduralParticles.shader",
+      "sha256": "aad1c51e8da34e6fc42523737c25942c2f7feef9b672bf54fa24986c9b8b26f1"
+    },
+    {
+      "path": "Source/ShaderLab/WaterfallDynamicDetail.shader",
+      "sha256": "c4235f40c949d3e43bfd9a440927ee121075a9fc0f10322618e3d43507ead46b"
+    },
+    {
+      "path": "Source/Waterfall/FastFloatCurve.cs",
+      "sha256": "4abc1b082153191877fc62ed15c241cca3a364d249a71be884f0c5d1cb01d99c"
+    },
+    {
+      "path": "Source/Waterfall/Effects/WaterfallModel.cs",
+      "sha256": "957125c20c8001db9e7321989eccfe2922b7609df603eeea8cf445dbdadc7c09"
+    },
+    {
+      "path": "Source/Waterfall/Effects/WaterfallMaterial.cs",
+      "sha256": "e099d15767c19288af57ce1e1ff3f6eb5fa77c3a045a21ad3f41fafc64517ade"
+    },
+    {
+      "path": "Source/Waterfall/EffectControllers/RandomnessController.cs",
+      "sha256": "094a37d46a298678b2e3eea4bcea3957b7bd97336872550e13d0986f8ed3ef13"
+    },
+    {
+      "path": "Source/Waterfall/EffectControllers/AtmosphereDensityController.cs",
+      "sha256": "bae0bc8dd35cb82305fd153caf21a28e101ab636f134413592f487ff97ddddf6"
+    },
+    {
+      "path": "Source/Waterfall/EffectControllers/EngineEventController.cs",
+      "sha256": "a969dbeb49b98d3042a16a299ee5760b4045cdd8f19452e921cde43dccc5d60b"
+    },
+    {
+      "path": "Source/Waterfall/EffectModifiers/DirectModifier.cs",
+      "sha256": "4ede0a2eefa0217fa8fed87513bbd801491f8537d5949b2b1a91efdd2dbd2e9f"
+    },
+    {
+      "path": "Source/Waterfall/EffectModifiers/EffectColorFromLightModifier.cs",
+      "sha256": "e94fd2b5588a4cf931c48f7d4f5e2aae8a180ca0369d4ebdceb9985646782e91"
+    },
+    {
+      "path": "Source/Waterfall/EffectModifiers/EffectColorModifier.cs",
+      "sha256": "600333c775c3e76d9f3449b90d088b0349bf25fb1b4ea29febf90247195e5e00"
+    },
+    {
+      "path": "Source/Waterfall/EffectModifiers/EffectFloatModifier.cs",
+      "sha256": "732134f9faaf38535b09e9dc0ab2efabbb26298115b3b8cee1ba31fea5c3aca6"
+    },
+    {
+      "path": "Source/Waterfall/EffectModifiers/EffectLightColorModifier.cs",
+      "sha256": "a257d6b07e5afaa272faccef77fefa72dbdb901d9a1e4b85177bd180ef7d7f51"
+    },
+    {
+      "path": "Source/Waterfall/EffectModifiers/EffectLightFloatModifier.cs",
+      "sha256": "2ffc40765cdebaf04a6cae54fc61e583544ad28eb298ad96747c6391134caee6"
+    },
+    {
+      "path": "Source/Waterfall/EffectModifiers/EffectModifier.cs",
+      "sha256": "6010d3472097f7e9b447d87ca1f1ab1b7d952fc399fc06ed051a89a52190fef1"
+    },
+    {
+      "path": "Source/Waterfall/EffectModifiers/EffectParticleMultiColorModifier.cs",
+      "sha256": "1c5b5d19524c86875cc7f574ee60dc539f9633c32e64d2898a55a5ae55392884"
+    },
+    {
+      "path": "Source/Waterfall/EffectModifiers/EffectParticleMultiNumericModifier.cs",
+      "sha256": "e85b5fb9444c5e359f76ed2d2956902a5c23794bc09ff33e5b5e623b8c378892"
+    },
+    {
+      "path": "Source/Waterfall/EffectModifiers/EffectPositionModifier.cs",
+      "sha256": "da6e929c58af74d661352fcd3eb2c1691f7ef8cf11659cce684e15826b271090"
+    },
+    {
+      "path": "Source/Waterfall/EffectModifiers/EffectRotationModifier.cs",
+      "sha256": "9bb077cd2ed11327bc55b19cc4155b6b1c4e5e5d3f09b68bb8d7f8c47fc1a30a"
+    },
+    {
+      "path": "Source/Waterfall/EffectModifiers/EffectScaleModifier.cs",
+      "sha256": "9ba3bbc0e22c6142f3236313047e7423a1cc587905ebc87c0967b9b205c799bc"
+    },
+    {
+      "path": "Source/Waterfall/EffectModifiers/EffectUVScrollModifier.cs",
+      "sha256": "6aaec39081be7401be51654dae4cf803347f3e2809a821d42a341f9c5669bd69"
+    },
+    {
+      "path": "Source/Waterfall/Effects/EffectIntegrators/EffectColorIntegrator.cs",
+      "sha256": "a73ca6e35615b8d247155830bc444768592d5dd07b4b0a09b72f293dac269517"
+    },
+    {
+      "path": "Source/Waterfall/Effects/EffectIntegrators/EffectFloatIntegrator.cs",
+      "sha256": "f95eec0e84fd2a75e04836963550ee2be7e4f1983288d1dcd8fda9c1e1bf5231"
+    },
+    {
+      "path": "Source/Waterfall/Effects/EffectIntegrators/EffectIntegrator.cs",
+      "sha256": "9b8270814eae5bdae706671fffa68c1465d4288a4f61a3f1f2f1e9c465a0ecf3"
+    },
+    {
+      "path": "Source/Waterfall/Effects/EffectIntegrators/EffectLightColorIntegrator.cs",
+      "sha256": "c1b0f742319cab8f9be14669f7a46ce1c0c954ebb1f8a82778114067571fb01e"
+    },
+    {
+      "path": "Source/Waterfall/Effects/EffectIntegrators/EffectLightFloatIntegrator.cs",
+      "sha256": "99d91d3ccd252f408312e20a52f0e0b73b68d69805c5fb0e7c4ef78389b3b10e"
+    },
+    {
+      "path": "Source/Waterfall/Effects/EffectIntegrators/EffectParticleMultiColorIntegrator.cs",
+      "sha256": "c013c5ac9206dd50b10ae6f7c94e0bef1452f24051647b5f33ba0836206777b4"
+    },
+    {
+      "path": "Source/Waterfall/Effects/EffectIntegrators/EffectParticleMultiNumericIntegrator.cs",
+      "sha256": "1c99d6fa95bbc3b0d536788b3f546757b1f24547a6b5f0c0e31a9db3d411f620"
+    },
+    {
+      "path": "Source/Waterfall/Effects/EffectIntegrators/EffectPositionIntegrator.cs",
+      "sha256": "262f2f3430868c8e2917ab0d1d2ae4600c0997e99e777921be48dc270eeea503"
+    },
+    {
+      "path": "Source/Waterfall/Effects/EffectIntegrators/EffectRotationIntegrator.cs",
+      "sha256": "5854f978f4031e6e9d693837ad9cfa937671f75ff68dbf56c4382e04cfb393b6"
+    },
+    {
+      "path": "Source/Waterfall/Effects/EffectIntegrators/EffectScaleIntegrator.cs",
+      "sha256": "7e142b07384605a3022c65116c069d116e456682a9980231b5067df93ee428d4"
+    }
+  ],
+  "textureConversions": [
+    {
+      "source": "Waterfall/FX/fx-alpha-noise-1",
+      "sourceSha256": "8a568bfe786f007079505144447f1722c3bf9ec0a554392693603ff9b6438b31",
+      "output": "src/main/resources/assets/text/waterfall/textures/fx-alpha-noise-1.png",
+      "size": [
+        592,
+        590
+      ]
+    },
+    {
+      "source": "Waterfall/FX/fx-katniss-noise-2",
+      "sourceSha256": "be0364d09955a3efaa5aecc811507afb3bf8182de7b254f4b6fc5a7898dda5d1",
+      "output": "src/main/resources/assets/text/waterfall/textures/fx-katniss-noise-2.png",
+      "size": [
+        256,
+        256
+      ]
+    },
+    {
+      "source": "Waterfall/FX/fx-katniss-noise-3",
+      "sourceSha256": "4df5b68ac9b84ead246bb8e76d8e5af08de44e5b711d563ae1d0e3702a60fc1e",
+      "output": "src/main/resources/assets/text/waterfall/textures/fx-katniss-noise-3.png",
+      "size": [
+        256,
+        256
+      ]
+    },
+    {
+      "source": "Waterfall/FX/fx-katniss-noise-3-blurred",
+      "sourceSha256": "07d26ed3895bc2ce173b166cab560e4e530f1db6aef09e057fc0ff9faa545e6f",
+      "output": "src/main/resources/assets/text/waterfall/textures/fx-katniss-noise-3-blurred.png",
+      "size": [
+        128,
+        128
+      ]
+    },
+    {
+      "source": "Waterfall/FX/fx-noise-1",
+      "sourceSha256": "6cecbfd4c4e148c4c4bb11baa1d2037f89af44bfe9bd34be4db0ce3beb964b78",
+      "output": "src/main/resources/assets/text/waterfall/textures/fx-noise-1.png",
+      "size": [
+        256,
+        256
+      ]
+    },
+    {
+      "source": "Waterfall/FX/fx-noise-1.tga",
+      "sourceSha256": "6cecbfd4c4e148c4c4bb11baa1d2037f89af44bfe9bd34be4db0ce3beb964b78",
+      "output": "src/main/resources/assets/text/waterfall/textures/fx-noise-1.png",
+      "size": [
+        256,
+        256
+      ]
+    },
+    {
+      "source": "Waterfall/FX/fx-noise-2",
+      "sourceSha256": "d8262828ec0bb469f1a8cbb50a2f0b17cbaefeee7b4d5e968eb229bcc2460277",
+      "output": "src/main/resources/assets/text/waterfall/textures/fx-noise-2.png",
+      "size": [
+        256,
+        256
+      ]
+    },
+    {
+      "source": "Waterfall/FX/fx-noise-3",
+      "sourceSha256": "be73f6e2e51c8fa0087cb7524fa5176ff8892f195aba8c0dcc82857e60f131f0",
+      "output": "src/main/resources/assets/text/waterfall/textures/fx-noise-3.png",
+      "size": [
+        256,
+        256
+      ]
+    },
+    {
+      "source": "Waterfall/FX/fx-noise-4",
+      "sourceSha256": "f00d287d48ef000260aea3c6bb44d650cce8845080fc99414aab8584418efb1b",
+      "output": "src/main/resources/assets/text/waterfall/textures/fx-noise-4.png",
+      "size": [
+        256,
+        256
+      ]
+    },
+    {
+      "source": "Waterfall/FX/fx-noise-6",
+      "sourceSha256": "0fe01e72ecd677701aa7ea55c2a965031140786137ffa6b8abb7b165a4bd7429",
+      "output": "src/main/resources/assets/text/waterfall/textures/fx-noise-6.png",
+      "size": [
+        512,
+        512
+      ]
+    }
+  ]
+}
