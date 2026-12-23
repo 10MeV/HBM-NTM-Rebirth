@@ -294,7 +294,8 @@ public final class AllBlockHarvestGameTests {
             cases.put(com.hbm.ntm.registry.ModBlocks.legacyBlock(name).get().defaultBlockState(), "cut");
         for (var block : List.of(net.minecraft.world.level.block.Blocks.OAK_LOG, net.minecraft.world.level.block.Blocks.OAK_PLANKS,
                 net.minecraft.world.level.block.Blocks.CRAFTING_TABLE)) cases.put(block.defaultBlockState(), "wood");
-        for (var block : List.of(net.minecraft.world.level.block.Blocks.OAK_SAPLING, net.minecraft.world.level.block.Blocks.DANDELION,
+        cases.put(net.minecraft.world.level.block.Blocks.OAK_SAPLING.defaultBlockState(), "ignore");
+        for (var block : List.of(net.minecraft.world.level.block.Blocks.DANDELION,
                 net.minecraft.world.level.block.Blocks.OAK_LEAVES)) cases.put(block.defaultBlockState(), "cut");
         for (var block : List.of(net.minecraft.world.level.block.Blocks.GLASS, net.minecraft.world.level.block.Blocks.VINE,
                 net.minecraft.world.level.block.Blocks.CACTUS)) cases.put(block.defaultBlockState(), "ignore");
@@ -322,7 +323,7 @@ public final class AllBlockHarvestGameTests {
                 saw.load(nbt); saw.getTank().setFill(100);
                 com.hbm.ntm.blockentity.AutosawBlockEntity.serverTick(level, sawPos, saw.getBlockState(), saw);
                 var result = level.getBlockState(target);
-                helper.assertTrue(entry.getValue().equals("wood") ? result.is(net.minecraft.world.level.block.Blocks.OAK_SAPLING)
+                helper.assertTrue(entry.getValue().equals("wood") ? result.isAir()
                         : entry.getValue().equals("cut") ? result.isAir() : result.equals(input),
                         "Actual blade source material " + input + " expected=" + entry.getValue() + " actual=" + result);
                 if (entry.getValue().equals("wood")) helper.assertTrue(level.getBlockState(target.above()).isAir(),
@@ -332,6 +333,7 @@ public final class AllBlockHarvestGameTests {
                 });
                 for (var item : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
                         new net.minecraft.world.phys.AABB(target).inflate(3))) item.discard();
+                saw.getDrops();
             }
         } finally {
             saw.getTank().setFill(0);

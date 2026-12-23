@@ -1,5 +1,7 @@
 package com.hbm.ntm.recipe;
 
+import net.minecraftforge.common.crafting.conditions.ICondition;
+
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.hbm.ntm.registry.ModBlocks;
@@ -133,6 +135,11 @@ public class BlastFurnaceRecipe implements Recipe<Container> {
     public static class Serializer implements RecipeSerializer<BlastFurnaceRecipe> {
         @Override
         public BlastFurnaceRecipe fromJson(ResourceLocation id, JsonObject json) {
+            return fromJson(id, json, null);
+        }
+
+        @Override
+        public BlastFurnaceRecipe fromJson(ResourceLocation id, JsonObject json, @Nullable ICondition.IContext context) {
             JsonArray inputArray = GsonHelper.getAsJsonArray(json, "inputs");
             List<HbmIngredient> inputs = new ArrayList<>();
             inputArray.forEach(element -> inputs.add(HbmIngredient.fromJson(
@@ -140,7 +147,7 @@ public class BlastFurnaceRecipe implements Recipe<Container> {
             JsonArray outputArray = GsonHelper.getAsJsonArray(json, "outputs");
             List<HbmItemOutput> outputs = new ArrayList<>();
             outputArray.forEach(element -> outputs.add(HbmItemOutput.fromJson(
-                    GsonHelper.convertToJsonObject(element, "blast furnace output"))));
+                    GsonHelper.convertToJsonObject(element, "blast furnace output"), context)));
             return new BlastFurnaceRecipe(id, inputs, outputs, GsonHelper.getAsInt(json, "duration", 800));
         }
 

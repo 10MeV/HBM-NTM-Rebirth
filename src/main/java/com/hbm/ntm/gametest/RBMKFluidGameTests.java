@@ -13896,7 +13896,7 @@ public final class RBMKFluidGameTests {
         check(!zirnox.getItems().isItemValid(0, new ItemStack(Items.STONE)), "zirnox automation filter preserved");
         // Zirnox fluid outputs are SlotTakeOnly in 1.7.10, unlike its input slots.
         check(!zirnoxMenu.getSlot(25).mayPlace(new ItemStack(Items.BUCKET)), "CO2 output remains take-only");
-        check(!zirnoxMenu.getSlot(27).mayPlace(new ItemStack(Items.BUCKET)), "water output remains take-only");
+        equal(62, zirnoxMenu.slots.size(), "latest Zirnox exposes 24 rods, two CO2 slots and player inventory");
         var icf = new com.hbm.ntm.blockentity.ICFReactorBlockEntity(pos,
                 ModBlocks.ICF.get().defaultBlockState());
         var icfMenu = new com.hbm.ntm.menu.ICFReactorMenu(1, player.getInventory(), icf);

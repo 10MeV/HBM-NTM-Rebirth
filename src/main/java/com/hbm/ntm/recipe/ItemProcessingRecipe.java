@@ -1,5 +1,7 @@
 package com.hbm.ntm.recipe;
 
+import net.minecraftforge.common.crafting.conditions.ICondition;
+
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.hbm.ntm.fluid.FluidType;
@@ -195,8 +197,13 @@ public class ItemProcessingRecipe implements Recipe<Container> {
 
         @Override
         public ItemProcessingRecipe fromJson(ResourceLocation id, JsonObject json) {
+            return fromJson(id, json, null);
+        }
+
+        @Override
+        public ItemProcessingRecipe fromJson(ResourceLocation id, JsonObject json, @Nullable ICondition.IContext context) {
             HbmIngredient input = HbmIngredient.fromJson(GsonHelper.getAsJsonObject(json, "input"));
-            List<HbmItemOutput> outputs = readOutputs(json);
+            List<HbmItemOutput> outputs = readOutputs(json, context);
             if (outputs.isEmpty()) {
                 throw new com.google.gson.JsonSyntaxException(machine + " recipe " + id + " has no outputs");
             }
@@ -240,14 +247,14 @@ public class ItemProcessingRecipe implements Recipe<Container> {
             buffer.writeVarInt(recipe.sourceOrder);
         }
 
-        private static List<HbmItemOutput> readOutputs(JsonObject json) {
+        private static List<HbmItemOutput> readOutputs(JsonObject json, @Nullable ICondition.IContext context) {
             if (json.has("outputs")) {
                 JsonArray array = GsonHelper.getAsJsonArray(json, "outputs");
                 return array.asList().stream()
-                        .map(element -> HbmItemOutput.fromJson(GsonHelper.convertToJsonObject(element, "item output")))
+                        .map(element -> HbmItemOutput.fromJson(GsonHelper.convertToJsonObject(element, "item output"), context))
                         .toList();
             }
-            return List.of(HbmItemOutput.fromJson(GsonHelper.getAsJsonObject(json, "output")));
+            return List.of(HbmItemOutput.fromJson(GsonHelper.getAsJsonObject(json, "output"), context));
         }
 
         private HbmFluidStack readFluidStack(JsonObject object) {

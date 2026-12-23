@@ -1,0 +1,33 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "B": {
+      "item": "hbm_ntm_rebirth:weapon_mod_special_silencer"
+    },
+    "C": {
+      "item": "hbm_ntm_rebirth:high_performance_cpu"
+    },
+    "G": {
+      "item": "hbm_ntm_rebirth:gun_amat"
+    },
+    "M": {
+      "item": "hbm_ntm_rebirth:weapon_mod_special_furniture_black"
+    },
+    "P": {
+      "tag": "forge:cast_plates/dura_steel"
+    },
+    "S": {
+      "tag": "forge:ingots/starmetal"
+    }
+  },
+  "pattern": [
+    "SCS",
+    "BGM",
+    "SPS"
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:gun_amat_penance"
+  },
+  "show_notification": true
+}

@@ -1,0 +1,35 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_heart_booster": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "hbm_ntm_rebirth:heart_booster"
+            ]
+          }
+        ]
+      }
+    },
+    "has_the_recipe": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": {
+        "recipe": "hbm_ntm_rebirth:armor_modules/heart_fab"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_heart_booster",
+      "has_the_recipe"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "hbm_ntm_rebirth:armor_modules/heart_fab"
+    ]
+  },
+  "sends_telemetry_event": false
+}

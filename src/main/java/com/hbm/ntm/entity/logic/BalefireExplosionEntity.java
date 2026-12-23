@@ -17,6 +17,7 @@ public class BalefireExplosionEntity extends ExplosionChunkLoadingEntity {
     private boolean initialized;
     private boolean expiredFromSave;
     private ExplosionBalefire explosion;
+    private boolean smallNukeDamage;
 
     public BalefireExplosionEntity(EntityType<? extends BalefireExplosionEntity> type, Level level) {
         super(type, level);
@@ -32,6 +33,11 @@ public class BalefireExplosionEntity extends ExplosionChunkLoadingEntity {
         BalefireExplosionEntity entity = new BalefireExplosionEntity(level, destructionRange);
         entity.setPos(x, y, z);
         return entity;
+    }
+
+    public BalefireExplosionEntity withSmallNukeDamage() {
+        this.smallNukeDamage = true;
+        return this;
     }
 
     @Override
@@ -69,7 +75,8 @@ public class BalefireExplosionEntity extends ExplosionChunkLoadingEntity {
             return;
         }
 
-        ExplosionNukeGeneric.dealDamage(level(), getX(), getY(), getZ(), destructionRange * 2.0D);
+        ExplosionNukeGeneric.dealDamage(level(), getX(), getY(), getZ(), destructionRange * 2.0D,
+                smallNukeDamage ? ExplosionNukeGeneric.SMALL_NUKE_DAMAGE : ExplosionNukeGeneric.DEFAULT_NUKE_DAMAGE);
         age++;
     }
 
@@ -97,6 +104,7 @@ public class BalefireExplosionEntity extends ExplosionChunkLoadingEntity {
         destructionRange = tag.getInt("destructionRange");
         speed = tag.getInt("speed");
         initialized = tag.getBoolean("did");
+        smallNukeDamage = tag.getBoolean("smallNukeDamage");
         readChunkLoader(tag);
         expiredFromSave = shouldExpireFromSave(tag);
 
@@ -112,6 +120,7 @@ public class BalefireExplosionEntity extends ExplosionChunkLoadingEntity {
         tag.putInt("destructionRange", destructionRange);
         tag.putInt("speed", speed);
         tag.putBoolean("did", initialized);
+        tag.putBoolean("smallNukeDamage", smallNukeDamage);
         tag.putLong("milliTime", System.currentTimeMillis());
         saveChunkLoader(tag);
         if (explosion != null) {

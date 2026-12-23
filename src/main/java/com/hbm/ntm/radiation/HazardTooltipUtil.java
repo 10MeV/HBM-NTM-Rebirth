@@ -16,6 +16,11 @@ public final class HazardTooltipUtil {
         if (stack.isEmpty()) {
             return;
         }
+        // The RTG radiation modifier lazily initializes pellet depletion. Tooltips may receive
+        // vanilla recipe-book templates; preserve real hazard/tick behavior on the original stack.
+        if (stack.getItem() instanceof com.hbm.ntm.item.RtgPelletItem) {
+            stack = stack.copy();
+        }
 
         for (HazardEntry entry : HazardRegistry.getHazards(stack)) {
             addHazardEntryInformation(stack, tooltip, entry, holder);

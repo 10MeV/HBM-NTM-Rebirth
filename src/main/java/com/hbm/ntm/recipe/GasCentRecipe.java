@@ -1,5 +1,7 @@
 package com.hbm.ntm.recipe;
 
+import net.minecraftforge.common.crafting.conditions.ICondition;
+
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -145,9 +147,14 @@ public class GasCentRecipe implements Recipe<Container> {
     public static class Serializer implements RecipeSerializer<GasCentRecipe> {
         @Override
         public GasCentRecipe fromJson(ResourceLocation id, JsonObject json) {
+            return fromJson(id, json, null);
+        }
+
+        @Override
+        public GasCentRecipe fromJson(ResourceLocation id, JsonObject json, @Nullable ICondition.IContext context) {
             HbmFluidStack input = HbmFluidJsonUtil.readFluidStack(GsonHelper.getAsJsonObject(json, "input"),
                     "gas centrifuge input");
-            List<ItemStack> outputs = readOutputs(GsonHelper.getAsJsonArray(json, "outputs"), id);
+            List<ItemStack> outputs = readOutputs(GsonHelper.getAsJsonArray(json, "outputs"), id, context);
             boolean highSpeed = GsonHelper.getAsBoolean(json, "high_speed", false);
             int centrifuges = GsonHelper.getAsInt(json, "centrifuges", 1);
             PseudoFluidType inputType = readPseudoType(GsonHelper.getAsString(json, "input_type"), "input_type",
@@ -185,11 +192,11 @@ public class GasCentRecipe implements Recipe<Container> {
             buffer.writeVarInt(recipe.sourceOrder);
         }
 
-        private static List<ItemStack> readOutputs(JsonArray array, ResourceLocation id) {
+        private static List<ItemStack> readOutputs(JsonArray array, ResourceLocation id, @Nullable ICondition.IContext context) {
             List<ItemStack> outputs = new ArrayList<>();
             for (JsonElement element : array) {
                 JsonObject object = GsonHelper.convertToJsonObject(element, "gas centrifuge output");
-                ItemStack stack = HbmItemOutput.fromJson(object).representativeStack();
+                ItemStack stack = HbmItemOutput.fromJson(object, context).representativeStack();
                 if (stack.isEmpty()) {
                     throw new JsonSyntaxException("Gas centrifuge output cannot be empty in " + id);
                 }

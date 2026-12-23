@@ -1,5 +1,8 @@
 package com.hbm.ntm.recipe;
 
+import net.minecraftforge.common.crafting.conditions.ICondition;
+import org.jetbrains.annotations.Nullable;
+
 import com.google.gson.JsonObject;
 import com.google.gson.JsonSyntaxException;
 import com.hbm.ntm.registry.ModBlocks;
@@ -48,9 +51,14 @@ public record TungstenCrateRecipe(ResourceLocation id, HbmIngredient input, HbmI
     public static final class Serializer implements RecipeSerializer<TungstenCrateRecipe> {
         @Override
         public TungstenCrateRecipe fromJson(ResourceLocation id, JsonObject json) {
+            return fromJson(id, json, null);
+        }
+
+        @Override
+        public TungstenCrateRecipe fromJson(ResourceLocation id, JsonObject json, @Nullable ICondition.IContext context) {
             try {
                 return new TungstenCrateRecipe(id, HbmIngredient.fromJson(GsonHelper.getAsJsonObject(json, "input")),
-                        HbmItemOutput.fromJson(GsonHelper.getAsJsonObject(json, "output")),
+                        HbmItemOutput.fromJson(GsonHelper.getAsJsonObject(json, "output"), context),
                         GsonHelper.getAsLong(json, "minimum_energy", 0L), GsonHelper.getAsInt(json, "minimum_damage", 0),
                         GsonHelper.getAsInt(json, "source_order", Integer.MAX_VALUE));
             } catch (IllegalArgumentException exception) {

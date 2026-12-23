@@ -85,11 +85,39 @@ def materializeResourceAliases = tasks.register('materializeResourceAliases') {
 
 sourceSets.main.resources.srcDir(materializeResourceAliases)
 
+// Only the release pack uses XZ. Development and resource packs still use
+// ordinary model paths, and the renderer sees the exact processResources bytes.
+def packedModels = manifest.getOrDefault('packed', [])
+if (!(packedModels instanceof List) || packedModels.size() != packedModels.toSet().size()) {
+    throw new GradleException('Invalid packed model list')
+}
+packedModels.each { name ->
+    def file = checkedResourcePath(name as String)
+    if (aliases.containsKey(name) || sources.containsKey(file) || !file.isFile()) {
+        throw new GradleException("Packed models must be independent physical resources: ${name}")
+    }
+}
+def packedOutput = layout.buildDirectory.dir('generated/release-packed-models')
+def packModels = tasks.register('packReleaseModels', JavaExec) {
+    group = 'build'
+    description = 'Compresses selected model resources and checks the decoded bytes before packaging.'
+    dependsOn tasks.named('compileJava')
+    classpath = files(tasks.named('compileJava').flatMap { it.destinationDirectory }) + configurations.compileClasspath
+    mainClass = 'com.hbm.ntm.development.PackModelResources'
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+    inputs.files(packedModels.collect { checkedResourcePath(it) })
+    outputs.dir(packedOutput)
+    args resourceRoot.absolutePath, packedOutput.get().asFile.absolutePath
+    args packedModels
+}
+
 // Metadata must remain with physical resources at the same pack priority:
 // vanilla intentionally does not apply lower-pack metadata to a higher-pack image.
-def runtimeManifest = [version: 1, groups: manifest.groups.collect { group ->
+def runtimeManifest = [version: 1]
+if (manifest.containsKey('packed')) runtimeManifest.packed = packedModels
+runtimeManifest.groups = manifest.groups.collect { group ->
     [source: group.source, sha256: group.sha256, aliases: group.aliases.findAll { !it.endsWith('.mcmeta') }]
-}.findAll { !it.aliases.isEmpty() }]
+}.findAll { !it.aliases.isEmpty() }
 def runtimeAliases = runtimeManifest.groups.collectMany { it.aliases }.toSet()
 def runtimeAliasOutput = layout.buildDirectory.dir('generated/release-resource-aliases')
 def generateRuntimeResourceAliases = tasks.register('generateRuntimeResourceAliases') {
@@ -112,8 +140,13 @@ def retainedClientAuditClasses = [
 tasks.named('jar', Jar).configure {
     // Match exact paths only: distinct models, metadata and recipe IDs remain
     // separate even when their names happen to resemble another resource.
-    exclude { entry -> runtimeAliases.contains(entry.path) }
+    exclude { entry -> runtimeAliases.contains(entry.path) || packedModels.contains(entry.path) }
     from(generateRuntimeResourceAliases)
+    if (!packedModels.isEmpty()) {
+        from(packModels) {
+            include packedModels.collect { "META-INF/hbm-models/${it}.xz" }
+        }
+    }
     // Development subscribers have no production references. Keep their source
     // and normal runData/GameTest classpaths, but omit them from the shipped jar.
     exclude 'com/hbm/ntm/development/**', 'com/hbm/ntm/gametest/**', 'com/hbm/ntm/datagen/**'
@@ -128,6 +161,7 @@ def verifyReleaseResourceAliases = tasks.register('verifyReleaseResourceAliases'
     description = 'Verifies the canonical bytes and original virtual resource IDs before release publication.'
     dependsOn 'reobfJar'
     inputs.file(aliasManifest)
+    if (!packedModels.isEmpty()) inputs.dir(packedOutput)
     inputs.file(tasks.named('jar').flatMap { it.archiveFile })
     doLast {
         def archive = new java.util.zip.ZipFile(tasks.named('jar').get().archiveFile.get().asFile)
@@ -136,6 +170,16 @@ def verifyReleaseResourceAliases = tasks.register('verifyReleaseResourceAliases'
             if (entry == null) throw new GradleException('Release resource alias manifest is missing')
             def packed = archive.getInputStream(entry).withCloseable { new JsonSlurper().parse(it, 'UTF-8') }
             if (packed != runtimeManifest) throw new GradleException('Release resource alias manifest differs from source')
+            packedModels.each { name ->
+                def path = "META-INF/hbm-models/${name}.xz"
+                def entryData = archive.getEntry(path)
+                if (archive.getEntry(name) != null || entryData == null
+                        || !archive.getInputStream(entryData).withCloseable {
+                            Arrays.equals(it.readAllBytes(), packedOutput.get().file(path).asFile.bytes)
+                        }) {
+                    throw new GradleException("Missing, changed or duplicated packed model: ${name}")
+                }
+            }
             manifest.groups.each { group ->
                 def names = [group.source] + group.aliases.findAll { !runtimeAliases.contains(it) }
                 names.each { name ->
@@ -180,7 +224,7 @@ def verifyReleaseResourceAliases = tasks.register('verifyReleaseResourceAliases'
                     throw new GradleException("Runtime resource alias class missing: ${name}")
                 }
             }
-            logger.lifecycle("Verified ${runtimeAliases.size()} virtual resource IDs and retained metadata before release publication.")
+            logger.lifecycle("Verified ${runtimeAliases.size()} aliases, ${packedModels.size()} packed models and retained metadata before release publication.")
         } finally {
             archive.close()
         }

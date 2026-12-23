@@ -1,5 +1,6 @@
 package com.hbm.ntm.compat.jei;
 
+import com.hbm.ntm.recipe.GenericMachineRecipe;
 import com.hbm.ntm.recipe.HbmItemOutput;
 import com.hbm.ntm.util.HbmItemStackUtil;
 import java.util.List;
@@ -15,6 +16,15 @@ final class HbmJeiOutputStacks {
     static boolean isRealOutput(ItemStack stack) {
         return !stack.isEmpty() && !stack.is(net.minecraft.world.item.Items.BARRIER)
                 && !stack.is(com.hbm.ntm.registry.ModItems.NOTHING.get());
+    }
+
+    // Show all valid recipes, including secret pools. Empty tags and sentinels cannot be crafted.
+    static boolean hasResolvedItems(GenericMachineRecipe recipe) {
+        return recipe.getItemInputs().stream().allMatch(input -> input.displayStacks().stream()
+                        .anyMatch(HbmJeiOutputStacks::isRealOutput))
+                && recipe.getItemOutputEntries().stream().allMatch(output ->
+                        output.displayOptions().stream().noneMatch(option -> option.chance() > 0.0F)
+                                || !of(output).isEmpty());
     }
 
     static List<ItemStack> of(HbmItemOutput output) {

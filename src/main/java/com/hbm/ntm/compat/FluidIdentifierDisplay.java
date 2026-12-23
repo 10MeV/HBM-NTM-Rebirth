@@ -40,22 +40,15 @@ public final class FluidIdentifierDisplay implements IModPlugin {
         var ingredients = registration.getIngredientManager();
         var item = ModItems.FLUID_IDENTIFIER_MULTI.get();
         List<ITypedIngredient<?>> marked = new ArrayList<>();
-        List<ItemStack> presets = new ArrayList<>();
         for (ItemStack stack : ingredients.getAllItemStacks()) {
             if (!stack.is(item) || FluidIdentifierItem.getType(stack, true) == HbmFluids.NONE) {
                 continue;
             }
             ingredients.createTypedIngredient(VanillaTypes.ITEM_STACK, stack).ifPresent(marked::add);
-            if (!FluidIdentifierItem.isPreview(stack)) {
-                presets.add(stack);
-            }
         }
-        // Index every primary for inventory queries before trimming the catalogue.
+        // Keep every primary searchable for both recipes and uses.
         if (!marked.isEmpty()) {
             registration.addRecipes(RecipeTypes.INFORMATION, List.of(new SelectionInfo(List.copyOf(marked))));
-        }
-        if (!presets.isEmpty()) {
-            ingredients.removeIngredientsAtRuntime(VanillaTypes.ITEM_STACK, presets);
         }
     }
 

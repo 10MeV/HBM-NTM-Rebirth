@@ -70,6 +70,8 @@ public class RtgPelletItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
+        // Vanilla recipe-book search also supplies the shared recipe result to tooltips.
+        stack = stack.copy();
         super.appendHoverText(stack, level, tooltip, flag);
         tooltip.add(Component.translatable(getDescriptionId(stack) + ".desc").withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.translatable("desc.item.rtgHeat", tooltipHeat(stack)).withStyle(ChatFormatting.GRAY));

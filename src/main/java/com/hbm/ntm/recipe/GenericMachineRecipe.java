@@ -25,6 +25,7 @@ import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
+import net.minecraftforge.common.crafting.conditions.ICondition;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -586,15 +587,21 @@ public class GenericMachineRecipe implements Recipe<Container>, com.hbm.ntm.clea
 
         @Override
         public GenericMachineRecipe fromJson(ResourceLocation id, JsonObject json) {
+            return fromJson(id, json, null);
+        }
+
+        @Override
+        public GenericMachineRecipe fromJson(ResourceLocation id, JsonObject json,
+                @Nullable ICondition.IContext context) {
             String internalName = LegacyGenericRecipeFormat.internalName(id, json);
             int duration = json.has("duration") ? json.get("duration").getAsInt() : 0;
             long power = json.has("power") ? json.get("power").getAsLong() : 0L;
             List<HbmIngredient> itemInputs = LegacyGenericRecipeFormat.readItemInputs(json);
             List<HbmFluidStack> fluidInputs = LegacyGenericRecipeFormat.readFluidInputs(json);
-            List<HbmItemOutput> itemOutputs = LegacyGenericRecipeFormat.readItemOutputs(json);
+            List<HbmItemOutput> itemOutputs = LegacyGenericRecipeFormat.readItemOutputs(json, context);
             List<HbmFluidStack> fluidOutputs = LegacyGenericRecipeFormat.readFluidOutputs(json);
             List<String> pools = LegacyGenericRecipeFormat.readPools(json);
-            ItemStack icon = LegacyGenericRecipeFormat.readIcon(json);
+            ItemStack icon = LegacyGenericRecipeFormat.readIcon(json, context);
             boolean customLocalization = LegacyGenericRecipeFormat.readCustomLocalization(json);
             String autoSwitchGroup = LegacyGenericRecipeFormat.readAutoSwitchGroup(json);
             String nameWrapper = LegacyGenericRecipeFormat.readNameWrapper(json);

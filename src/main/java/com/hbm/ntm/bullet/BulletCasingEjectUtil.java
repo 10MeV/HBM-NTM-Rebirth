@@ -128,6 +128,10 @@ public final class BulletCasingEjectUtil {
     }
 
     public static boolean execute(Level level, CasingRequest request) {
+        return execute(level, request, -1);
+    }
+
+    public static boolean execute(Level level, CasingRequest request, int portEntity) {
         if (level == null || request == null || !request.valid()) {
             return false;
         }
@@ -140,7 +144,7 @@ public final class BulletCasingEjectUtil {
                 request.motionX(), request.motionY(), request.motionZ(),
                 request.yaw(), request.pitch(), request.momentumPitch(), request.momentumYaw(),
                 request.casingName(), request.smoking(), request.smokeLife(), request.smokeLift(),
-                request.nodeLife());
+                request.nodeLife(), portEntity);
         return true;
     }
 

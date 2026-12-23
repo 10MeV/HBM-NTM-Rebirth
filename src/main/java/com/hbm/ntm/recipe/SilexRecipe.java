@@ -1,5 +1,7 @@
 package com.hbm.ntm.recipe;
 
+import net.minecraftforge.common.crafting.conditions.ICondition;
+
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -197,6 +199,11 @@ public class SilexRecipe implements Recipe<Container> {
     public static class Serializer implements RecipeSerializer<SilexRecipe> {
         @Override
         public SilexRecipe fromJson(ResourceLocation id, JsonObject json) {
+            return fromJson(id, json, null);
+        }
+
+        @Override
+        public SilexRecipe fromJson(ResourceLocation id, JsonObject json, @Nullable ICondition.IContext context) {
             JsonObject source = GsonHelper.getAsJsonObject(json, "source");
             HbmIngredient itemSource = null;
             FluidType fluidSource = HbmFluids.NONE;
@@ -209,7 +216,7 @@ public class SilexRecipe implements Recipe<Container> {
             int fluidProduced = GsonHelper.getAsInt(json, "fluid_produced");
             int fluidConsumed = GsonHelper.getAsInt(json, "fluid_consumed");
             LaserWavelength laserStrength = readLaserStrength(json, id);
-            List<WeightedOutput> outputs = readOutputs(GsonHelper.getAsJsonArray(json, "outputs"), id);
+            List<WeightedOutput> outputs = readOutputs(GsonHelper.getAsJsonArray(json, "outputs"), id, context);
             int sourceOrder = GsonHelper.getAsInt(json, "source_order", Integer.MAX_VALUE);
             return new SilexRecipe(id, itemSource, fluidSource, fluidProduced, fluidConsumed, laserStrength, outputs,
                     sourceOrder);
@@ -258,11 +265,11 @@ public class SilexRecipe implements Recipe<Container> {
             }
         }
 
-        private static List<WeightedOutput> readOutputs(JsonArray array, ResourceLocation id) {
+        private static List<WeightedOutput> readOutputs(JsonArray array, ResourceLocation id, @Nullable ICondition.IContext context) {
             List<WeightedOutput> outputs = new ArrayList<>();
             for (JsonElement element : array) {
                 JsonObject object = GsonHelper.convertToJsonObject(element, "SILEX output");
-                ItemStack stack = HbmItemOutput.fromJson(object).representativeStack();
+                ItemStack stack = HbmItemOutput.fromJson(object, context).representativeStack();
                 int weight = GsonHelper.getAsInt(object, "weight");
                 if (weight <= 0) {
                     throw new JsonSyntaxException("SILEX output weight must be positive in " + id);

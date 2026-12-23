@@ -13,6 +13,7 @@ import java.util.Optional;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.regex.Pattern;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.particle.ParticleEngine;
 import net.minecraftforge.fml.ModList;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL30;
@@ -27,6 +28,7 @@ public final class HbmShaderCompatibilityDetector {
     private static Method irisIsRenderingShadowPass;
     private static MethodHandle irisIsShaderPackInUseHandle;
     private static MethodHandle irisIsRenderingShadowPassHandle;
+    private static MethodHandle irisParticlePhase;
     private static boolean lastShaderActive;
     private static volatile boolean cachedShaderActive;
     private static volatile boolean pendingChunkInvalidation;
@@ -76,6 +78,25 @@ public final class HbmShaderCompatibilityDetector {
         try {
             return invokeBoolean(irisIsRenderingShadowPassHandle, irisIsRenderingShadowPass);
         } catch (Throwable throwable) {
+            return false;
+        }
+    }
+
+    /**
+     * Oculus 1.8 visits custom Forge particle types in both phases of MIXED.
+     * A single BEFORE or AFTER pass uses EVERYTHING and must still be drawn.
+     * The optional phase interface only exposes a setter. Read the injected
+     * enum once per type run and keep normal drawing if the binding changes.
+     */
+    public static boolean isDuplicateOpaqueParticlePass() {
+        initialize();
+        if (irisParticlePhase == null) return false;
+        try {
+            Enum<?> phase = (Enum<?>) irisParticlePhase.invokeExact(Minecraft.getInstance().particleEngine);
+            return phase != null && "OPAQUE".equals(phase.name());
+        } catch (Throwable error) {
+            irisParticlePhase = null;
+            HbmNtm.LOGGER.debug("Could not read the Oculus particle phase", error);
             return false;
         }
     }
@@ -240,6 +261,16 @@ public final class HbmShaderCompatibilityDetector {
         initialized = true;
         if (!ModList.get().isLoaded("iris") && !ModList.get().isLoaded("oculus")) {
             return;
+        }
+        try {
+            var field = ParticleEngine.class.getDeclaredField("phase");
+            if (field.getType().getName().equals("net.irisshaders.iris.fantastic.ParticleRenderingPhase")
+                    && field.trySetAccessible()) {
+                irisParticlePhase = MethodHandles.lookup().unreflectGetter(field)
+                        .asType(MethodType.methodType(Enum.class, ParticleEngine.class));
+            }
+        } catch (ReflectiveOperationException | RuntimeException error) {
+            HbmNtm.LOGGER.debug("No compatible Oculus particle phase available: {}", error.toString());
         }
         try {
             Class<?> irisApiClass = Class.forName("net.irisshaders.iris.api.v0.IrisApi");

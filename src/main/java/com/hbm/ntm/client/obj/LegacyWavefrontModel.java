@@ -37,6 +37,7 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.resources.ResourceLocation;
@@ -596,6 +597,103 @@ public final class LegacyWavefrontModel {
         }
         renderPreparedBatch(batch, textureLocation, poseStack, buffer, packedLight, packedOverlay, red, green, blue,
                 alpha, legacyShadow, smoothing, renderMode, uvTransform);
+    }
+
+    /** Borrowed only until the owning ParticleRenderType ends its current opaque run. */
+    public interface ParticleInstance {
+        PoseStack.Pose particlePose();
+        int particleLight();
+        int particleTint();
+    }
+
+    /**
+     * Draw a run from a particle type's private buffer, never from the queued world batch.
+     * False means no instance was submitted and the caller should use its ordinary buffer.
+     */
+    public boolean drawParticleInstances(SelectionHandle part, ResourceLocation texture,
+            MultiBufferSource.BufferSource buffer, List<? extends ParticleInstance> instances) {
+        if (instances.isEmpty()) return true;
+        if (!vboRequested || !HbmRenderFrameFlags.current().instancingEnabled()
+                || !guiBufferedMeshesAllowed() || HbmRenderFrameFlags.isEntityModelScope()
+                || !(RENDER_BACKEND instanceof ExperimentalGpuPreparedRenderBackend gpu)) return false;
+        ensureLoaded();
+        if (failed) return false;
+        PreparedBatch batch = part.particleTriangles(this);
+        return !batch.empty() && gpu.drawParticleInstances(batch, smoothing, texture, buffer, instances);
+    }
+
+    /** One opaque, single-material run of rigid OBJ groups in the shared mesh cache. */
+    static final class RigidBatch extends RenderType {
+        static final int MAX_PARTS = 32;
+        final float[] palette = new float[16 * MAX_PARTS];
+        private final ResourceLocation texture;
+        private final List<Group> groups;
+        private final PreparedBatch batch;
+        private PoseStack pose;
+        private int light, overlay;
+        private boolean drawn;
+
+        RigidBatch(PreparedReload reload, ResourceLocation model, ResourceLocation texture, List<String> names) {
+            super("hbm_rigid_" + model, DefaultVertexFormat.NEW_ENTITY, VertexFormat.Mode.TRIANGLES,
+                    256, false, false, () -> {}, () -> {});
+            this.texture = texture;
+            PreparedModel data = reload.models.get(model);
+            if (data == null || data.failure != null || names.isEmpty() || names.size() > MAX_PARTS)
+                throw new IllegalArgumentException("Invalid rigid model " + model);
+            List<Group> selected = new ArrayList<>();
+            for (String name : names) {
+                Group group = data.groups.stream().filter(g -> g.name().equals(name)).findFirst().orElseThrow();
+                if (!group.quadVertices().isEmpty() || group.triangleVertices().isEmpty())
+                    throw new IllegalArgumentException("Expected triangulated group " + name);
+                selected.add(group);
+            }
+            groups = List.copyOf(selected);
+            List<String> layout = groups.stream().map(g -> Integer.toString(g.triangleVertices().size())).toList();
+            batch = PreparedBatch.from(groups, stableBatchKey(model, "RIGID", layout, groups));
+        }
+
+        static boolean supported(MultiBufferSource buffer) {
+            return LegacyItemRenderContext.isActive() && buffer instanceof MultiBufferSource.BufferSource
+                    && (buffer.getClass() == MultiBufferSource.BufferSource.class || HbmRenderFrameFlags.canDefer(buffer))
+                    && !LegacyFixedFunctionLighting.isActive() && !HbmRenderFrameFlags.usesEntityBuffer()
+                    && guiBufferedMeshesAllowed() && HbmClientConfig.experimentalGpuBackend()
+                    && HbmInstancedGlCompat.currentCapabilities() != null
+                    && HbmOptimizedRenderShaders.rigidItemShader() != null;
+        }
+
+        boolean draw(MultiBufferSource.BufferSource caller, PoseStack pose, int light, int overlay) {
+            // Oculus replaces the world source and ignores endBatch(type). These
+            // opaque runs write depth, so submit directly within the world pass.
+            // Never flush that source or bypass an outline, preview or shader buffer.
+            if (caller.getClass() != MultiBufferSource.BufferSource.class) {
+                return HbmRenderFrameFlags.canDefer(caller)
+                        && RENDER_BACKEND instanceof ExperimentalGpuPreparedRenderBackend gpu
+                        && gpu.drawRigidItem(this, pose, light, overlay);
+            }
+            // Reserve our own point in the caller's order. End only this RenderType, never
+            // the entire source or the BER queue. No borrowed pose survives the call.
+            caller.getBuffer(this);
+            this.pose = pose;
+            this.light = light;
+            this.overlay = overlay;
+            drawn = false;
+            try {
+                caller.endBatch(this);
+                return drawn;
+            } finally {
+                this.pose = null;
+            }
+        }
+
+        @Override
+        public void end(BufferBuilder builder, VertexSorting sorting) {
+            if (!builder.building()) return;
+            var unexpected = builder.endOrDiscardIfEmpty();
+            if (unexpected != null) unexpected.release();
+            if (pose != null && RENDER_BACKEND instanceof ExperimentalGpuPreparedRenderBackend gpu) {
+                drawn = gpu.drawRigidItem(this, pose, light, overlay);
+            }
+        }
     }
 
     /** A retessellated textured part keeps the original OBJ light sampling domain. */
@@ -1600,9 +1698,9 @@ public final class LegacyWavefrontModel {
             int sourceCount = saved.getKey().state().vertexCount();
             sourceVertices += sourceCount;
             gpuBytes += mesh.byteSize();
-            if (mesh.vertexBuffer() instanceof GuiIndexedVertexBuffer gui && gui.guiIndexBufferId != 0) {
+            if (mesh.vertexBuffer() instanceof IndexedItemVertexBuffer item && item.itemIndexBufferId != 0) {
                 indexed++;
-                gpuVertices += (gui.uploadedByteSize - (long) gui.guiIndexCount * Integer.BYTES) / 36;
+                gpuVertices += item.uniqueVertices;
             } else {
                 gpuVertices += sourceCount;
             }
@@ -2491,41 +2589,57 @@ public final class LegacyWavefrontModel {
     }
 
     /** Uses vanilla attributes/uniforms with the library's exact-corner indexing algorithm. */
-    private static final class GuiIndexedVertexBuffer extends VertexBuffer {
-        private int guiIndexBufferId;
-        private int guiIndexCount;
+    private static final class IndexedItemVertexBuffer extends VertexBuffer {
+        private int itemIndexBufferId;
+        private int itemIndexCount;
+        private int uniqueVertices;
+        private int indexType;
         private long uploadedByteSize;
 
-        private GuiIndexedVertexBuffer() {
+        private IndexedItemVertexBuffer() {
             super(Usage.STATIC);
         }
 
-        @Override
-        public void upload(BufferBuilder.RenderedBuffer rendered) {
+        // The GUI builder belongs to the caller. A rigid item owns its upload
+        // builder and can reuse it to set up the VAO without uploading the full mesh.
+        private void uploadIndexed(BufferBuilder.RenderedBuffer rendered, BufferBuilder rigidBuilder) {
             ByteBuffer corners = null;
             boolean handedOff = false;
             try {
                 BufferBuilder.DrawState state = rendered.drawState();
                 corners = MemoryUtil.memAlloc(state.vertexBufferSize()).order(ByteOrder.nativeOrder());
                 corners.put(rendered.vertexBuffer()).flip();
+                int stride = state.format().getVertexSize();
                 try (IndexedInstancedGeometry geometry = IndexedInstancedGeometry.compact(corners,
-                        state.mode() == VertexFormat.Mode.QUADS, 36)) {
+                        state.mode() == VertexFormat.Mode.QUADS, stride, rigidBuilder != null)) {
                     ByteBuffer vertices = geometry.vertexBytes();
                     ByteBuffer indices = geometry.indexBytes();
                     long indexedSize = (long) vertices.remaining() + indices.remaining();
                     uploadedByteSize = state.vertexBufferSize();
                     handedOff = true;
-                    super.upload(rendered);
-                    if (indexedSize < uploadedByteSize) {
-                        guiIndexBufferId = GL15.glGenBuffers();
-                        if (guiIndexBufferId == 0) throw new IllegalStateException("Cannot allocate GUI OBJ index buffer");
-                        // super.upload has set the vanilla format and left this mesh's VBO/VAO bound.
-                        GL15.glBufferData(GL15.GL_ARRAY_BUFFER, vertices, GL15.GL_STATIC_DRAW);
-                        GL15.glBindBuffer(GL15.GL_ELEMENT_ARRAY_BUFFER, guiIndexBufferId);
-                        GL15.glBufferData(GL15.GL_ELEMENT_ARRAY_BUFFER, indices, GL15.GL_STATIC_DRAW);
-                        guiIndexCount = indices.remaining() / Integer.BYTES;
-                        uploadedByteSize = indexedSize;
+                    if (indexedSize >= uploadedByteSize) {
+                        super.upload(rendered);
+                        return;
                     }
+                    if (rigidBuilder == null) {
+                        super.upload(rendered);
+                    } else {
+                        rendered.release();
+                        // Only initialize vanilla's vertex format. No large unused
+                        // sequential index buffer or intermediate full-size GPU copy.
+                        rigidBuilder.begin(state.mode(), state.format());
+                        super.upload(rigidBuilder.end());
+                    }
+                    itemIndexBufferId = GL15.glGenBuffers();
+                    if (itemIndexBufferId == 0) throw new IllegalStateException("Cannot allocate item OBJ index buffer");
+                    GL15.glBufferData(GL15.GL_ARRAY_BUFFER, vertices, GL15.GL_STATIC_DRAW);
+                    GL15.glBindBuffer(GL15.GL_ELEMENT_ARRAY_BUFFER, itemIndexBufferId);
+                    GL15.glBufferData(GL15.GL_ELEMENT_ARRAY_BUFFER, indices, GL15.GL_STATIC_DRAW);
+                    uniqueVertices = vertices.remaining() / stride;
+                    itemIndexCount = state.indexCount();
+                    indexType = indices.remaining() == (long) itemIndexCount * Short.BYTES
+                            ? GL11.GL_UNSIGNED_SHORT : GL11.GL_UNSIGNED_INT;
+                    uploadedByteSize = indexedSize;
                 }
             } finally {
                 if (corners != null) MemoryUtil.memFree((Buffer) corners);
@@ -2535,10 +2649,10 @@ public final class LegacyWavefrontModel {
 
         @Override
         public void draw() {
-            if (guiIndexBufferId == 0) {
+            if (itemIndexBufferId == 0) {
                 super.draw();
             } else {
-                RenderSystem.drawElements(GL11.GL_TRIANGLES, guiIndexCount, GL11.GL_UNSIGNED_INT);
+                RenderSystem.drawElements(GL11.GL_TRIANGLES, itemIndexCount, indexType);
             }
         }
 
@@ -2547,9 +2661,9 @@ public final class LegacyWavefrontModel {
             try {
                 super.close();
             } finally {
-                if (guiIndexBufferId != 0) {
-                    GL15.glDeleteBuffers(guiIndexBufferId);
-                    guiIndexBufferId = 0;
+                if (itemIndexBufferId != 0) {
+                    GL15.glDeleteBuffers(itemIndexBufferId);
+                    itemIndexBufferId = 0;
                 }
             }
         }
@@ -7460,12 +7574,23 @@ public final class LegacyWavefrontModel {
         private GpuMesh meshFor(PreparedBatch batch, VertexFormat.Mode drawMode, int packedLight, int packedOverlay,
                 int red, int green, int blue, int alpha, boolean smoothing, UvTransform uvTransform,
                 List<PreparedVertex> vertices) {
+            return meshFor(batch, drawMode, packedLight, packedOverlay, red, green, blue, alpha,
+                    smoothing, uvTransform, vertices, null);
+        }
+
+        private GpuMesh meshFor(PreparedBatch batch, VertexFormat.Mode drawMode, int packedLight, int packedOverlay,
+                int red, int green, int blue, int alpha, boolean smoothing, UvTransform uvTransform,
+                List<PreparedVertex> vertices, RigidBatch rigid) {
             // Selection batches are evictable.  An identity hash does not retain the batch and may be reused for a
             // different selection later, which would make this cache return an unrelated VBO with valid-looking
             // counts.  Keep the ordinary GPU path on the same stable geometry identity used by instancing/MDI.
-            GpuMeshKey key = new GpuMeshKey(GpuMeshKind.TEXTURED, batch.stableKey(), batch.geometryKey(), null,
-                    vertices.size(), drawMode, packedLight, packedOverlay, red, green, blue, alpha,
-                    uvTransform, smoothing);
+            // A resource pack may replace the rigid shader with one using gl_VertexID.
+            // Never reuse an indexed draw for a program that observes corner IDs.
+            boolean indexRigid = rigid != null && HbmIrisExtendedShaderAccess.supportsIndexedQuadVertexReuse(
+                    HbmOptimizedRenderShaders.rigidItemShader());
+            GpuMeshKey key = new GpuMeshKey(indexRigid ? GpuMeshKind.INDEXED_RIGID : GpuMeshKind.TEXTURED,
+                    batch.stableKey(), batch.geometryKey(), null, vertices.size(), drawMode,
+                    packedLight, packedOverlay, red, green, blue, alpha, uvTransform, smoothing);
             if (failedKeys.contains(key)) {
                 throw new IllegalStateException("GPU mesh upload previously failed for " + key);
             }
@@ -7476,8 +7601,10 @@ public final class LegacyWavefrontModel {
                 }
                 gpuUploadAttempts.incrementAndGet();
                 try {
-                    GpuMesh created = uploadMesh(drawMode, packedLight, packedOverlay, red, green, blue, alpha,
-                            smoothing, uvTransform, vertices);
+                    GpuMesh created = rigid == null
+                            ? uploadMesh(drawMode, packedLight, packedOverlay, red, green, blue, alpha,
+                                    smoothing, uvTransform, vertices)
+                            : uploadRigidItem(rigid, indexRigid);
                     meshes.put(key, created);
                     gpuBufferBytes.addAndGet(created.byteSize());
                     return created;
@@ -7684,6 +7811,23 @@ public final class LegacyWavefrontModel {
                     .endVertex();
         }
 
+        private GpuMesh uploadRigidItem(RigidBatch rigid, boolean indexed) {
+            if (!canAttemptGpuMeshUpload()) throw new GpuMeshTemporarilyUnavailableException("No item GL context");
+            int stride = DefaultVertexFormat.NEW_ENTITY.getVertexSize();
+            int bytes = Math.multiplyExact(rigid.batch.vertexCount(), stride);
+            // BufferBuilder(1.20.1) allocates six bytes per constructor unit.
+            BufferBuilder builder = gpuUploadBuilderFor((bytes + stride) / 6);
+            builder.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.NEW_ENTITY);
+            for (int i = 0; i < rigid.groups.size(); i++) {
+                // UV1.x stores the joint. The real light and overlay are uniforms, so moving
+                // between light levels never invalidates a weapon's geometry.
+                // Bulk packing also zeroes NEW_ENTITY's padding before exact comparison.
+                emitPreparedVerticesBulk(rigid.groups.get(i).triangleVertices(), builder, IDENTITY_POSITION,
+                        IDENTITY_NORMAL, 0, i, 255, 255, 255, 255, false, true, UvTransform.DEFAULT);
+            }
+            return uploadVertexBuffer(builder.end(), bytes, "rigid item", indexed, builder);
+        }
+
         private GpuMesh uploadMesh(VertexFormat.Mode drawMode, int packedLight, int packedOverlay, int red, int green,
                 int blue, int alpha, boolean smoothing, UvTransform uvTransform, List<PreparedVertex> vertices) {
             if (!canAttemptGpuMeshUpload()) {
@@ -7734,22 +7878,28 @@ public final class LegacyWavefrontModel {
         }
 
         private static GpuMesh uploadVertexBuffer(BufferBuilder.RenderedBuffer renderedBuffer, long byteSize,
-                String context, boolean indexGuiCorners) {
+                String context, boolean indexCorners) {
+            return uploadVertexBuffer(renderedBuffer, byteSize, context, indexCorners, null);
+        }
+
+        private static GpuMesh uploadVertexBuffer(BufferBuilder.RenderedBuffer renderedBuffer, long byteSize,
+                String context, boolean indexCorners, BufferBuilder rigidBuilder) {
             GlObjectDeleteGuard guard = GlObjectDeleteGuard.snapshot();
             VertexBuffer vertexBuffer = null;
             boolean renderedBufferHandedOff = false;
             boolean meshCreated = false;
             Throwable uploadFailure = null;
             try {
-                vertexBuffer = indexGuiCorners ? new GuiIndexedVertexBuffer() : new VertexBuffer(VertexBuffer.Usage.STATIC);
+                vertexBuffer = indexCorners ? new IndexedItemVertexBuffer() : new VertexBuffer(VertexBuffer.Usage.STATIC);
                 vertexBuffer.bind();
                 // VertexBuffer.upload releases RenderedBuffer in its own finally block on 1.20.1.
                 renderedBufferHandedOff = true;
-                vertexBuffer.upload(renderedBuffer);
+                if (vertexBuffer instanceof IndexedItemVertexBuffer item) item.uploadIndexed(renderedBuffer, rigidBuilder);
+                else vertexBuffer.upload(renderedBuffer);
                 int arrayObjectId = GL11.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING);
                 int vertexBufferId = GL11.glGetInteger(GL15.GL_ARRAY_BUFFER_BINDING);
-                int indexBufferId = vertexBuffer instanceof GuiIndexedVertexBuffer gui ? gui.guiIndexBufferId : 0;
-                long uploadedBytes = vertexBuffer instanceof GuiIndexedVertexBuffer gui ? gui.uploadedByteSize : byteSize;
+                int indexBufferId = vertexBuffer instanceof IndexedItemVertexBuffer item ? item.itemIndexBufferId : 0;
+                long uploadedBytes = vertexBuffer instanceof IndexedItemVertexBuffer item ? item.uploadedByteSize : byteSize;
                 GpuMesh mesh = new GpuMesh(vertexBuffer, uploadedBytes, arrayObjectId, vertexBufferId, indexBufferId,
                         new AtomicBoolean());
                 meshCreated = true;
@@ -7778,19 +7928,41 @@ public final class LegacyWavefrontModel {
             }
         }
 
+        private boolean drawRigidItem(RigidBatch rigid, PoseStack pose, int light, int overlay) {
+            try {
+                ShaderInstance shader = HbmOptimizedRenderShaders.rigidItemShader();
+                GpuMesh mesh = meshFor(rigid.batch, VertexFormat.Mode.TRIANGLES, 0, 0, 255, 255, 255, 255,
+                        true, UvTransform.DEFAULT, rigid.batch.triangleVertices(), rigid);
+                shader.safeGetUniform("Joints").set(rigid.palette);
+                shader.safeGetUniform("ItemPose").set(pose.last().pose());
+                shader.safeGetUniform("ItemNormal").set(pose.last().normal());
+                shader.safeGetUniform("ItemLight").set(light & 65535, light >>> 16, overlay & 65535, overlay >>> 16);
+                drawMesh(mesh, LegacyTexturedRenderMode.CUTOUT_NO_CULL.renderType(rigid.texture,
+                        VertexFormat.Mode.TRIANGLES), RenderSystem.getModelViewMatrix(), shader);
+                return true;
+            } catch (RuntimeException error) {
+                HbmNtm.LOGGER.warn("Falling back to buffered OBJ groups for {}", rigid.texture, error);
+                return false;
+            }
+        }
+
         private void drawMesh(GpuMesh mesh, RenderType renderType, PoseStack poseStack) {
+            drawMesh(mesh, renderType, poseStack.last().pose(), null);
+        }
+
+        private void drawMesh(GpuMesh mesh, RenderType renderType, Matrix4f view, ShaderInstance override) {
             OptimizedDrawStateGuard stateGuard = OptimizedDrawStateGuard.snapshot(this, false);
             boolean renderStateSet = false;
             try {
                 renderType.setupRenderState();
                 renderStateSet = true;
                 HbmRenderFrameLight.ensureLightTextureUpdated();
-                ShaderInstance shader = RenderSystem.getShader();
+                ShaderInstance shader = override == null ? RenderSystem.getShader() : override;
                 if (shader == null) {
                     throw new IllegalStateException("No shader bound for legacy OBJ GPU mesh");
                 }
                 mesh.vertexBuffer().bind();
-                mesh.vertexBuffer().drawWithShader(poseStack.last().pose(), RenderSystem.getProjectionMatrix(), shader);
+                mesh.vertexBuffer().drawWithShader(view, RenderSystem.getProjectionMatrix(), shader);
             } finally {
                 try {
                     VertexBuffer.unbind();
@@ -9965,6 +10137,44 @@ public final class LegacyWavefrontModel {
             mdiCoreMultiDrawElementsIndirectSupported = false;
             mdiArbMultiDrawElementsIndirectSupported = false;
             mdiCommandMemoryBarrierSupported = false;
+        }
+
+        private boolean drawParticleInstances(PreparedBatch source, boolean smoothing, ResourceLocation texture,
+                MultiBufferSource.BufferSource buffer, List<? extends ParticleInstance> instances) {
+            // The same scratch space used by immediate ordered runs. Nothing from this
+            // invocation is retained in the block-entity queue or a later camera pass.
+            InstancedBatch batch = orderedInstanceBatch;
+            if (batch.mesh() != null) return false;
+            InstancedInstanceArena arena = orderedInstanceArena;
+            try {
+                InstancedMesh mesh = instancedMeshFor(source, VertexFormat.Mode.TRIANGLES,
+                        smoothing, GpuMeshKind.TEXTURED, null, source.triangleVertices());
+                batch.prepare(mesh, texture, LegacyTexturedRenderMode.CUTOUT_NO_CULL);
+                for (int i = 0; i < instances.size(); i++) {
+                    ParticleInstance instance = instances.get(i);
+                    int rgb = instance.particleTint();
+                    int light = instance.particleLight();
+                    batch.addInstance(arena.add(instance.particlePose(), buffer, light, OverlayTexture.NO_OVERLAY,
+                            rgb >> 16 & 255, rgb >> 8 & 255, rgb & 255, 255, UvTransform.DEFAULT, 1,
+                            LegacyRenderLighting.SlicedLightProbe.uniform(light), false));
+                }
+                // Engine rotation is outside each camera-relative pose. Fold it into
+                // projection once for the entire run, preserving local normal lighting.
+                Matrix4f projection = new Matrix4f(RenderSystem.getProjectionMatrix()).mul(RenderSystem.getModelViewMatrix());
+                return drawInstancedBatch(batch, projection);
+            } catch (InstancedBatchDrawException error) {
+                // Never re-emit an already submitted slice on drivers with small instance limits.
+                drawInstancedCpuFallback(batch, RenderBackendFallbackReason.INSTANCING_DRAW_FAILED,
+                        error.fallbackStartIndex());
+                buffer.endBatch(batch.renderMode().renderType(texture, VertexFormat.Mode.TRIANGLES));
+                return true;
+            } catch (RuntimeException error) {
+                HbmNtm.LOGGER.debug("Could not prepare particle instances for {}", texture, error);
+                return false;
+            } finally {
+                batch.reset();
+                arena.release();
+            }
         }
 
         private boolean drawInstancedBatch(InstancedBatch batch, Matrix4f projectionMatrix) {
@@ -14251,7 +14461,8 @@ public final class LegacyWavefrontModel {
     private enum GpuMeshKind {
         TEXTURED,
         SPRITE,
-        UNTEXTURED
+        UNTEXTURED,
+        INDEXED_RIGID
     }
 
     private static final class GlObjectDeleteGuard {
@@ -15766,6 +15977,10 @@ public final class LegacyWavefrontModel {
         }
 
         private static IndexedInstancedGeometry compact(ByteBuffer corners, boolean quads, int stride) {
+            return compact(corners, quads, stride, false);
+        }
+
+        private static IndexedInstancedGeometry compact(ByteBuffer corners, boolean quads, int stride, boolean allowShort) {
             int cornerCount = corners.remaining() / stride;
             int indexCount = quads ? Math.multiplyExact(cornerCount / 4, 6) : cornerCount;
             int tableSize = 1;
@@ -15803,17 +16018,20 @@ public final class LegacyWavefrontModel {
                     MemoryUtil.memCopy(MemoryUtil.memAddress(corners), MemoryUtil.memAddress(vertices),
                             vertices.remaining());
                 }
-                indices = MemoryUtil.memAlloc(Math.multiplyExact(indexCount, Integer.BYTES))
+                // The largest referenced vertex determines the index width, not the
+                // triangle count. Leave 0xffff unused and preserve uint32 for MDI.
+                boolean shortIndices = allowShort && !quads && uniqueCount <= 0xffff;
+                indices = MemoryUtil.memAlloc(Math.multiplyExact(indexCount, shortIndices ? Short.BYTES : Integer.BYTES))
                         .order(ByteOrder.nativeOrder());
                 if (quads) {
                     for (int i = 0; i + 3 < cornerCount; i += 4) {
                         indices.putInt(remap[i]).putInt(remap[i + 1]).putInt(remap[i + 2]);
                         indices.putInt(remap[i + 2]).putInt(remap[i + 3]).putInt(remap[i]);
                     }
+                } else if (shortIndices) {
+                    for (int sharedIndex : remap) indices.putShort((short) sharedIndex);
                 } else {
-                    for (int sharedIndex : remap) {
-                        indices.putInt(sharedIndex);
-                    }
+                    for (int sharedIndex : remap) indices.putInt(sharedIndex);
                 }
                 indices.flip();
                 IndexedInstancedGeometry geometry = new IndexedInstancedGeometry(vertices, indices);
@@ -16114,6 +16332,7 @@ public final class LegacyWavefrontModel {
         private int generation = Integer.MIN_VALUE;
         private List<Group> groups = List.of();
         private PreparedBatch batch;
+        private PreparedBatch particleTriangles;
         private LegacyWavefrontModel warningModel;
         private int warningGeneration = Integer.MIN_VALUE;
 
@@ -16127,6 +16346,7 @@ public final class LegacyWavefrontModel {
 
         private List<Group> groups(LegacyWavefrontModel model) {
             if (this.model != model || generation != model.selectionGeneration) {
+                particleTriangles = null;
                 SelectionCacheKey key = new SelectionCacheKey(mode, normalizedNames);
                 groups = model.createSelectedGroups(key);
                 CACHE_METRICS.recordSelectionHandleRefresh();
@@ -16151,6 +16371,21 @@ public final class LegacyWavefrontModel {
         private PreparedBatch batch(LegacyWavefrontModel model) {
             groups(model);
             return batch;
+        }
+
+        private PreparedBatch particleTriangles(LegacyWavefrontModel model) {
+            PreparedBatch source = batch(model);
+            if (source.quadVertices().isEmpty()) return source;
+            if (particleTriangles == null) {
+                List<PreparedVertex> vertices = new ArrayList<>(source.vertexCount());
+                for (var triangle : orderedTriangles(source)) {
+                    vertices.add(triangle.v0);
+                    vertices.add(triangle.v1);
+                    vertices.add(triangle.v2);
+                }
+                particleTriangles = PreparedBatch.of(source.stableKey() + "|particles", List.of(), vertices);
+            }
+            return particleTriangles;
         }
 
         private void warnMissingNamedGroups(LegacyWavefrontModel model) {

@@ -189,8 +189,8 @@ public final class LegacySednaMagazineConfigs {
             "gun_amat_subtlety", "XFactory50", 0, 7, BMG50));
     public static final SednaMagazineConfig GUN_AMAT_PENANCE = register(full("gun_amat_penance.receiver0",
             "gun_amat_penance", "XFactory50", 0, 7, append(BMG50, "bmg50_black")));
-    public static final SednaMagazineConfig GUN_M2 = register(belt("gun_m2.receiver0", "gun_m2",
-            "XFactory50", BMG50_BELT, ".50 BMG inventory belt."));
+    public static final SednaMagazineConfig GUN_M2 = register(full("gun_m2.receiver0", "gun_m2",
+            "XFactory50", 0, 200, BMG50_BELT));
 
     public static final SednaMagazineConfig GUN_BOLTER = register(full("gun_bolter.receiver0", "gun_bolter",
             "XFactory75Bolt", 0, 30, B75));
@@ -355,27 +355,27 @@ public final class LegacySednaMagazineConfigs {
                 owners("gun_drill"), 3, 1, true,
                 "WeaponModCanisters triples liquid/electric engine capacity."));
 
-        registerCaliber("caliber_p9_henry", owners("gun_henry"), 28, 10.0F, P9);
+        registerCaliber("caliber_p9_henry", owners("gun_henry"), 28, 20.0F, P9);
         registerCaliber("caliber_p9_star_f", owners("gun_star_f"), 12, 15.0F, P9);
         registerCaliber("caliber_p9_star_f_akimbo", owners("gun_star_f_akimbo"), 12, 15.0F, P9);
-        registerCaliber("caliber_p45_henry", owners("gun_henry"), 28, 10.0F, P45);
-        registerCaliber("caliber_p45_greasegun", owners("gun_greasegun"), 24, 3.0F, P45);
-        registerCaliber("caliber_p45_uzi", owners("gun_uzi"), 24, 3.0F, P45);
-        registerCaliber("caliber_p45_uzi_akimbo", owners("gun_uzi_akimbo"), 24, 3.0F, P45);
+        registerCaliber("caliber_p45_henry", owners("gun_henry"), 28, 20.0F, P45);
+        registerCaliber("caliber_p45_greasegun", owners("gun_greasegun"), 24, 7.0F, P45);
+        registerCaliber("caliber_p45_uzi", owners("gun_uzi"), 24, 9.0F, P45);
+        registerCaliber("caliber_p45_uzi_akimbo", owners("gun_uzi_akimbo"), 24, 8.0F, P45);
         registerCaliber("caliber_p45_lag", owners("gun_lag"), 15, 25.0F, P45);
-        registerCaliber("caliber_p22_henry", owners("gun_henry"), 28, 10.0F, P22);
-        registerCaliber("caliber_p22_uzi", owners("gun_uzi"), 40, 3.0F, P22);
-        registerCaliber("caliber_p22_uzi_akimbo", owners("gun_uzi_akimbo"), 40, 3.0F, P22);
-        registerCaliber("caliber_m357_henry", owners("gun_henry"), 20, 10.0F, M357_CALIBER);
+        registerCaliber("caliber_p22_henry", owners("gun_henry"), 28, 20.0F, P22);
+        registerCaliber("caliber_p22_uzi", owners("gun_uzi"), 40, 9.0F, P22);
+        registerCaliber("caliber_p22_uzi_akimbo", owners("gun_uzi_akimbo"), 40, 8.0F, P22);
+        registerCaliber("caliber_m357_henry", owners("gun_henry"), 20, 20.0F, M357_CALIBER);
         registerCaliber("caliber_m357_lag", owners("gun_lag"), 15, 25.0F, M357_CALIBER);
         registerCaliber("caliber_m44_lag", owners("gun_lag"), 13, 25.0F, M44_CALIBER);
-        registerCaliber("caliber_r556_henry", owners("gun_henry"), 10, 10.0F, R556);
-        registerCaliber("caliber_r556_carbine", owners("gun_carbine"), 20, 15.0F, R556);
-        registerCaliber("caliber_r556_miniguns", owners("gun_minigun", "gun_minigun_dual"), 0, 6.0F, R556);
-        registerCaliber("caliber_r762_henry", owners("gun_henry"), 8, 10.0F, R762);
-        registerCaliber("caliber_r762_g3", owners("gun_g3"), 24, 5.0F, R762);
-        registerCaliber("caliber_bmg50_henry", owners("gun_henry"), 5, 10.0F, BMG50_BELT);
-        registerCaliber("caliber_bmg50_miniguns", owners("gun_minigun", "gun_minigun_dual"), 0, 6.0F,
+        registerCaliber("caliber_r556_henry", owners("gun_henry"), 10, 20.0F, R556);
+        registerCaliber("caliber_r556_carbine", owners("gun_carbine"), 20, 17.0F, R556);
+        registerCaliber("caliber_r556_miniguns", owners("gun_minigun", "gun_minigun_dual"), 0, 12.0F, R556);
+        registerCaliber("caliber_r762_henry", owners("gun_henry"), 8, 20.0F, R762);
+        registerCaliber("caliber_r762_g3", owners("gun_g3"), 24, 8.0F, R762);
+        registerCaliber("caliber_bmg50_henry", owners("gun_henry"), 5, 20.0F, BMG50_BELT);
+        registerCaliber("caliber_bmg50_miniguns", owners("gun_minigun", "gun_minigun_dual"), 0, 12.0F,
                 BMG50_BELT);
     }
 

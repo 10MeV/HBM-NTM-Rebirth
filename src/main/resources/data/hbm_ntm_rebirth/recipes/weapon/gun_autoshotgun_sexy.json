@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "C": {
+      "item": "hbm_ntm_rebirth:weapon_mod_special_choke"
+    },
+    "D": {
+      "item": "hbm_ntm_rebirth:weapon_mod_special_stack_mag"
+    },
+    "G": {
+      "item": "hbm_ntm_rebirth:gun_autoshotgun"
+    },
+    "M": {
+      "tag": "forge:gun_mechanisms/saturnite"
+    },
+    "S": {
+      "tag": "forge:ingots/starmetal"
+    }
+  },
+  "pattern": [
+    "SMS",
+    "CGD",
+    "SMS"
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:gun_autoshotgun_sexy"
+  },
+  "show_notification": true
+}

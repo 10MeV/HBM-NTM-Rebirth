@@ -1,5 +1,7 @@
 package com.hbm.ntm.recipe;
 
+import net.minecraftforge.common.crafting.conditions.ICondition;
+
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonSyntaxException;
@@ -150,6 +152,11 @@ public class SolderingStationRecipe implements Recipe<Container>, com.hbm.ntm.cl
     public static class Serializer implements RecipeSerializer<SolderingStationRecipe> {
         @Override
         public SolderingStationRecipe fromJson(ResourceLocation id, JsonObject json) {
+            return fromJson(id, json, null);
+        }
+
+        @Override
+        public SolderingStationRecipe fromJson(ResourceLocation id, JsonObject json, @Nullable ICondition.IContext context) {
             List<HbmIngredient> toppings = readIngredients(GsonHelper.getAsJsonArray(json, "toppings"),
                     "toppings");
             List<HbmIngredient> pcb = readIngredients(GsonHelper.getAsJsonArray(json, "pcb"), "pcb");
@@ -157,7 +164,7 @@ public class SolderingStationRecipe implements Recipe<Container>, com.hbm.ntm.cl
             Optional<HbmFluidStack> fluid = json.has("fluid")
                     ? Optional.of(readFluidStack(GsonHelper.getAsJsonObject(json, "fluid")))
                     : Optional.empty();
-            ItemStack output = HbmItemOutput.fromJson(GsonHelper.getAsJsonObject(json, "output"))
+            ItemStack output = HbmItemOutput.fromJson(GsonHelper.getAsJsonObject(json, "output"), context)
                     .representativeStack();
             int duration = GsonHelper.getAsInt(json, "duration");
             long consumption = GsonHelper.getAsLong(json, "consumption");

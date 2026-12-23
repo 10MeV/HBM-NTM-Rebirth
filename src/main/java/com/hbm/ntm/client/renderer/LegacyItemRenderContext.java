@@ -2,6 +2,7 @@ package com.hbm.ntm.client.renderer;
 
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.LivingEntity;
 
 /**
  * Carries the active BEWLR display context into the shared OBJ backend.
@@ -13,12 +14,27 @@ import net.minecraft.world.entity.HumanoidArm;
 public final class LegacyItemRenderContext {
     private static final ThreadLocal<ItemDisplayContext> CURRENT = new ThreadLocal<>();
     private static final ThreadLocal<HumanoidArm> MAIN_ARM = new ThreadLocal<>();
+    private static final ThreadLocal<LivingEntity> HOLDER = new ThreadLocal<>();
 
     /** Entity ownership is absent from BEWLR's signature; held-item callers supply this narrow scope. */
     public static MainArmScope withMainArm(HumanoidArm mainArm) {
+        return withMainArm(mainArm, null);
+    }
+
+    static MainArmScope withHolder(LivingEntity holder) {
+        return withMainArm(holder.getMainArm(), holder);
+    }
+
+    static LivingEntity holder() {
+        return HOLDER.get();
+    }
+
+    private static MainArmScope withMainArm(HumanoidArm mainArm, LivingEntity holder) {
         HumanoidArm previous = MAIN_ARM.get();
+        LivingEntity previousHolder = HOLDER.get();
         MAIN_ARM.set(mainArm);
-        return new MainArmScope(previous);
+        HOLDER.set(holder);
+        return new MainArmScope(previous, previousHolder);
     }
 
     public static boolean mirroredMainArm() {
@@ -32,15 +48,19 @@ public final class LegacyItemRenderContext {
 
     public static final class MainArmScope implements AutoCloseable {
         private final HumanoidArm previous;
+        private final LivingEntity previousHolder;
 
-        private MainArmScope(HumanoidArm previous) {
+        private MainArmScope(HumanoidArm previous, LivingEntity previousHolder) {
             this.previous = previous;
+            this.previousHolder = previousHolder;
         }
 
         @Override
         public void close() {
             if (previous == null) MAIN_ARM.remove();
             else MAIN_ARM.set(previous);
+            if (previousHolder == null) HOLDER.remove();
+            else HOLDER.set(previousHolder);
         }
     }
 

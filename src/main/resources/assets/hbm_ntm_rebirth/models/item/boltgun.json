@@ -1,6 +1,6 @@
 {
-  "parent": "minecraft:item/generated",
+  "parent": "minecraft:builtin/entity",
   "textures": {
-    "layer0": "hbm_ntm_rebirth:item/boltgun"
+    "particle": "hbm_ntm_rebirth:item/boltgun"
   }
 }

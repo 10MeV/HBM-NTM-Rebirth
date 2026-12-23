@@ -35,8 +35,10 @@ public class LegacyToxicGasBlock extends BlockGasBase {
 
     @Override
     public boolean skipRendering(BlockState state, BlockState adjacentState, Direction direction) {
-        // Legacy chlorine renders against non-opaque neighbours, including itself.
-        return kind != Kind.CHLORINE && super.skipRendering(state, adjacentState, direction);
+        // Do not emit the internal faces of a chlorine volume.  The block model is
+        // rendered in the solid pass, so keeping those faces would create visible
+        // seams and a false x-ray/see-through effect in stacked gas blocks.
+        return super.skipRendering(state, adjacentState, direction);
     }
 
     @Override

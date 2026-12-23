@@ -658,6 +658,55 @@ public final class SteamPowerIoGameTests {
     }
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "zirnoxFoundation")
+    public static void zirnoxUpdatedContainerLayoutPreservesOldItemsAndRejectsWaterShift(GameTestHelper helper) {
+        var player = FakePlayerFactory.getMinecraft(helper.getLevel());
+        var pos = helper.absolutePos(new BlockPos(0, 5, 0));
+        var state = ModBlocks.REACTOR_ZIRNOX.get().defaultBlockState();
+        var oldHost = new ZirnoxReactorBlockEntity(pos, state);
+        var water = new ItemStack(Items.WATER_BUCKET);
+        water.getOrCreateTag().putString("layout", "water-input");
+        var output = new ItemStack(Items.BUCKET, 3);
+        output.getOrCreateTag().putString("layout", "co2-output");
+        oldHost.getItems().setStackInSlot(25, water.copy());
+        oldHost.getItems().setStackInSlot(26, output.copy());
+        oldHost.getItems().setStackInSlot(27, new ItemStack(Items.BUCKET, 2));
+        var oldTag = oldHost.saveWithFullMetadata();
+        oldTag.remove("containerLayout");
+        var host = new ZirnoxReactorBlockEntity(pos, state);
+        host.load(oldTag);
+        check(ItemStack.matches(output, host.getItems().getStackInSlot(25)), "old CO2 output remaps with count and NBT");
+        check(ItemStack.matches(water, host.getItems().getStackInSlot(26)), "old water input retained for recovery");
+        var reloaded = new ZirnoxReactorBlockEntity(pos, state);
+        reloaded.load(host.saveWithFullMetadata());
+        check(ItemStack.matches(output, reloaded.getItems().getStackInSlot(25)), "new layout does not remap twice");
+        player.getInventory().clearContent();
+        try {
+            var menu = (com.hbm.ntm.menu.ZirnoxReactorMenu) reloaded.createMenu(1, player.getInventory(), player);
+            equal(62, menu.slots.size(), "26 machine slots plus player inventory");
+            check(reloaded.getItems().getStackInSlot(26).isEmpty() && reloaded.getItems().getStackInSlot(27).isEmpty(),
+                    "retired container slots cleared after recovery");
+            equal(1, player.getInventory().countItem(Items.WATER_BUCKET), "water input returned once");
+            equal(2, player.getInventory().countItem(Items.BUCKET), "water output returned once");
+            check(ItemStack.matches(output, menu.getSlot(25).getItem()), "CO2 return stays in visible output");
+            check(!menu.getSlot(25).mayPlace(water), "CO2 output is take-only");
+            player.getInventory().clearContent();
+            player.getInventory().setItem(9, water.copy());
+            check(menu.quickMoveStack(player, 26).isEmpty(), "water bucket Shift no longer targets machine");
+            check(ItemStack.matches(water, player.getInventory().getItem(9)), "rejected Shift preserves bucket NBT");
+            var rod = new ItemStack(ModItems.ZIRNOX_ROD_ITEMS.get(0).get());
+            player.getInventory().setItem(9, rod.copy());
+            menu.quickMoveStack(player, 26);
+            check(ItemStack.matches(rod, reloaded.getItems().getStackInSlot(23)), "rod Shift still fills last rod slot first");
+            menu.quickMoveStack(player, 25);
+            check(reloaded.getItems().getStackInSlot(25).isEmpty(), "CO2 output Shift returns to player inventory");
+            equal(3, player.getInventory().countItem(Items.BUCKET), "all CO2 return containers recovered");
+        } finally {
+            player.getInventory().clearContent();
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "zirnoxFoundation")
     public static void zirnoxFoundationDisconnectsPortsButKeepsContainerSlots(GameTestHelper helper) {
         var level = helper.getLevel();
         var data = (ServerLevelData) level.getLevelData();
@@ -718,17 +767,18 @@ public final class SteamPowerIoGameTests {
                     .findFirst().orElseThrow();
             host.getItems().setStackInSlot(24, gas.copyFullContainer());
             host.getItems().setStackInSlot(25, new ItemStack(Items.WATER_BUCKET));
-            host.getItems().setStackInSlot(26, new ItemStack(Items.STONE));
+            host.getItems().setStackInSlot(26, new ItemStack(Items.WATER_BUCKET));
             data.setGameTime(first + 181);
             ZirnoxReactorBlockEntity.serverTick(level, pos, host.getBlockState(), host);
             equal(0, host.getCarbonDioxideTank().getFill(), "blocked CO2 return forbids debit");
-            equal(1017, host.getWaterTank().getFill(), "independent water slot while tilted");
-            check(host.getItems().getStackInSlot(27).is(Items.BUCKET), "water bucket returned");
-            host.getItems().setStackInSlot(26, ItemStack.EMPTY);
+            equal(17, host.getWaterTank().getFill(), "water supplied through ports only");
+            check(host.getItems().getStackInSlot(25).is(Items.WATER_BUCKET), "CO2 output does not consume water bucket");
+            check(host.getItems().getStackInSlot(26).is(Items.WATER_BUCKET), "unused backing slot is not processed");
+            host.getItems().setStackInSlot(25, ItemStack.EMPTY);
             data.setGameTime(first + 182);
             ZirnoxReactorBlockEntity.serverTick(level, pos, host.getBlockState(), host);
             equal(gas.content(), host.getCarbonDioxideTank().getFill(), "CO2 slot while tilted");
-            check(host.getItems().getStackInSlot(26).is(gas.emptyContainer().getItem()), "CO2 container returned");
+            check(host.getItems().getStackInSlot(25).is(gas.emptyContainer().getItem()), "CO2 container returned");
 
             level.setBlock(host.getFloorPosFromIndex(1), Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
             for (int i = 10; i <= 18; i++) {
@@ -3001,9 +3051,9 @@ public final class SteamPowerIoGameTests {
         var level=helper.getLevel();var player=FakePlayerFactory.getMinecraft(level);int index=0;var failures=new ArrayList<String>();
         for(var block:List.of(ModBlocks.REACTOR_ZIRNOX.get(),ModBlocks.WATZ.get(),ModBlocks.ICF.get())){
             var pos=helper.absolutePos(new BlockPos(96800+index++*64,200,110000));level.getChunkAt(pos);level.setBlock(pos,block.defaultBlockState(),Block.UPDATE_ALL);var host=level.getBlockEntity(pos);boolean zirnox=host instanceof ZirnoxReactorBlockEntity,watz=host instanceof WatzReactorBlockEntity;
-            var items=zirnox?((ZirnoxReactorBlockEntity)host).getItems():watz?((WatzReactorBlockEntity)host).getItems():((ICFReactorBlockEntity)host).getItems();var menu=((net.minecraft.world.MenuProvider)host).createMenu(1,player.getInventory(),player);int count=items.getSlots();var marker=new ItemStack(Items.DIRT,7);marker.getOrCreateTag().putString("reactor_menu","exact");
+            var items=zirnox?((ZirnoxReactorBlockEntity)host).getItems():watz?((WatzReactorBlockEntity)host).getItems():((ICFReactorBlockEntity)host).getItems();var menu=((net.minecraft.world.MenuProvider)host).createMenu(1,player.getInventory(),player);int count=menu.slots.size()-36;var marker=new ItemStack(Items.DIRT,7);marker.getOrCreateTag().putString("reactor_menu","exact");
             try{
-                for(int slot=0;slot<count;slot++){boolean takeOnly=zirnox?(slot==25||slot==27):!watz&&slot>=6&&slot<11;boolean accepts=!takeOnly&&!watz;check(menu.slots.get(slot).mayPlace(marker)==accepts,"source reactor manual-slot filter");if(accepts){menu.setCarried(marker.copy());menu.clicked(slot,0,ClickType.PICKUP,player);check(ItemStack.matches(marker,menu.slots.get(slot).getItem()),"source ordinary GUI manual credit exact");menu.clicked(slot,0,ClickType.PICKUP,player);check(ItemStack.matches(marker,menu.getCarried()),"source manual retrieval exact NBT");menu.setCarried(ItemStack.EMPTY);}}
+                for(int slot=0;slot<count;slot++){boolean takeOnly=zirnox?slot==25:!watz&&slot>=6&&slot<11;boolean accepts=!takeOnly&&!watz;check(menu.slots.get(slot).mayPlace(marker)==accepts,"source reactor manual-slot filter");if(accepts){menu.setCarried(marker.copy());menu.clicked(slot,0,ClickType.PICKUP,player);check(ItemStack.matches(marker,menu.slots.get(slot).getItem()),"source ordinary GUI manual credit exact");menu.clicked(slot,0,ClickType.PICKUP,player);check(ItemStack.matches(marker,menu.getCarried()),"source manual retrieval exact NBT");menu.setCarried(ItemStack.EMPTY);}}
                 if(zirnox){var rod=new ItemStack(ModItems.ZIRNOX_ROD_ITEMS.get(0).get());player.getInventory().clearContent();player.getInventory().setItem(9,rod.copy());menu.quickMoveStack(player,count);if(!ItemStack.matches(rod,items.getStackInSlot(23))||!items.getStackInSlot(0).isEmpty())failures.add("Zirnox rod source reverse Shift must fill23 first");}
                 else if(watz){var fuel=new ItemStack(ModItems.WATZ_PELLET_ITEMS.get(0).get());assertShift(player,menu,count,items,fuel,0);check(!menu.slots.get(1).mayPlace(marker),"Watz SlotNonRetarded enforces pellet filter");var control=new CompoundTag();control.putBoolean("lock",true);((WatzReactorBlockEntity)host).receiveControl(player,control);check(menu.slots.get(0).mayPlace(fuel)&&!menu.slots.get(1).mayPlace(fuel),"source lock preserves exact occupied fuel type and rejects locked-empty lanes");((WatzReactorBlockEntity)host).receiveControl(player,control);check(menu.slots.get(1).mayPlace(fuel),"unlock reopens empty pellet lane");}
                 else {items.setStackInSlot(5,marker.copyWithCount(63));player.getInventory().clearContent();player.getInventory().setItem(9,marker.copy());menu.quickMoveStack(player,count);if(items.getStackInSlot(5).getCount()!=64||player.getInventory().getItem(9).getCount()!=6||!items.getStackInSlot(0).isEmpty())failures.add("ICF source first successful partial active range stops before reserve");}

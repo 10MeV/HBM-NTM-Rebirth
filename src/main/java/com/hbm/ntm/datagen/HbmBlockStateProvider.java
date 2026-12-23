@@ -66,6 +66,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.state.properties.SlabType;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraftforge.client.model.generators.ConfiguredModel;
 import net.minecraftforge.client.model.generators.BlockStateProvider;
 import net.minecraftforge.client.model.generators.ModelFile;
@@ -213,15 +214,15 @@ public class HbmBlockStateProvider extends BlockStateProvider {
         poweredRedCableWithItem(ModBlocks.CABLE_SWITCH, "cable_switch_off", "cable_switch_on");
         poweredRedCableWithItem(ModBlocks.CABLE_DETECTOR, "cable_detector_off", "cable_detector_on");
         cableDiodeWithItem();
-        pylonWithItemRenderer(ModBlocks.RED_CONNECTOR, "network/connector");
-        pylonWithItemRenderer(ModBlocks.RED_CONNECTOR_SUPER, "network/connector_super");
+        pylonWithItemRenderer(ModBlocks.RED_CONNECTOR);
+        pylonWithItemRenderer(ModBlocks.RED_CONNECTOR_SUPER);
         smallPylonWithItemRenderer();
-        pylonWithItemRenderer(ModBlocks.RED_PYLON_MEDIUM_WOOD, "network/pylon_medium");
-        pylonWithItemRenderer(ModBlocks.RED_PYLON_MEDIUM_WOOD_TRANSFORMER, "network/pylon_medium");
-        pylonWithItemRenderer(ModBlocks.RED_PYLON_MEDIUM_STEEL, "network/pylon_medium_steel");
-        pylonWithItemRenderer(ModBlocks.RED_PYLON_MEDIUM_STEEL_TRANSFORMER, "network/pylon_medium_steel");
-        pylonWithItemRenderer(ModBlocks.RED_PYLON_LARGE, "network/pylon_large");
-        pylonWithItemRenderer(ModBlocks.SUBSTATION, "network/substation");
+        pylonWithItemRenderer(ModBlocks.RED_PYLON_MEDIUM_WOOD);
+        pylonWithItemRenderer(ModBlocks.RED_PYLON_MEDIUM_WOOD_TRANSFORMER);
+        pylonWithItemRenderer(ModBlocks.RED_PYLON_MEDIUM_STEEL);
+        pylonWithItemRenderer(ModBlocks.RED_PYLON_MEDIUM_STEEL_TRANSFORMER);
+        pylonWithItemRenderer(ModBlocks.RED_PYLON_LARGE);
+        pylonWithItemRenderer(ModBlocks.SUBSTATION);
         fluidPipeWithItem();
         fluidDuctBoxWithItem(ModBlocks.FLUID_DUCT_BOX);
         fluidDuctGaugeWithItem();
@@ -611,7 +612,9 @@ public class HbmBlockStateProvider extends BlockStateProvider {
         simpleCubeWithItem(ModBlocks.GAS_MONOXIDE, "gas_monoxide");
         simpleCubeWithItem(ModBlocks.GAS_ASBESTOS, "gas_asbestos");
         simpleCubeWithItem(ModBlocks.GAS_COAL, "gas_coal");
-        translucentCubeWithItem(ModBlocks.CHLORINE_GAS, "chlorine_gas");
+        // Chlorine gas uses an opaque block pass in-world.  Its old translucent
+        // cube made every gas cell act like an x-ray window into the terrain.
+        simpleCubeWithItem(ModBlocks.CHLORINE_GAS, "chlorine_gas");
         simpleCubeWithItem(ModBlocks.GAS_FLAMMABLE, "gas_flammable");
         simpleCubeWithItem(ModBlocks.GAS_EXPLOSIVE, "gas_explosive");
         ventWithItem(ModBlocks.VENT_CHLORINE, "vent_chlorine");
@@ -1908,13 +1911,36 @@ public class HbmBlockStateProvider extends BlockStateProvider {
         customBlockItem(ModBlocks.VENDING_MACHINE);
     }
 
-    private void pylonWithItemRenderer(RegistryObject<Block> block, String particleTexture) {
-        ModelFile marker = models().getBuilder(block.getId().getPath())
-                .texture("particle", modLoc("block/" + particleTexture));
-        getVariantBuilder(block.get())
-                .forAllStates(state -> ConfiguredModel.builder()
-                        .modelFile(marker)
-                        .build());
+    private void pylonWithItemRenderer(RegistryObject<Block> block) {
+        // Keep the hand-written OBJ geometry. JSON blockstate rotations have the
+        // opposite sign to the source RenderConnector/RenderPylon* GL rotations.
+        String name = block.getId().getPath();
+        getVariantBuilder(block.get()).forAllStates(state -> {
+            String modelName = name;
+            int rotationX = 0;
+            int rotationY = 0;
+            if (state.hasProperty(BlockStateProperties.FACING)) {
+                Direction facing = state.getValue(BlockStateProperties.FACING);
+                rotationX = facing == Direction.DOWN ? 180 : facing == Direction.UP ? 0 : 270;
+                rotationY = facing.getAxis().isHorizontal() ? (int) facing.toYRot() : 0;
+            } else {
+                Direction facing = state.getValue(BlockStateProperties.HORIZONTAL_FACING);
+                if (block == ModBlocks.RED_PYLON_LARGE) {
+                    if (facing != Direction.NORTH) {
+                        modelName += "_" + facing.getName();
+                    }
+                } else if (block == ModBlocks.SUBSTATION) {
+                    rotationY = facing.getAxis() == Direction.Axis.Z ? 270 : 0;
+                } else {
+                    rotationY = (int) facing.toYRot();
+                }
+            }
+            return ConfiguredModel.builder()
+                    .modelFile(new ModelFile.UncheckedModelFile(modLoc("block/" + modelName)))
+                    .rotationX(rotationX)
+                    .rotationY(rotationY)
+                    .build();
+        });
         customBlockItem(block);
     }
 

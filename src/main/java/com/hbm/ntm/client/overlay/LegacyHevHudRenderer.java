@@ -3,6 +3,7 @@ package com.hbm.ntm.client.overlay;
 import com.hbm.ntm.armor.FsbPoweredArmor;
 import com.hbm.ntm.client.ClientHbmLivingProperties;
 import com.hbm.ntm.client.HudLayout;
+import com.hbm.ntm.client.RadiationHud;
 import com.hbm.ntm.config.HudPanel;
 import com.hbm.ntm.registry.ModItems;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -21,14 +22,9 @@ public final class LegacyHevHudRenderer {
             EquipmentSlot.LEGS,
             EquipmentSlot.FEET
     };
-    private static long lastSurveyMs;
-    private static float previousRadiation;
-    private static float lastRadiation;
 
     public static void clearSamples() {
-        lastSurveyMs = 0L;
-        previousRadiation = 0.0F;
-        lastRadiation = 0.0F;
+        RadiationHud.clearSamples();
     }
 
     public static boolean handlePre(RenderGuiOverlayEvent.Pre event) {
@@ -58,16 +54,8 @@ public final class LegacyHevHudRenderer {
 
     private static void render(GuiGraphics graphics, int screenWidth, int screenHeight, Player player) {
         float radiation = ClientHbmLivingProperties.getRadiation();
-        float delta = lastRadiation - previousRadiation;
-        long now = System.currentTimeMillis();
-        if (now >= lastSurveyMs + 1000L) {
-            lastSurveyMs = now;
-            previousRadiation = lastRadiation;
-            lastRadiation = radiation;
-        }
-
         draw(graphics, screenWidth, screenHeight, player.getHealth() * 5.0F,
-                armorChargeUnits(player), radiation, delta);
+                armorChargeUnits(player), radiation, RadiationHud.radiationRate());
     }
 
     public static void preview(GuiGraphics graphics, int width, int height) {

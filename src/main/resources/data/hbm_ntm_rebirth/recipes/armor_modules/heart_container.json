@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "H": {
+      "item": "hbm_ntm_rebirth:heart_piece"
+    },
+    "A": {
+      "tag": "forge:ingots/aluminum"
+    }
+  },
+  "pattern": [
+    "HAH",
+    "A A",
+    "HAH"
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:heart_container"
+  },
+  "show_notification": true
+}

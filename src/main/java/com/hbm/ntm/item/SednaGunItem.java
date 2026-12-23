@@ -10,6 +10,7 @@ import com.hbm.ntm.bullet.LegacySednaBulletConfigs;
 import com.hbm.ntm.bullet.LegacySednaRuntimeBulletConfigs;
 import com.hbm.ntm.bullet.LegacySednaGunConfigs;
 import com.hbm.ntm.bullet.SednaBulletConfig;
+import com.hbm.ntm.bullet.SednaDamageScaling;
 import com.hbm.ntm.bullet.SednaGunConfig;
 import com.hbm.ntm.bullet.SednaMagazineConfig;
 import com.hbm.ntm.bullet.SednaReceiverConfig;
@@ -79,6 +80,9 @@ import java.util.function.Consumer;
 
 public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyItemAnimationReceiver {
     private static final String KEY_AIMING = "aiming";
+    private static final String M2_SIGHT = "m2Sight";
+    private static final String M2_LOWERING = "m2SightLowering";
+    private static final String M2_INSPECT_STOP = "m2InspectStop";
     private static final String KEY_PRIMARY = "mouse1_";
     private static final String KEY_SECONDARY = "mouse2_";
     private static final String KEY_TERTIARY = "mouse3_";
@@ -192,6 +196,8 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
             }
             return;
         }
+        // The sight is independent of the firing clock and of double-speed armor reloads.
+        if (gunConfig == LegacySednaGunConfigs.GUN_M2) tickM2Sight(player, stack);
         for (GunParts gun : allModeParts(stack)) {
             clearReleasedKeyStates(player, stack, gun.mode().configIndex());
             tickLegacyGunRuntime(player, stack, gun);
@@ -358,7 +364,7 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
             switch (keybind) {
                 case GUN_PRIMARY -> handlePrimaryKey(player, stack, gun, configIndex, pressed);
                 case GUN_SECONDARY -> handleSecondaryKey(player, stack, gun, configIndex, pressed);
-                case GUN_TERTIARY -> handleTertiaryKey(stack, gun, configIndex, pressed);
+                case GUN_TERTIARY -> handleTertiaryKey(player, stack, gun, configIndex, pressed);
                 case RELOAD -> handleReloadKey(player, stack, gun, configIndex, pressed);
                 default -> {
                 }
@@ -517,7 +523,7 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
                 case "Lego.LAMBDA_STANDARD_CLICK_SECONDARY" -> clickModeToggle(shooter, stack, index);
                 case "XFactory44.SMACK_A_FUCKER" -> beginMeleeInspect(stack, gun);
                 case "Lego.LAMBDA_STANDARD_RELOAD" -> npcBeginReload(stack, gun);
-                case "Lego.LAMBDA_TOGGLE_AIM" -> setAiming(stack, !isAiming(stack));
+                case "Lego.LAMBDA_TOGGLE_AIM" -> toggleSight(shooter, stack, index);
                 case "XFactoryFolly.LAMBDA_TOGGLE_AIM" -> toggleFollyAim(stack, index);
                 case "XFactoryRocket.LAMBDA_STINGER_SECONDARY_PRESS" -> stack.getOrCreateTag().putBoolean("lockingon", true);
                 case "XFactoryRocket.LAMBDA_STINGER_SECONDARY_RELEASE" -> stack.getOrCreateTag().putBoolean("lockingon", false);
@@ -550,6 +556,7 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
             return;
         }
         setEquipped(stack, true);
+        if (gunConfig == LegacySednaGunConfigs.GUN_M2) tickM2Sight(shooter, stack);
         for (GunParts gun : allModeParts(stack)) {
             int configIndex = gun.mode().configIndex();
             playLegacyOrchestra(shooter, stack, gun);
@@ -685,9 +692,16 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
         setAmountBeforeReload(stack, gun.magazine(), loaded);
         playLegacyAnimation(stack, configIndex, LEGACY_ANIM_RELOAD);
         setGunState(stack, configIndex, SednaGunConfig.GunState.RELOADING);
-        setTimer(stack, configIndex, gun.receiver().reloadBeginDuration()
-                + (loaded <= 0 ? gun.receiver().reloadCockOnEmptyPre() : 0));
+        setTimer(stack, configIndex, reloadBeginTicks(gun, loaded));
         return true;
+    }
+
+    private static int reloadBeginTicks(GunParts gun, int loaded) {
+        if ("Orchestras.ORCHESTRA_M2".equals(gun.mode().orchestraName())
+                && LegacySednaGunConfigs.m2BeltClearOfBox(loaded)) {
+            return LegacySednaGunConfigs.M2_EMPTY_RELOAD_TICKS;
+        }
+        return gun.receiver().reloadBeginDuration() + (loaded <= 0 ? gun.receiver().reloadCockOnEmptyPre() : 0);
     }
 
     @Override
@@ -757,9 +771,10 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
                 .append(": " + formatLegacyDamage(baseDamage))
                 .withStyle(ChatFormatting.GRAY));
         Optional.ofNullable(bullet).ifPresent(config -> {
-            String projectileSuffix = legacyProjectileTooltipSuffix(config, gun);
+            int projectiles = (int) (config.bulletsMax() * gun.receiver().splitProjectiles());
+            float damage = SednaDamageScaling.projectileDamage(baseDamage, config.damageMin(), projectiles);
             tooltip.add(Component.translatable("gui.weapon.damageWithAmmo")
-                    .append(": " + formatLegacyDamage(baseDamage * config.damageMin()) + projectileSuffix)
+                    .append(": " + formatLegacyDamage(damage) + legacyProjectileTooltipSuffix(config, gun))
                     .withStyle(ChatFormatting.GRAY));
         });
     }
@@ -856,15 +871,56 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
         }
     }
 
-    private void handleTertiaryKey(ItemStack stack, GunParts gun, int configIndex, boolean pressed) {
+    private void handleTertiaryKey(ServerPlayer player, ItemStack stack, GunParts gun, int configIndex, boolean pressed) {
         if (!handleEdgeKey(stack, KEY_TERTIARY, configIndex, pressed) || !pressed) {
             return;
         }
         if ("Lego.LAMBDA_TOGGLE_AIM".equals(gun.mode().pressTertiaryHandlerName())) {
-            setAiming(stack, !isAiming(stack));
+            toggleSight(player, stack, configIndex);
         } else if ("XFactoryFolly.LAMBDA_TOGGLE_AIM".equals(gun.mode().pressTertiaryHandlerName())) {
             toggleFollyAim(stack, configIndex);
         }
+    }
+
+    private void toggleSight(LivingEntity shooter, ItemStack stack, int configIndex) {
+        boolean aiming = !isAiming(stack);
+        if (gunConfig == LegacySednaGunConfigs.GUN_M2) {
+            SednaGunConfig.GunState state = gunState(stack, configIndex);
+            if (state == SednaGunConfig.GunState.RELOADING
+                    || state == SednaGunConfig.GunState.DRAWING && legacyAnimation(stack, configIndex) == LEGACY_ANIM_EQUIP)
+                return;
+            if (legacyAnimation(stack, configIndex) == LEGACY_ANIM_INSPECT
+                    && legacyAnimationTimer(stack, configIndex) < LegacySednaGunConfigs.M2_INSPECT_TICKS) {
+                // End the remaining inspection foley, retaining its interruption pose for the return.
+                CompoundTag tag = stack.getOrCreateTag();
+                tag.putInt(M2_INSPECT_STOP, legacyAnimationTimer(stack, configIndex));
+                tag.putInt(KEY_ANIM_TIMER + configIndex, LegacySednaGunConfigs.M2_INSPECT_TICKS);
+            }
+            playLegacyOrchestraSound(shooter.level(), shooter, "hbm:weapon.reload.m2_shift",
+                    aiming ? .37F : .32F, aiming ? 1.08F : .94F);
+        }
+        setAiming(stack, aiming);
+    }
+
+    private void tickM2Sight(LivingEntity shooter, ItemStack stack) {
+        CompoundTag tag = stack.getOrCreateTag();
+        float previous = tag.getFloat(M2_SIGHT);
+        boolean aiming = isAiming(stack);
+        if (aiming ? previous >= 1 : previous <= 0) return;
+        float current = LegacySednaGunConfigs.m2AdvanceAim(previous, aiming);
+        // Reversing before the stop retraces the current Blender track. The
+        // latch must only sound when the sight actually crosses its detent.
+        if (previous == 1) tag.putBoolean(M2_LOWERING, true);
+        float raisedStop = 12.0F / LegacySednaGunConfigs.M2_AIM_IN_TICKS;
+        float foldedStop = (LegacySednaGunConfigs.M2_AIM_OUT_TICKS - 10.0F) / LegacySednaGunConfigs.M2_AIM_OUT_TICKS;
+        if (previous < raisedStop && current >= raisedStop) {
+            playLegacyOrchestraSound(shooter.level(), shooter, "hbm:weapon.reload.m2_sight", .52F, 1);
+        } else if (previous > foldedStop && current <= foldedStop) {
+            playLegacyOrchestraSound(shooter.level(), shooter, "hbm:weapon.reload.m2_sight", .43F, .87F);
+        }
+        if (current == 0 || current == 1) tag.remove(M2_LOWERING);
+        if (current == 0) tag.remove(M2_SIGHT);
+        else tag.putFloat(M2_SIGHT, current);
     }
 
     private void toggleFollyAim(ItemStack stack, int configIndex) {
@@ -991,8 +1047,7 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
             setAmountBeforeReload(stack, gun.magazine(), loaded);
             playLegacyAnimation(stack, configIndex, LEGACY_ANIM_RELOAD);
             setGunState(stack, configIndex, SednaGunConfig.GunState.RELOADING);
-            setTimer(stack, configIndex, gun.receiver().reloadBeginDuration()
-                    + (loaded <= 0 ? gun.receiver().reloadCockOnEmptyPre() : 0));
+            setTimer(stack, configIndex, reloadBeginTicks(gun, loaded));
             if (gun.mode().reloadRequiresTypeChange()) {
                 findReloadAmmo(player, stack, gun.magazine()).ifPresent(ammo ->
                         stack.getOrCreateTag().putString(gun.magazine().nbtTypeKey(),
@@ -1234,8 +1289,8 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
                     .map(config -> config.projectileType() == SednaBulletConfig.ProjectileType.BULLET
                             || config.projectileType() == SednaBulletConfig.ProjectileType.BULLET_CHUNKLOADING)
                     .orElse(false);
+            float damage = standardFireDamage(stack, gun, round.config(), projectiles);
             for (int projectile = 0; projectile < projectiles; projectile++) {
-                float damage = standardFireDamage(stack, gun, round.config());
                 float spread = npcSpread(stack, round.config(), gun, aimed);
                 BulletLaunchUtil.LaunchPlan plan = npcLaunchPlan(shooter, stack, gun, round.config(), offset, spread);
                 if (!plan.valid()) {
@@ -1371,8 +1426,8 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
             boolean ballistic = LegacySednaBulletConfigs.byName(config.legacyName())
                     .map(source -> source.projectileType() != SednaBulletConfig.ProjectileType.BEAM).orElse(false);
             int projectiles = legacyProjectileCount(config, gun, player.getRandom());
+            float damage = standardFireDamage(stack, gun, config, projectiles);
             for (int i = 0; i < projectiles; i++) {
-                float damage = standardFireDamage(stack, gun, config);
                 float spread = spread(player, stack, config, gun, aimed);
                 BulletProjectileEntity bullet = createBullet(level, player, stack, gun, config, receiver,
                         damage, offset, spread);
@@ -1484,6 +1539,8 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
         int elapsed = legacyAnimationTimer(stack, configIndex);
         String orchestra = gun.mode().orchestraName();
         switch (orchestra) {
+            case "Orchestras.ORCHESTRA_M2" -> m2ReloadSounds(level, entity, elapsed,
+                    LegacySednaGunConfigs.m2BeltClearOfBox(amountBeforeReload(stack, gun.magazine())));
             case "Orchestras.DEBUG_ORCHESTRA" -> {
                 if (elapsed == 3) {
                     playLegacyOrchestraSound(level, entity, "GUN_REVOLVER_COCK", 1.0F);
@@ -1893,6 +1950,27 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
         }
     }
 
+    private static void m2ReloadSounds(Level level, LivingEntity entity, int elapsed, boolean clear) {
+        // The cover opens at the same time. Only a connected belt needs to be withdrawn.
+        if (elapsed == 3) playLegacyOrchestraSound(level, entity, "GUN_LATCH_OPEN", .78F, .85F);
+        if (elapsed == 14) playLegacyOrchestraSound(level, entity, "GUN_IMPACT", .38F, 1.09F);
+        if (!clear && elapsed == 17) playLegacyOrchestraSound(level, entity, "hbm:weapon.reload.m2_withdraw", .9F, 1);
+        int delay = clear ? 0 : LegacySednaGunConfigs.M2_RELOAD_TICKS - LegacySednaGunConfigs.M2_EMPTY_RELOAD_TICKS;
+        switch (elapsed - delay) {
+            case 20 -> playLegacyOrchestraSound(level, entity, "GUN_MAG_REMOVE", .85F, .79F);
+            case 29 -> playLegacyOrchestraSound(level, entity, "hbm:weapon.reload.m2_shift", .46F, .91F);
+            case 41 -> playLegacyOrchestraSound(level, entity, "GUN_IMPACT", .46F, .83F);
+            case 52 -> playLegacyOrchestraSound(level, entity, "hbm:weapon.reload.m2_shift", .56F, .97F);
+            case 60 -> playLegacyOrchestraSound(level, entity, "hbm:weapon.reload.m2_box", .9F, 1);
+            case 69 -> playLegacyOrchestraSound(level, entity, "hbm:weapon.reload.m2_thread", .95F, 1);
+            case 96 -> playLegacyOrchestraSound(level, entity, "hbm:weapon.reload.m2_cover", .92F, 1);
+            case 104 -> playLegacyOrchestraSound(level, entity, "hbm:weapon.reload.m2_handle", .82F, 1);
+            case 109 -> playLegacyOrchestraSound(level, entity, "GUN_BOLT_OPEN", .6F, .92F);
+            case 114 -> playLegacyOrchestraSound(level, entity, "GUN_BOLT_CLOSE", .83F, .84F);
+            case 124 -> playLegacyOrchestraSound(level, entity, "hbm:weapon.reload.m2_shift", .39F, 1.03F);
+        }
+    }
+
     private void playLegacyReloadCycleOrchestra(Level level, Entity entity, ItemStack stack, GunParts gun) {
         int elapsed = legacyAnimationTimer(stack, gun.mode().configIndex());
         switch (gun.mode().orchestraName()) {
@@ -2162,8 +2240,9 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
             }
             case "Orchestras.ORCHESTRA_M2" -> {
                 if (elapsed == 0) {
-                    spawnLegacyCasing(player, stack, gun, 0.375D, aiming ? 0.0D : -0.125D,
-                            aiming ? 0.0D : -0.3125D, 0.0D, 0.06D, -0.18D, 0.01D,
+                    playLegacyOrchestraSound(level, player, "hbm:weapon.reload.m2_cycle", .48F, 1);
+                    spawnLegacyCasing(player, stack, gun, 0.625D, aiming ? -0.125D : -0.25D,
+                            aiming ? -0.125D : -0.375D, 0.0D, 0.06D, -0.18D, 0.01D,
                             player.getRandom().nextGaussian() * 20.0F,
                             12.5F + player.getRandom().nextGaussian() * 7.5F, false, 0, 0.0D, 0);
                 }
@@ -2270,7 +2349,7 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
                         frontOffset, heightOffset, mainHandSide(player, sideOffset), frontMotion, heightMotion,
                         mainHandSide(player, sideMotion), motionVariance,
                         (float) momentumPitch, (float) mainHandSide(player, momentumYaw), casingName, smoking, smokeLife, smokeLift,
-                        nodeLife, player.getRandom())));
+                        nodeLife, player.getRandom()), "gun_m2".equals(gunConfig.legacyName()) ? player.getId() : -1));
     }
 
     private Optional<String> currentCasingName(ItemStack stack, LivingEntity shooter, SednaMagazineConfig magazine) {
@@ -2321,6 +2400,9 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
         }
         int elapsed = legacyAnimationTimer(stack, configIndex);
         switch (gun.mode().orchestraName()) {
+            case "Orchestras.ORCHESTRA_M2" -> {
+                if (elapsed == 0) playLegacyOrchestraSound(level, entity, "GUN_DRY_FIRE", .75F, .76F);
+            }
             case "Orchestras.DEBUG_ORCHESTRA", "Orchestras.ORCHESTRA_NOPIP" -> {
                 if (elapsed == 2) {
                     playLegacyOrchestraSound(level, entity, "GUN_DRY_FIRE", 1.0F);
@@ -2682,6 +2764,16 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
             return;
         }
         switch (gun.mode().orchestraName()) {
+            case "Orchestras.ORCHESTRA_M2" -> {
+                switch (elapsed) {
+                    case 3 -> playLegacyOrchestraSound(level, entity, "hbm:weapon.reload.m2_shift", .5F, .92F);
+                    case 16 -> playLegacyOrchestraSound(level, entity, "GUN_LATCH_OPEN", .45F, 1.12F);
+                    case 25 -> playLegacyOrchestraSound(level, entity, "hbm:weapon.reload.m2_cover", .38F, 1.15F);
+                    case 29 -> playLegacyOrchestraSound(level, entity, "hbm:weapon.reload.m2_shift", .55F, 1.05F);
+                    case 42 -> playLegacyOrchestraSound(level, entity, "hbm:weapon.reload.m2_check", .57F, 1);
+                    case 56 -> playLegacyOrchestraSound(level, entity, "hbm:weapon.reload.m2_shift", .45F, .85F);
+                }
+            }
             case "Orchestras.DEBUG_ORCHESTRA", "Orchestras.ORCHESTRA_NOPIP" -> {
                 if (elapsed == 3) {
                     playLegacyOrchestraSound(level, entity, "GUN_REVOLVER_COCK", 1.0F);
@@ -2880,8 +2972,10 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
                 }
             }
             case "Orchestras.ORCHESTRA_M2" -> {
-                if (elapsed == 0) {
-                    playLegacyOrchestraSound(level, entity, "TURRET_CIWS_RELOAD", 1.0F);
+                switch (elapsed) {
+                    case 0 -> playLegacyOrchestraSound(level, entity, "hbm:weapon.reload.m2_equip", .83F, 1);
+                    case 8 -> playLegacyOrchestraSound(level, entity, "GUN_LATCH_OPEN", .55F, .87F);
+                    case 16 -> playLegacyOrchestraSound(level, entity, "hbm:weapon.reload.m2_bipod", .84F, 1);
                 }
             }
             case "Orchestras.ORCHESTRA_MAS36" -> {
@@ -2898,6 +2992,11 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
 
     protected void playLegacyAnimation(ItemStack stack, int configIndex, int animation) {
         CompoundTag tag = stack.getOrCreateTag();
+        if (gunConfig == LegacySednaGunConfigs.GUN_M2) {
+            tag.remove(M2_INSPECT_STOP);
+            // Remote hands receive the stack after consumption, including ammo-conserving shots.
+            if (animation == LEGACY_ANIM_CYCLE) tag.putInt("m2FeedStart", tag.getInt("magcount0"));
+        }
         tag.putInt(KEY_LAST_ANIM + configIndex, animation);
         tag.putInt(KEY_ANIM_TIMER + configIndex, 0);
         tag.putLong(KEY_ANIM_SEQUENCE + configIndex, tag.getLong(KEY_ANIM_SEQUENCE + configIndex) + 1L);
@@ -2927,7 +3026,11 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
 
     private void incrementLegacyAnimationTimer(ItemStack stack, int configIndex) {
         CompoundTag tag = stack.getOrCreateTag();
-        tag.putInt(KEY_ANIM_TIMER + configIndex, tag.getInt(KEY_ANIM_TIMER + configIndex) + 1);
+        int elapsed = tag.getInt(KEY_ANIM_TIMER + configIndex) + 1;
+        tag.putInt(KEY_ANIM_TIMER + configIndex, elapsed);
+        if (gunConfig == LegacySednaGunConfigs.GUN_M2
+                && elapsed == LegacySednaGunConfigs.M2_INSPECT_TICKS + LegacySednaGunConfigs.M2_INSPECT_RETURN_TICKS)
+            tag.remove(M2_INSPECT_STOP);
     }
 
     private void decideStandardState(ServerPlayer player, ItemStack stack, GunParts gun,
@@ -3009,8 +3112,7 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
                 setAmountBeforeReload(stack, gun.magazine(), loaded);
                 playLegacyAnimation(stack, gun.mode().configIndex(), LEGACY_ANIM_RELOAD);
                 setGunState(stack, gun.mode().configIndex(), SednaGunConfig.GunState.RELOADING);
-                setTimer(stack, gun.mode().configIndex(), gun.receiver().reloadBeginDuration()
-                        + (loaded <= 0 ? gun.receiver().reloadCockOnEmptyPre() : 0));
+                setTimer(stack, gun.mode().configIndex(), reloadBeginTicks(gun, loaded));
             } else {
                 setGunState(stack, gun.mode().configIndex(), SednaGunConfig.GunState.IDLE);
                 setTimer(stack, gun.mode().configIndex(), 0);
@@ -3108,11 +3210,12 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
         return spread;
     }
 
-    protected float standardFireDamage(ItemStack stack, GunParts gun, BulletConfig config) {
+    protected float standardFireDamage(ItemStack stack, GunParts gun, BulletConfig config, int projectiles) {
         float wearDamage = shouldApplyWear(gun)
                 ? legacyStandardWearDamage(stack, gun.mode().durability(), gun.mode().configIndex())
                 : 1.0F;
-        return gun.receiver().baseDamage() * wearDamage * config.damageMin();
+        return SednaDamageScaling.projectileDamage(gun.receiver().baseDamage(), config.damageMin(), projectiles)
+                * wearDamage;
     }
 
     protected int legacyProjectileCount(BulletConfig config, GunParts gun, net.minecraft.util.RandomSource random) {
@@ -3649,6 +3752,11 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
     }
 
     private void resetUnequippedState(ItemStack stack) {
+        if (gunConfig == LegacySednaGunConfigs.GUN_M2 && stack.hasTag()) {
+            stack.getTag().remove(M2_SIGHT);
+            stack.getTag().remove(M2_LOWERING);
+            stack.getTag().remove(M2_INSPECT_STOP);
+        }
         for (GunParts gun : allModeParts(stack)) {
             int configIndex = gun.mode().configIndex();
             if (gunState(stack, configIndex) != SednaGunConfig.GunState.JAMMED) {

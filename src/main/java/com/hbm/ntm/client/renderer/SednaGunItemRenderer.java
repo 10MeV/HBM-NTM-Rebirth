@@ -218,9 +218,8 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
                     inv(0.9375D, -0.5D, 0.5D, 0.0D), fp(0.375D, 0.875D, -0.8D, -0.8D, 2.6D)),
             specSpecial("gun_amat_penance", "amat", "amat_penance", SpecialRender.AMAT,
                     inv(0.9375D, -0.5D, 0.5D, 0.0D), fp(0.375D, 0.875D, -0.8D, -0.8D, 2.6D)),
-            specSpecial("gun_m2", "m2_browning", "m2_browning", SpecialRender.M2,
-                    inv(2.625D, 0.5D, -1.25D, 0.0D),
-                    fp(0.75D, 0.875D, -1.5D * 0.8D, -2.5D * 0.8D, 1.75D * 0.8D)),
+            specSpecial("gun_m2", "m2_200", "m2_200", SpecialRender.M2,
+                    inv(1, 0, 0, 0), fp(0.75D, 0, 0, 0, 0)),
             specSpecial("gun_aberrator", "aberrator", "aberrator", SpecialRender.ABERRATOR,
                     inv(2.5D, -0.5D, -1.0D, 0.0D),
                     fp(0.25D, 1.0D, -1.0D * 0.8D, -1.25D * 0.8D, 1.25D * 0.8D),
@@ -567,7 +566,7 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
         } else if (spec.specialRender() == SpecialRender.LAG) {
             renderLag(stack, displayContext, model, spec, poseStack, buffer, packedLight, packedOverlay);
         } else if (spec.specialRender() == SpecialRender.M2) {
-            renderM2(stack, displayContext, model, spec, poseStack, buffer, packedLight, packedOverlay);
+            M2Renderer.render(stack, displayContext, poseStack, buffer, packedLight, packedOverlay);
         } else if (spec.specialRender() == SpecialRender.COILGUN) {
             renderCoilgun(stack, displayContext, model, spec, poseStack, buffer, packedLight, packedOverlay);
         } else if (spec.specialRender() == SpecialRender.FIREEXT) {
@@ -623,6 +622,7 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
     private static void renderModTableParts(ItemStack stack, int index, LegacyWavefrontModel model, RenderSpec spec,
             PoseStack poses, MultiBufferSource buffer, int light, int overlay) {
         switch (spec.specialRender()) {
+            case M2 -> M2Renderer.render(stack, ItemDisplayContext.FIXED, poses, buffer, light, overlay);
             case DANI -> model.renderAll(index == 1 ? DANI_CELESTIAL_TEXTURE : DANI_LUNAR_TEXTURE,
                     poses, buffer, light, overlay);
             case MINIGUN_DUAL -> ObjWeaponModels.renderOnly(model, spec.textureLocation(), poses, buffer,
@@ -801,8 +801,7 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
                     0.0F, 0.5F, poseStack, buffer);
             case "gun_lag" -> renderRemoteMuzzleFlash(shotMillis, 75L, 7.5D, -10.25D, 1.0D, 0.0D, 0.0F,
                     0.0F, 1.0F, poseStack, buffer);
-            case "gun_m2" -> renderRemoteMuzzleFlash(shotMillis, 75L, 7.5D, 0.0D, 1.625D, 5.0D, 90.0F, 0.0F,
-                    0.5F, poseStack, buffer);
+            case "gun_m2" -> M2Renderer.renderFlash(stack, shotMillis, poseStack, buffer);
             case "gun_maresleg", "gun_maresleg_broken" -> renderRemoteMuzzleFlash(shotMillis, 75L, 5.0D,
                     0.0D, 1.0D, isMareslegShortened(stack, spec) ? 3.75D : 8.0D, 90.0F, 0.0F, 1.0F, poseStack,
                     buffer);
@@ -3648,27 +3647,6 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
         poseStack.popPose();
     }
 
-    private static void renderM2(ItemStack stack, ItemDisplayContext displayContext, LegacyWavefrontModel model,
-            RenderSpec spec, PoseStack poseStack,
-            MultiBufferSource buffer, int packedLight, int packedOverlay) {
-        poseStack.pushPose();
-        if (displayContext.firstPerson()) {
-            double equip = LegacyHbmAnimations.getRelevantTransformation("EQUIP")[0];
-            poseStack.translate(0.0D, 1.0D, -2.25D);
-            LegacyPoseRotations.rotateXDegrees(poseStack, (float) equip);
-            poseStack.translate(0.0D, -1.0D, 2.25D);
-            poseStack.translate(0.0D, 0.0D, LegacyHbmAnimations.getRelevantTransformation("RECOIL")[2]);
-        }
-        poseStack.pushPose();
-        LegacyPoseRotations.rotateYDegrees(poseStack, 180.0F);
-        model.renderAll(spec.textureLocation(), poseStack, buffer, packedLight, packedOverlay);
-        poseStack.popPose();
-        if (displayContext.firstPerson() && stack.getItem() instanceof SednaGunItem gun) {
-            ClientSednaGunEffects.renderM2Effects(gun, poseStack, buffer);
-        }
-        poseStack.popPose();
-    }
-
     private static void renderCoilgun(ItemStack stack, ItemDisplayContext displayContext, LegacyWavefrontModel model,
             RenderSpec spec, PoseStack poseStack,
             MultiBufferSource buffer, int packedLight, int packedOverlay) {
@@ -4896,6 +4874,13 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
 
     private static void applyDisplay(ItemStack stack, ItemDisplayContext displayContext, PoseStack poseStack, AABB bounds,
             RenderSpec spec) {
+        if (spec.specialRender() == SpecialRender.M2) {
+            if (displayContext == ItemDisplayContext.GUI) {
+                M2Renderer.GUI.apply(poseStack);
+                return;
+            }
+            if (displayContext.firstPerson()) return;
+        }
         if (displayContext == ItemDisplayContext.GUI) {
             if (spec.specialRender().akimbo()) {
                 applyLegacyInventorySetupOnly(poseStack, spec);
@@ -5209,10 +5194,9 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
 
     private static void applyLegacyFireExtFirstPersonDisplay(ItemDisplayContext displayContext, PoseStack poseStack,
             RenderSpec spec) {
-        boolean leftHand = displayContext == ItemDisplayContext.FIRST_PERSON_LEFT_HAND;
-        if (leftHand) {
-            LegacyPoseRotations.mirrorX(poseStack);
-        }
+        // This standalone renderer uses the old vanilla/Forge hand caller,
+        // supplied by its client extension, including the physical-hand mirror.
+        poseStack.translate(0.5D, 0.5D, 0.5D);
         LegacyPoseRotations.rotateZDegrees(poseStack, 25.0F);
         poseStack.translate(spec.firstPerson().aimX(), spec.firstPerson().aimY(), spec.firstPerson().aimZ());
         LegacyPoseRotations.rotateYDegrees(poseStack, 80.0F);
@@ -5489,11 +5473,6 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
                 targetX = -0.75D;
                 targetY = -0.75D;
                 targetZ = 1.5D;
-            }
-            case "gun_m2" -> {
-                targetX = 0.0D;
-                targetY = -12.5D / 8.0D;
-                targetZ = 1.75D;
             }
             case "gun_aberrator" -> {
                 targetX = 0.0D;

@@ -4,6 +4,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class ClientRadiationData {
+    private static long updateSequence;
+
+    public static long updateSequence() {
+        return updateSequence;
+    }
+
     private static float radiation;
     private static float digamma;
     private static float environment;
@@ -45,6 +51,7 @@ public final class ClientRadiationData {
         ClientRadiationData.balefire = balefire;
         ClientRadiationData.blackFire = blackFire;
         ClientRadiationData.contaminationEffects = contaminationEffects == null ? List.of() : List.copyOf(contaminationEffects);
+        updateSequence++;
         PlayerRadiationSyncData snapshot = snapshot();
         for (ClientRadiationDataListener listener : List.copyOf(LISTENERS)) {
             listener.onClientRadiationData(snapshot);

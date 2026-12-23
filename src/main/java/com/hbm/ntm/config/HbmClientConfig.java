@@ -57,7 +57,6 @@ public final class HbmClientConfig {
     public static final ForgeConfigSpec.IntValue RENDER_REBAR_LIMIT;
     public static final ForgeConfigSpec.BooleanValue ITEM_TOOLTIP_SHOW_TAGS;
     public static final ForgeConfigSpec.BooleanValue ITEM_TOOLTIP_SHOW_CUSTOM_NUKE;
-    public static final ForgeConfigSpec.BooleanValue NEI_HIDE_SECRETS;
 
     static {
         ForgeConfigSpec.Builder builder = new ForgeConfigSpec.Builder();
@@ -226,12 +225,6 @@ public final class HbmClientConfig {
         ITEM_TOOLTIP_SHOW_CUSTOM_NUKE = builder
                 .comment("Legacy ClientConfig.ITEM_TOOLTIP_SHOW_CUSTOM_NUKE: shows custom nuke stage contribution lines for items used by the custom nuke.")
                 .define("showCustomNukeTooltips", true);
-        builder.pop();
-
-        builder.push("jei");
-        NEI_HIDE_SECRETS = builder
-                .comment("Legacy ClientConfig.NEI_HIDE_SECRETS: hides secret machine recipes and secret JEI ingredients.")
-                .define("hideSecretRecipes", true);
         builder.pop();
 
         SPEC = builder.build();
@@ -436,10 +429,6 @@ public final class HbmClientConfig {
 
     public static boolean itemTagTooltips() {
         return booleanValue(ITEM_TOOLTIP_SHOW_TAGS, true);
-    }
-
-    public static boolean hideSecretJeiRecipes() {
-        return booleanValue(NEI_HIDE_SECRETS, true);
     }
 
     private static boolean booleanValue(ForgeConfigSpec.BooleanValue value, boolean fallback) {

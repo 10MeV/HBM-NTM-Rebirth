@@ -1,0 +1,35 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "hbm_ntm_rebirth:weapon/gun_autoshotgun_sexy"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    },
+    "has_weapon_table": {
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "hbm_ntm_rebirth:machine_weapon_table"
+            ]
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    }
+  },
+  "requirements": [
+    [
+      "has_weapon_table",
+      "has_the_recipe"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "hbm_ntm_rebirth:weapon/gun_autoshotgun_sexy"
+    ]
+  },
+  "sends_telemetry_event": false
+}

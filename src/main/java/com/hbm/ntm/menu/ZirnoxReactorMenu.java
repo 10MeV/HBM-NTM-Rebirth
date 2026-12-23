@@ -19,17 +19,15 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
 public class ZirnoxReactorMenu extends AbstractContainerMenu {
-    private static final int MACHINE_SLOT_COUNT = ZirnoxReactorBlockEntity.SLOT_COUNT;
+    private static final int MACHINE_SLOT_COUNT = ZirnoxReactorBlockEntity.ROD_SLOT_COUNT + 2;
     private static final int PLAYER_INVENTORY_START = MACHINE_SLOT_COUNT;
     private static final int PLAYER_SLOT_END = PLAYER_INVENTORY_START + 36;
     private static final int MENU_CO2_INPUT = ZirnoxReactorBlockEntity.ROD_SLOT_COUNT;
     private static final int MENU_CO2_OUTPUT = MENU_CO2_INPUT + 1;
-    private static final int MENU_WATER_INPUT = MENU_CO2_INPUT + 2;
-    private static final int MENU_WATER_OUTPUT = MENU_CO2_INPUT + 3;
     private static final int[][] ROD_SLOTS = {
-            {26, 16}, {62, 16}, {98, 16}, {8, 34}, {44, 34}, {80, 34}, {116, 34}, {26, 52},
-            {62, 52}, {98, 52}, {8, 70}, {44, 70}, {80, 70}, {116, 70}, {26, 88}, {62, 88},
-            {98, 88}, {8, 106}, {44, 106}, {80, 106}, {116, 106}, {26, 124}, {62, 124}, {98, 124}
+            {28, 10}, {64, 10}, {100, 10}, {10, 28}, {46, 28}, {82, 28}, {118, 28}, {28, 46},
+            {64, 46}, {100, 46}, {10, 64}, {46, 64}, {82, 64}, {118, 64}, {28, 82}, {64, 82},
+            {100, 82}, {10, 100}, {46, 100}, {82, 100}, {118, 100}, {28, 118}, {64, 118}, {100, 118}
     };
 
     private final ZirnoxReactorBlockEntity blockEntity;
@@ -53,14 +51,10 @@ public class ZirnoxReactorMenu extends AbstractContainerMenu {
             addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), slot, ROD_SLOTS[slot][0], ROD_SLOTS[slot][1]));
         }
         addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(),
-                ZirnoxReactorBlockEntity.SLOT_CO2_INPUT, 143, 124));
+                ZirnoxReactorBlockEntity.SLOT_CO2_INPUT, 154, 122));
         addSlot(HbmInventoryMenuHelper.takeOnlySlot(blockEntity.getItems(),
-                ZirnoxReactorBlockEntity.SLOT_CO2_OUTPUT, 143, 142));
-        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(),
-                ZirnoxReactorBlockEntity.SLOT_WATER_INPUT, 179, 124));
-        addSlot(HbmInventoryMenuHelper.takeOnlySlot(blockEntity.getItems(),
-                ZirnoxReactorBlockEntity.SLOT_WATER_OUTPUT, 179, 142));
-        HbmInventoryMenuHelper.addPlayerInventoryAndHotbar(this::addSlot, playerInventory, 8, 174, 232);
+                ZirnoxReactorBlockEntity.SLOT_CO2_OUTPUT, 172, 122));
+        HbmInventoryMenuHelper.addPlayerInventoryAndHotbar(this::addSlot, playerInventory, 35, 169, 227);
         steamTank = HbmFluidGuiHelper.watchTank(this::addDataSlot, blockEntity.getSteamTank());
         carbonDioxideTank = HbmFluidGuiHelper.watchTank(this::addDataSlot, blockEntity.getCarbonDioxideTank());
         waterTank = HbmFluidGuiHelper.watchTank(this::addDataSlot, blockEntity.getWaterTank());
@@ -146,10 +140,6 @@ public class ZirnoxReactorMenu extends AbstractContainerMenu {
             }
         } else if (HbmFluidItemTransfer.getItemFluid(stack).type() == HbmFluids.CARBONDIOXIDE) {
             if (!HbmInventoryMenuHelper.moveStackToAnyRange(slots, stack, MENU_CO2_INPUT, MENU_CO2_OUTPUT + 1)) {
-                return ItemStack.EMPTY;
-            }
-        } else if (HbmFluidItemTransfer.getItemFluid(stack).type() == HbmFluids.WATER) {
-            if (!HbmInventoryMenuHelper.moveStackToAnyRange(slots, stack, MENU_WATER_INPUT, MENU_WATER_OUTPUT + 1)) {
                 return ItemStack.EMPTY;
             }
         } else {

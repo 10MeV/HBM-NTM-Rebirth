@@ -1,6 +1,20 @@
 package com.hbm.ntm.gametest;
 
 import com.hbm.ntm.HbmNtm;
+import com.hbm.ntm.blockentity.FireboxHeaterBlockEntity;
+import com.hbm.ntm.blockentity.FluidPipeBlockEntity;
+import com.hbm.ntm.fluid.HbmFluidTank;
+import com.hbm.ntm.fluid.HbmFluidUtil.FluidPort;
+import com.hbm.ntm.fluid.HbmFluidUtil;
+import com.hbm.ntm.fluid.HbmFluidNodespace;
+import com.hbm.ntm.fluid.HbmFluidPortSubscriptionTracker;
+import com.hbm.ntm.fluid.HbmStandardFluidTransceiver;
+import com.hbm.ntm.multiblock.LegacyMultiblockPlaceable;
+import net.minecraft.world.level.block.PipeBlock;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import java.util.List;
+import java.util.ArrayList;
+
 import com.hbm.ntm.blockentity.AshpitBlockEntity;
 import com.hbm.ntm.blockentity.BlastFurnaceBlockEntity;
 import com.hbm.ntm.blockentity.BrickFurnaceBlockEntity;
@@ -41,6 +55,139 @@ import net.minecraftforge.gametest.PrefixGameTestTemplate;
 /** Behavior regressions using production BE, inventory, loot-data and SavedData paths. */
 @PrefixGameTestTemplate(false)
 public final class PollutionGameTests {
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "fluidPortVisuals")
+    public static void fireboxExhaustConnectionsSurviveEmptySmokeBuffers(GameTestHelper helper) throws Exception {
+        assertStableHeaterExhaust(helper, ModBlocks.HEATER_FIREBOX.get());
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "fluidPortVisuals")
+    public static void ovenExhaustConnectionsSurviveEmptySmokeBuffers(GameTestHelper helper) throws Exception {
+        assertStableHeaterExhaust(helper, ModBlocks.HEATER_OVEN.get());
+        helper.succeed();
+    }
+
+    private static void assertStableHeaterExhaust(GameTestHelper helper, Block heaterBlock) throws Exception {
+        var level = helper.getLevel();
+        int index = 0;
+        for (Block duct : List.of(ModBlocks.FLUID_DUCT_EXHAUST.get(),
+                ModBlocks.FLUID_DUCT_PAINTABLE_BLOCK_EXHAUST.get())) {
+            int machineOffset = heaterBlock == ModBlocks.HEATER_OVEN.get() ? 128 : 0;
+            // The template is intentionally small. Keep complete machines away
+            // from other tests and from each other's out-of-template ducts.
+            BlockPos core = helper.absolutePos(new BlockPos(143_000 + machineOffset + index++ * 16, 180, -137_000));
+            for (int x : new int[] {-3, 3}) for (int z : new int[] {-3, 3}) level.getChunkAt(core.offset(x, 0, z));
+            var state = heaterBlock.defaultBlockState();
+            level.setBlock(core, state, Block.UPDATE_ALL);
+            ((LegacyMultiblockPlaceable) heaterBlock)
+                    .completeDirectMultiblockPlacement(level, core, state, null, new ItemStack(heaterBlock));
+            var heater = (FireboxHeaterBlockEntity) level.getBlockEntity(core);
+            var field = heater.getClass().getDeclaredField("pollution");
+            field.setAccessible(true);
+            var buffers = (MachinePollutionBuffers) field.get(heater);
+            var ports = new ArrayList<FluidPort>();
+            for (Direction direction : Direction.Plane.HORIZONTAL) for (int j = -1; j <= 1; j++) {
+                BlockPos offset = BlockPos.ZERO.relative(direction, 2).relative(direction.getClockWise(), j);
+                ports.add(new FluidPort(offset, direction));
+                level.setBlock(core.offset(offset), duct.defaultBlockState(), Block.UPDATE_ALL);
+            }
+            FireboxHeaterBlockEntity.serverTick(level, core, state, heater);
+            for (var port : ports) {
+                check(HbmFluidUtil.hasRemoteVisualPortConnection(level,
+                        port.connectorPos(core), HbmFluids.SMOKE, port.connectorSide()), "idle heater retains smoke face");
+                var property = PipeBlock
+                        .PROPERTY_BY_DIRECTION.get(port.connectorSide());
+                check(level.getBlockState(port.connectorPos(core)).getValue(property),
+                        "empty heater keeps rendered duct arm at " + port + " on " + duct);
+            }
+            for (var smoke : buffers.tanks()) {
+                var sink = new PortTestTanks(new HbmFluidTank(smoke.getTankType(), 100));
+                var first = ports.get(0);
+                var net = HbmFluidNodespace.getNode(level,
+                        first.connectorPos(core), smoke.getTankType()).getFluidNet();
+                for (int cycle = 0; cycle < 4; cycle++) {
+                    smoke.setFill(4);
+                    FireboxHeaterBlockEntity.serverTick(level, core, state, heater);
+                    net.addReceiver(sink);
+                    equal(4, net.update(), "a smoke batch transfers exactly once");
+                    equal(0, smoke.getFill(), "smoke buffer drained");
+                    FireboxHeaterBlockEntity.serverTick(level, core, state, heater);
+                    check(net == HbmFluidNodespace.getNode(level,
+                            first.connectorPos(core), smoke.getTankType()).getFluidNet(),
+                            "empty/full cycle preserves the network and physical face");
+                    check(HbmFluidUtil.hasRemoteVisualPortConnection(level,
+                            first.connectorPos(core), smoke.getTankType(), first.connectorSide()), "draining preserves the arm");
+                    for (var port : ports) {
+                        check(level.getBlockState(port.connectorPos(core)).getValue(
+                                PipeBlock.PROPERTY_BY_DIRECTION.get(port.connectorSide())),
+                                "every rendered arm remains connected between batches");
+                    }
+                }
+                equal(16, sink.tank.getFill(), "no smoke duplicated or lost across batches");
+            }
+            level.removeBlock(core, false);
+            for (var port : ports) for (var smoke : buffers.tanks()) {
+                check(!HbmFluidUtil.hasRemoteVisualPortConnection(level,
+                        port.connectorPos(core), smoke.getTankType(), port.connectorSide()), "removed heater releases visual faces");
+            }
+        }
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "fluidPortVisuals")
+    public static void outputPortVisualsFollowTypesLayoutReplacementAndDetach(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var origin = helper.absolutePos(new BlockPos(143_256, 180, -137_000));
+        var first = new FluidPort(new BlockPos(2, 0, 0), Direction.EAST);
+        var second = new FluidPort(new BlockPos(4, 0, 0), Direction.EAST);
+        var tracker = new HbmFluidPortSubscriptionTracker();
+        var provider = new PortTestTanks(new HbmFluidTank(HbmFluids.WATER, 100));
+        for (var port : List.of(first, second)) {
+            level.getChunkAt(port.connectorPos(origin));
+            level.setBlock(port.connectorPos(origin), ModBlocks.FLUID_DUCT_NEO.get().defaultBlockState(), Block.UPDATE_ALL);
+            ((FluidPipeBlockEntity) level.getBlockEntity(port.connectorPos(origin)))
+                    .setFluidType(HbmFluids.WATER);
+        }
+        tracker.refreshProviderNoReport(level, origin, first, provider.tank, provider);
+        check(HbmFluidUtil.hasRemoteVisualPortConnection(level,
+                first.connectorPos(origin), HbmFluids.WATER, first.connectorSide()), "empty typed output keeps physical arm");
+        equal(0, HbmFluidNodespace.getNetworkProviderCount(level,
+                first.connectorPos(origin), HbmFluids.WATER), "geometry does not register an empty provider");
+        level.removeBlock(first.connectorPos(origin), false);
+        level.setBlock(first.connectorPos(origin), ModBlocks.FLUID_DUCT_NEO.get().defaultBlockState(), Block.UPDATE_ALL);
+        var replacement = (FluidPipeBlockEntity) level.getBlockEntity(first.connectorPos(origin));
+        replacement.setFluidType(HbmFluids.WATER);
+        tracker.refreshProviderNoReport(level, origin, first, provider.tank, provider);
+        check(level.getBlockState(first.connectorPos(origin)).getValue(
+                BlockStateProperties.WEST), "replacement duct restores its arm");
+        tracker.refreshProviderAfterDirectTransfer(level, origin, List.of(second), provider.tank, provider);
+        check(!HbmFluidUtil.hasRemoteVisualPortConnection(level,
+                first.connectorPos(origin), HbmFluids.WATER, first.connectorSide()), "old layout face removed");
+        check(HbmFluidUtil.hasRemoteVisualPortConnection(level,
+                second.connectorPos(origin), HbmFluids.WATER, second.connectorSide()), "direct-transfer path retains empty face");
+        provider.tank.setTankType(HbmFluids.STEAM);
+        tracker.refreshProviderDetailed(level, origin, List.of(second), provider.getSendingTanks(), provider);
+        check(!HbmFluidUtil.hasRemoteVisualPortConnection(level,
+                second.connectorPos(origin), HbmFluids.WATER, second.connectorSide()), "changed type removes old arm");
+        ((FluidPipeBlockEntity) level.getBlockEntity(second.connectorPos(origin)))
+                .setFluidType(HbmFluids.STEAM);
+        tracker.refreshTransceiverNoReport(level, origin, List.of(second),
+                List.of(), provider.getSendingTanks(), provider);
+        check(HbmFluidUtil.hasRemoteVisualPortConnection(level,
+                second.connectorPos(origin), HbmFluids.STEAM, second.connectorSide()), "new matching type restores arm");
+        tracker.detachAllTracked(level, origin, provider, provider);
+        check(!HbmFluidUtil.hasRemoteVisualPortConnection(level,
+                second.connectorPos(origin), HbmFluids.STEAM, second.connectorSide()), "unload detach releases empty face");
+        helper.succeed();
+    }
+
+    private static final class PortTestTanks implements HbmStandardFluidTransceiver {
+        private final HbmFluidTank tank;
+        PortTestTanks(HbmFluidTank tank) { this.tank = tank; }
+        @Override public List<HbmFluidTank> getAllTanks() { return List.of(tank); }
+        @Override public List<HbmFluidTank> getSendingTanks() { return getAllTanks(); }
+        @Override public List<HbmFluidTank> getReceivingTanks() { return getAllTanks(); }
+    }
+
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "pollutionAudit")
     public static void pollutionBuffersPreserveThreeTypesOverflowAndNbt(GameTestHelper helper) {
         configured(helper, () -> {

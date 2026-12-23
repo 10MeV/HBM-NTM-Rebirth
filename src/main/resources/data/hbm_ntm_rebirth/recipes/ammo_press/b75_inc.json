@@ -1,0 +1,44 @@
+{
+  "type": "hbm_ntm_rebirth:ammo_press",
+  "input": [
+    {
+      "count": 1,
+      "ingredient": [
+        {
+          "tag": "forge:ingots/white_phosphorus"
+        },
+        {
+          "tag": "forge:ingots/whitephosphorus"
+        }
+      ]
+    },
+    {
+      "count": 2,
+      "ingredient": {
+        "tag": "forge:ingots/ferrouranium"
+      }
+    },
+    null,
+    null,
+    {
+      "count": 6,
+      "ingredient": {
+        "tag": "forge:dusts/any_smokeless"
+      }
+    },
+    null,
+    null,
+    {
+      "count": 2,
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:casing_large_steel"
+      }
+    },
+    null
+  ],
+  "output": {
+    "count": 12,
+    "item": "hbm_ntm_rebirth:ammo_standard_b75_inc"
+  },
+  "source_order": 90
+}

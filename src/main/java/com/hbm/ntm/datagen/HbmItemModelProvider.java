@@ -666,7 +666,8 @@ public class HbmItemModelProvider extends ItemModelProvider {
                     .parent(new ModelFile.UncheckedModelFile(modLoc("block/network/pipe_anchor")));
             return;
         }
-        if (path.equals("crucible") || path.equals("shimmer_sledge") || path.equals("shimmer_axe")
+        if (path.equals("crucible") || path.equals("boltgun") || path.equals("detonator_laser") || path.equals("gun_pa_melee")
+                || path.equals("shimmer_sledge") || path.equals("shimmer_axe")
                 || path.equals("stopsign") || path.equals("sopsign") || path.equals("chernobylsign")) {
             builtinEntityItem(path);
             return;

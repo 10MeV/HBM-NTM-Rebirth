@@ -33,7 +33,7 @@ public final class SednaRemoteMuzzleFlashLayer extends RenderLayer<AbstractClien
         boolean akimbo = SednaGunItemRenderer.isAkimbo(stack);
         boolean local = player == net.minecraft.client.Minecraft.getInstance().player;
         long remoteShotMillis = ClientMuzzleFlashEffects.lastFlashMillis(player);
-        try (var scope = LegacyItemRenderContext.withMainArm(mainArm)) {
+        try (var scope = LegacyItemRenderContext.withHolder(player)) {
             if (akimbo) {
                 renderReceiver(poseStack, buffer, packedLight, player, HumanoidArm.LEFT,
                         shotMillis(gun, local, true, true, remoteShotMillis), stack);

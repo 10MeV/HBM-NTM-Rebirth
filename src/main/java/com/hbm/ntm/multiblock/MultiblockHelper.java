@@ -663,6 +663,10 @@ public final class MultiblockHelper {
             return false;
         }
         BlockState expected = dummyStateFor(findCoreAt(level, corePos), offset);
+        if (expected.hasProperty(DummyBlock.CRUCIBLE_PART) && expected.getValue(DummyBlock.CRUCIBLE_PART) != 0
+                && level.getBlockState(pos) != expected) {
+            return false;
+        }
         if (expected.getBlock() instanceof LegacyIndependentDummyBlock && !level.getBlockState(pos).is(expected.getBlock())) {
             return false;
         }
@@ -703,6 +707,10 @@ public final class MultiblockHelper {
             return LayoutProblemType.WRONG_CORE;
         }
         BlockState expected = dummyStateFor(findCoreAt(level, corePos), offset);
+        if (expected.hasProperty(DummyBlock.CRUCIBLE_PART) && expected.getValue(DummyBlock.CRUCIBLE_PART) != 0
+                && level.getBlockState(pos) != expected) {
+            return LayoutProblemType.WRONG_DUMMY_STATE;
+        }
         if (expected.getBlock() instanceof LegacyIndependentDummyBlock && !level.getBlockState(pos).is(expected.getBlock())) {
             return LayoutProblemType.WRONG_DUMMY_STATE;
         }
@@ -761,6 +769,11 @@ public final class MultiblockHelper {
             BlockPos owner = dummy.getCorePos();
             if (owner != null && !corePos.equals(owner)) {
                 return false;
+            }
+            if (dummyState.hasProperty(DummyBlock.CRUCIBLE_PART) && dummyState.getValue(DummyBlock.CRUCIBLE_PART) != 0
+                    && existingState.is(dummyState.getBlock()) && existingState != dummyState) {
+                // Same block: preserve the proxy instance and its capability lifecycle.
+                level.setBlock(pos, dummyState, Block.UPDATE_CLIENTS);
             }
             if (dummyState.getBlock() instanceof LegacyIndependentDummyBlock && !existingState.is(dummyState.getBlock())) {
                 // Upgrade only the source-authorized cell; keep saved link data and suppress core teardown.

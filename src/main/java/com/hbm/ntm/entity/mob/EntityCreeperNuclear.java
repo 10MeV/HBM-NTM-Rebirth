@@ -1,9 +1,9 @@
 package com.hbm.ntm.entity.mob;
 
 import com.hbm.ntm.api.entity.IRadiationImmune;
+import com.hbm.ntm.entity.logic.NukeExplosionMk5Entity;
 import com.hbm.ntm.explosion.ExplosionNukeGeneric;
 import com.hbm.ntm.explosion.ExplosionNukeSmall;
-import com.hbm.ntm.explosion.NuclearExplosionUtil;
 import com.hbm.ntm.particle.ParticleUtil;
 import com.hbm.ntm.radiation.HazardType;
 import com.hbm.ntm.radiation.ModDamageSources;
@@ -11,6 +11,7 @@ import com.hbm.ntm.radiation.RadiationUtil;
 import com.hbm.ntm.radiation.RadiationUtil.ContaminationType;
 import com.hbm.ntm.sound.LegacySoundPlayer;
 import com.hbm.ntm.util.HbmModelRenderDistances;
+import com.hbm.ntm.world.WorldUtil;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
@@ -91,9 +92,10 @@ public class EntityCreeperNuclear extends LegacyCreeperMob implements IRadiation
             ParticleUtil.spawnMuke(level, x, effectY, z, false);
             LegacySoundPlayer.playLegacyMukeExplosion(level, x, effectY, z);
             if (mobGriefing) {
-                NuclearExplosionUtil.spawnNuclearCoreLoaded(level, 50, x, y, z);
+                WorldUtil.loadAndSpawnEntityInWorld(NukeExplosionMk5Entity.statFac(level, 50, x, y, z)
+                        .withSmallNukeDamage());
             } else {
-                ExplosionNukeGeneric.dealDamage(level, x, effectY, z, 100.0D);
+                ExplosionNukeGeneric.dealDamage(level, x, effectY, z, 100.0D, ExplosionNukeGeneric.SMALL_NUKE_DAMAGE);
             }
             return;
         }

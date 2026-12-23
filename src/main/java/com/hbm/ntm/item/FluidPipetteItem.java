@@ -148,6 +148,8 @@ public class FluidPipetteItem extends Item implements IFillableItem {
 
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
+        // Vanilla recipe-book search also supplies the shared recipe result to tooltips.
+        stack = stack.copy();
         if (kind == Kind.LABORATORY) {
             tooltip.add(Component.translatable("desc.item.pipette.corrosive"));
             tooltip.add(Component.translatable("desc.item.pipette.laboratory"));

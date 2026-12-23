@@ -1,0 +1,33 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "B": {
+      "tag": "forge:heavy_barrels/saturnite"
+    },
+    "C": {
+      "item": "hbm_ntm_rebirth:coil_magnetized_tungsten"
+    },
+    "E": {
+      "item": "hbm_ntm_rebirth:high_performance_cpu"
+    },
+    "G": {
+      "tag": "forge:grips/any_hardplastic"
+    },
+    "M": {
+      "tag": "forge:gun_mechanisms/saturnite"
+    },
+    "R": {
+      "tag": "forge:heavy_receivers/saturnite"
+    }
+  },
+  "pattern": [
+    "CCC",
+    "BRB",
+    "MGE"
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:gun_coilgun"
+  },
+  "show_notification": true
+}

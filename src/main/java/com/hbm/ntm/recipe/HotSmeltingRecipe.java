@@ -1,5 +1,7 @@
 package com.hbm.ntm.recipe;
 
+import net.minecraftforge.common.crafting.conditions.ICondition;
+
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonSyntaxException;
@@ -52,9 +54,14 @@ public class HotSmeltingRecipe extends SmeltingRecipe {
     public static class Serializer implements RecipeSerializer<HotSmeltingRecipe> {
         @Override
         public HotSmeltingRecipe fromJson(ResourceLocation id, JsonObject json) {
+            return fromJson(id, json, null);
+        }
+
+        @Override
+        public HotSmeltingRecipe fromJson(ResourceLocation id, JsonObject json, @Nullable ICondition.IContext context) {
             String group = GsonHelper.getAsString(json, "group", "");
             Ingredient ingredient = Ingredient.fromJson(json.get("ingredient"));
-            ItemStack result = readResult(json);
+            ItemStack result = readResult(json, context);
             float experience = GsonHelper.getAsFloat(json, "experience", 0.0F);
             int cookingTime = GsonHelper.getAsInt(json, "cookingtime", 200);
             double heatRatio = GsonHelper.getAsDouble(json, "heat_ratio", 1.0D);
@@ -83,13 +90,13 @@ public class HotSmeltingRecipe extends SmeltingRecipe {
             buffer.writeDouble(recipe.heatRatio);
         }
 
-        private static ItemStack readResult(JsonObject json) {
+        private static ItemStack readResult(JsonObject json, @Nullable ICondition.IContext context) {
             JsonElement result = json.get("result");
             if (result == null) {
                 throw new JsonSyntaxException("Missing hot smelting result");
             }
             if (result.isJsonObject()) {
-                return HbmItemOutput.fromJson(result.getAsJsonObject()).representativeStack();
+                return HbmItemOutput.fromJson(result.getAsJsonObject(), context).representativeStack();
             }
             String itemName = GsonHelper.convertToString(result, "result");
             Item item = HbmRegistryUtil.item(new ResourceLocation(itemName))

@@ -3,6 +3,7 @@ package com.hbm.ntm.util;
 import com.hbm.ntm.HbmNtm;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.UnaryOperator;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
@@ -25,6 +26,7 @@ public final class HarvestOutputInventory {
     public static final int SLOT_COUNT = 24;
     private static final ThreadLocal<Capture> ACTIVE_CAPTURE = new ThreadLocal<>();
     private final BlockEntity owner;
+    private final UnaryOperator<ItemStack> prepareDrop;
     private int handlerGeneration;
     private final List<ItemStack> pending = new ArrayList<>();
     private final ItemStackHandler items = new ItemStackHandler(SLOT_COUNT) {
@@ -35,7 +37,12 @@ public final class HarvestOutputInventory {
     };
 
     public HarvestOutputInventory(BlockEntity owner) {
+        this(owner, UnaryOperator.identity());
+    }
+
+    public HarvestOutputInventory(BlockEntity owner, UnaryOperator<ItemStack> prepareDrop) {
         this.owner = owner;
+        this.prepareDrop = prepareDrop;
     }
 
     public ItemStackHandler items() {
@@ -95,16 +102,28 @@ public final class HarvestOutputInventory {
     /** Native deaths and neighbor removals cannot be rolled back; retain their overflow and pause harvesting. */
     public void addDrops(List<ItemStack> drops) {
         for (ItemStack stack : drops) {
-            ItemStack remainder = ItemHandlerHelper.insertItemStacked(items, stack.copy(), false);
-            while (!remainder.isEmpty()) {
-                pending.add(remainder.split(Math.min(remainder.getMaxStackSize(), 64)));
-            }
+            storeDrop(prepareDrop.apply(stack.copy()));
         }
         owner.setChanged();
     }
 
+    /** Store items whose machine-specific harvest processing has already completed. */
+    public void storeDrops(List<ItemStack> drops) {
+        for (ItemStack stack : drops) {
+            storeDrop(stack.copy());
+        }
+        owner.setChanged();
+    }
+
+    private void storeDrop(ItemStack stack) {
+        ItemStack remainder = ItemHandlerHelper.insertItemStacked(items, stack, false);
+        while (!remainder.isEmpty()) {
+            pending.add(remainder.split(Math.min(remainder.getMaxStackSize(), 64)));
+        }
+    }
+
     public void flushPending() {
-        if (pending.isEmpty()) return;
+        if (pending.isEmpty() || isFull()) return;
         List<ItemStack> leftovers = new ArrayList<>();
         for (ItemStack stack : pending) {
             ItemStack remainder = ItemHandlerHelper.insertItemStacked(items, stack, false);

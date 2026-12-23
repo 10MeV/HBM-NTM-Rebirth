@@ -1,5 +1,7 @@
 package com.hbm.ntm.recipe;
 
+import net.minecraftforge.common.crafting.conditions.ICondition;
+
 import com.google.gson.JsonObject;
 import com.hbm.ntm.fluid.FluidType;
 import com.hbm.ntm.fluid.HbmFluidJsonUtil;
@@ -137,6 +139,11 @@ public class PyroOvenRecipe implements Recipe<Container> {
     public static class Serializer implements RecipeSerializer<PyroOvenRecipe> {
         @Override
         public PyroOvenRecipe fromJson(ResourceLocation id, JsonObject json) {
+            return fromJson(id, json, null);
+        }
+
+        @Override
+        public PyroOvenRecipe fromJson(ResourceLocation id, JsonObject json, @Nullable ICondition.IContext context) {
             Optional<HbmIngredient> inputItem = json.has("input_item")
                     ? Optional.of(HbmIngredient.fromJson(GsonHelper.getAsJsonObject(json, "input_item")))
                     : Optional.empty();
@@ -144,7 +151,7 @@ public class PyroOvenRecipe implements Recipe<Container> {
                     ? Optional.of(readFluidStack(GsonHelper.getAsJsonObject(json, "input_fluid")))
                     : Optional.empty();
             Optional<HbmItemOutput> outputItem = json.has("output_item")
-                    ? Optional.of(HbmItemOutput.fromJson(GsonHelper.getAsJsonObject(json, "output_item")))
+                    ? Optional.of(HbmItemOutput.fromJson(GsonHelper.getAsJsonObject(json, "output_item"), context))
                     : Optional.empty();
             Optional<HbmFluidStack> outputFluid = json.has("output_fluid")
                     ? Optional.of(readFluidStack(GsonHelper.getAsJsonObject(json, "output_fluid")))

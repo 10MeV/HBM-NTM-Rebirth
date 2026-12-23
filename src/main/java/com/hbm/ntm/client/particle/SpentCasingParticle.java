@@ -7,6 +7,8 @@ import com.hbm.ntm.client.obj.LegacyWavefrontModel;
 import com.hbm.ntm.client.render.LegacyParticleModelRenderContext;
 import com.hbm.ntm.client.render.LegacyParticleModelBatch;
 import com.hbm.ntm.client.render.LegacyPoseRotations;
+import com.hbm.ntm.client.render.shader.HbmShaderCompatibilityDetector;
+import com.hbm.ntm.client.renderer.M2Renderer;
 import com.hbm.ntm.sound.LegacySoundPlayer;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
@@ -32,11 +34,12 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
 @OnlyIn(Dist.CLIENT)
-public class SpentCasingParticle extends Particle {
+public class SpentCasingParticle extends Particle implements LegacyWavefrontModel.ParticleInstance {
     private static final float MODEL_SCALE = 0.05F;
     private static final float SMOKE_JITTER = 0.001F;
     private static final ResourceLocation MODEL_LOCATION = new ResourceLocation(HbmNtm.MOD_ID, "models/effect/casings.obj");
@@ -51,22 +54,28 @@ public class SpentCasingParticle extends Particle {
     private static final LegacyWavefrontModel.SelectionHandle SHOTGUN_CASE =
             MODEL.prepareRenderOnlyInCallOrder("ShotgunCase");
     private static boolean casingModelBatchActive;
+    private static boolean skipEarlyM2Pass;
+    private static boolean modelBatchStarted;
     private static final LegacyParticleModelBatch MODEL_BATCH = new LegacyParticleModelBatch();
+    private static final List<SpentCasingParticle> M2_CASES = new ArrayList<>();
     private static final ParticleRenderType RENDER_TYPE = new ParticleRenderType() {
         @Override
         public void begin(BufferBuilder builder, TextureManager textureManager) {
-            MODEL_BATCH.begin();
+            skipEarlyM2Pass = HbmShaderCompatibilityDetector.isDuplicateOpaqueParticlePass();
+            modelBatchStarted = false;
             casingModelBatchActive = false;
-            RenderSystem.depthMask(true);
-            RenderSystem.disableBlend();
+            M2_CASES.clear();
         }
 
         @Override
         public void end(Tesselator tesselator) {
+            if (!modelBatchStarted) return;
             try {
-                MODEL_BATCH.end();
+                flushM2Cases(MODEL_BATCH.buffer());
             } finally {
+                M2_CASES.clear();
                 casingModelBatchActive = false;
+                MODEL_BATCH.end();
             }
         }
 
@@ -101,6 +110,18 @@ public class SpentCasingParticle extends Particle {
     private final BlockPos.MutableBlockPos fluidSamplePos = new BlockPos.MutableBlockPos();
     private final PoseStack modelPose = new PoseStack();
     private final PoseStack smokePose = new PoseStack();
+    private int portEntity = -1;
+    private boolean instanceCase;
+    private int caseLight;
+
+    void ejectFrom(int entityId) {
+        this.portEntity = entityId;
+        this.instanceCase = !smoking && definition.type() == SpentCasingDefinition.CasingType.BOTTLENECK;
+    }
+
+    @Override public PoseStack.Pose particlePose() { return modelPose.last(); }
+    @Override public int particleLight() { return caseLight; }
+    @Override public int particleTint() { return definition.color(0); }
 
     public SpentCasingParticle(ClientLevel level, double x, double y, double z, double motionX, double motionY, double motionZ,
             float yaw, float pitch, float momentumPitch, float momentumYaw, String name, boolean smoking, int smokeLife,
@@ -283,6 +304,25 @@ public class SpentCasingParticle extends Particle {
 
     @Override
     public void render(VertexConsumer ignored, Camera camera, float partialTick) {
+        // Do not consume the port before the shooter's third-person model was drawn.
+        if (instanceCase && skipEarlyM2Pass) return;
+        if (!modelBatchStarted) {
+            MODEL_BATCH.begin();
+            modelBatchStarted = true;
+            RenderSystem.depthMask(true);
+            RenderSystem.disableBlend();
+        }
+        if (portEntity >= 0) {
+            // First visible sample only. Keep the original ballistic velocity, spin and collision afterwards.
+            Vec3 port = age <= 1 ? M2Renderer.ejectionPort(level.getEntity(portEntity), camera, partialTick) : null;
+            portEntity = -1;
+            if (port != null) {
+                setPos(port.x, port.y + bbHeight / 4.0F - definition.scaleY() * .01F, port.z);
+                xo = x;
+                yo = y;
+                zo = z;
+            }
+        }
         Vec3 cameraPos = camera.getPosition();
         double renderX = Mth.lerp(partialTick, this.xo, this.x);
         double renderY = Mth.lerp(partialTick, this.yo, this.y);
@@ -299,6 +339,13 @@ public class SpentCasingParticle extends Particle {
         poseStack.scale(this.definition.scaleX(), this.definition.scaleY(), this.definition.scaleZ());
 
         MultiBufferSource.BufferSource buffer = MODEL_BATCH.buffer();
+        if (instanceCase) {
+            flushCasingModelBatch(buffer);
+            caseLight = getLightColor(partialTick);
+            M2_CASES.add(this);
+            return;
+        }
+        flushM2Cases(buffer);
         boolean hasSmokeTrail = this.smokeNodeCount > 0;
         if (hasSmokeTrail) {
             // Legacy rendering presents the casing before its own ribbon.  Close an earlier
@@ -406,6 +453,19 @@ public class SpentCasingParticle extends Particle {
             case "ShotgunCase" -> SHOTGUN_CASE;
             default -> null;
         };
+    }
+
+    private static void flushM2Cases(MultiBufferSource.BufferSource buffer) {
+        if (M2_CASES.isEmpty()) return;
+        if (!MODEL.drawParticleInstances(BOTTLENECK, TEXTURE_LOCATION, buffer, M2_CASES)) {
+            try (var scope = LegacyParticleModelRenderContext.enter()) {
+                for (var casing : M2_CASES) {
+                    renderCasingPart("Bottleneck", casing.particleTint(), casing.modelPose, buffer, casing.caseLight);
+                }
+            }
+            casingModelBatchActive = true;
+        }
+        M2_CASES.clear();
     }
 
     private static void flushCasingModelBatch(MultiBufferSource.BufferSource buffer) {

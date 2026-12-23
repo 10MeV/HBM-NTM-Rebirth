@@ -239,7 +239,9 @@ public class FsbArmorItem extends ArmorItem implements ArmorDashProvider {
             return;
         }
         chestplate.fullSetTraits.handleHardLanding(player, fallDistance);
-        chestplate.fullSetTraits.playFall(player);
+        if (fallDistance > 0.5F) {
+            chestplate.fullSetTraits.playFall(player);
+        }
     }
 
     /** Compatibility entry for callers requesting only powered/fueled wear.

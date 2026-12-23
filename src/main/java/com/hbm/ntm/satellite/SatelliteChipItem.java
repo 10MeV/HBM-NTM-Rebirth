@@ -41,6 +41,8 @@ public class SatelliteChipItem extends Item implements ISatelliteChip {
 
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
+        // Vanilla recipe-book search also supplies the shared recipe result to tooltips.
+        stack = stack.copy();
         tooltip.add(Component.translatable("satchip.frequency")
                 .append(": " + getFrequency(stack)));
         for (String descriptionKey : descriptionKeys) {

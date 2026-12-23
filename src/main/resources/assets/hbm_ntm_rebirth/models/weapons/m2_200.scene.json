@@ -1,0 +1,517 @@
+{
+  "model": "hbm_ntm_rebirth:models/weapons/m2_200.obj",
+  "animation": "hbm_ntm_rebirth:models/weapons/animations/m2_200.json",
+  "duration_ms": 17867,
+  "rigid_item": true,
+  "parents": {
+    "Kick": "Pose",
+    "Action": "Kick",
+    "Bolt": "Action",
+    "Handle": "Action",
+    "Port": "Kick",
+    "Barrel": "Kick",
+    "Cover": "Kick",
+    "Catch": "Cover",
+    "Box": "Kick",
+    "CanLid": "Box",
+    "Trigger": "Kick",
+    "Front": "Kick",
+    "Sight": "Kick",
+    "SightSlide": "Sight",
+    "Round_00": "Box",
+    "Round_01": "Box",
+    "Link_01": "Box",
+    "Round_02": "Box",
+    "Link_02": "Box",
+    "Round_03": "Box",
+    "Link_03": "Box",
+    "Round_04": "Box",
+    "Link_04": "Box",
+    "Round_05": "Box",
+    "Link_05": "Box",
+    "Round_06": "Box",
+    "Link_06": "Box",
+    "Round_07": "Box",
+    "Link_07": "Box",
+    "Round_08": "Box",
+    "Link_08": "Box",
+    "Round_09": "Box",
+    "Link_09": "Box",
+    "Base": "Kick",
+    "Swing": "Base",
+    "Strut.L": "Swing",
+    "Slide.L": "Strut.L",
+    "Foot.L": "Slide.L",
+    "Strut.R": "Swing",
+    "Slide.R": "Strut.R",
+    "Foot.R": "Slide.R"
+  },
+  "materials": {
+    "steel": {
+      "frames": [
+        [
+          0,
+          {
+            "texture": "hbm_ntm_rebirth:textures/models/weapons/m2_200.png",
+            "emissive": false,
+            "translucent": false
+          }
+        ]
+      ]
+    },
+    "brass": {
+      "frames": [
+        [
+          0,
+          {
+            "texture": "hbm_ntm_rebirth:textures/models/weapons/m2_cartridge.png",
+            "emissive": false,
+            "translucent": false
+          }
+        ]
+      ]
+    }
+  },
+  "parts": [
+    {
+      "name": "Trigger",
+      "bus": "Trigger",
+      "material": "steel",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ]
+    },
+    {
+      "name": "Swing",
+      "bus": "Swing",
+      "material": "steel",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ]
+    },
+    {
+      "name": "Strut.R",
+      "bus": "Strut.R",
+      "material": "steel",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ]
+    },
+    {
+      "name": "Strut.L",
+      "bus": "Strut.L",
+      "material": "steel",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ]
+    },
+    {
+      "name": "Slide.R",
+      "bus": "Slide.R",
+      "material": "steel",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ]
+    },
+    {
+      "name": "Slide.L",
+      "bus": "Slide.L",
+      "material": "steel",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ]
+    },
+    {
+      "name": "SightSlide",
+      "bus": "SightSlide",
+      "material": "steel",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ]
+    },
+    {
+      "name": "Sight",
+      "bus": "Sight",
+      "material": "steel",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ]
+    },
+    {
+      "name": "Port",
+      "bus": "Port",
+      "material": "steel",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ]
+    },
+    {
+      "name": "Link_09",
+      "bus": "Link_09",
+      "material": "steel",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ]
+    },
+    {
+      "name": "Link_08",
+      "bus": "Link_08",
+      "material": "steel",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ]
+    },
+    {
+      "name": "Link_07",
+      "bus": "Link_07",
+      "material": "steel",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ]
+    },
+    {
+      "name": "Link_06",
+      "bus": "Link_06",
+      "material": "steel",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ]
+    },
+    {
+      "name": "Link_05",
+      "bus": "Link_05",
+      "material": "steel",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ]
+    },
+    {
+      "name": "Link_04",
+      "bus": "Link_04",
+      "material": "steel",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ]
+    },
+    {
+      "name": "Link_03",
+      "bus": "Link_03",
+      "material": "steel",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ]
+    },
+    {
+      "name": "Link_02",
+      "bus": "Link_02",
+      "material": "steel",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ]
+    },
+    {
+      "name": "Link_01",
+      "bus": "Link_01",
+      "material": "steel",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ]
+    },
+    {
+      "name": "Kick",
+      "bus": "Kick",
+      "material": "steel",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ]
+    },
+    {
+      "name": "Handle",
+      "bus": "Handle",
+      "material": "steel",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ]
+    },
+    {
+      "name": "Front",
+      "bus": "Front",
+      "material": "steel",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ]
+    },
+    {
+      "name": "Foot.R",
+      "bus": "Foot.R",
+      "material": "steel",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ]
+    },
+    {
+      "name": "Foot.L",
+      "bus": "Foot.L",
+      "material": "steel",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ]
+    },
+    {
+      "name": "Cover",
+      "bus": "Cover",
+      "material": "steel",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ]
+    },
+    {
+      "name": "Catch",
+      "bus": "Catch",
+      "material": "steel",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ]
+    },
+    {
+      "name": "CanLid",
+      "bus": "CanLid",
+      "material": "steel",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ]
+    },
+    {
+      "name": "Box",
+      "bus": "Box",
+      "material": "steel",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ]
+    },
+    {
+      "name": "Bolt",
+      "bus": "Bolt",
+      "material": "steel",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ]
+    },
+    {
+      "name": "Base",
+      "bus": "Base",
+      "material": "steel",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ]
+    },
+    {
+      "name": "Barrel",
+      "bus": "Barrel",
+      "material": "steel",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ]
+    },
+    {
+      "name": "Round_09",
+      "bus": "Round_09",
+      "material": "brass",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ]
+    },
+    {
+      "name": "Round_08",
+      "bus": "Round_08",
+      "material": "brass",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ]
+    },
+    {
+      "name": "Round_07",
+      "bus": "Round_07",
+      "material": "brass",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ]
+    },
+    {
+      "name": "Round_06",
+      "bus": "Round_06",
+      "material": "brass",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ]
+    },
+    {
+      "name": "Round_05",
+      "bus": "Round_05",
+      "material": "brass",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ]
+    },
+    {
+      "name": "Round_04",
+      "bus": "Round_04",
+      "material": "brass",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ]
+    },
+    {
+      "name": "Round_03",
+      "bus": "Round_03",
+      "material": "brass",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ]
+    },
+    {
+      "name": "Round_02",
+      "bus": "Round_02",
+      "material": "brass",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ]
+    },
+    {
+      "name": "Round_01",
+      "bus": "Round_01",
+      "material": "brass",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ]
+    },
+    {
+      "name": "Round_00",
+      "bus": "Round_00",
+      "material": "brass",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ]
+    }
+  ]
+}

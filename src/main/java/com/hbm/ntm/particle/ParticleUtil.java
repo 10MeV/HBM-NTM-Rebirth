@@ -1338,8 +1338,16 @@ public final class ParticleUtil {
     public static void spawnCasing(Level level, double x, double y, double z, double motionX, double motionY, double motionZ,
             float yaw, float pitch, float momentumPitch, float momentumYaw, String name, boolean smoking, int smokeLife,
             double smokeLift, int nodeLife) {
+        spawnCasing(level, x, y, z, motionX, motionY, motionZ, yaw, pitch, momentumPitch, momentumYaw, name,
+                smoking, smokeLife, smokeLift, nodeLife, -1);
+    }
+
+    public static void spawnCasing(Level level, double x, double y, double z, double motionX, double motionY, double motionZ,
+            float yaw, float pitch, float momentumPitch, float momentumYaw, String name, boolean smoking, int smokeLife,
+            double smokeLift, int nodeLife, int portEntity) {
         CompoundTag data = new CompoundTag();
         data.putString("type", TYPE_CASING);
+        if (portEntity >= 0) data.putInt("portEntity", portEntity);
         data.putDouble("mX", motionX);
         data.putDouble("mY", motionY);
         data.putDouble("mZ", motionZ);

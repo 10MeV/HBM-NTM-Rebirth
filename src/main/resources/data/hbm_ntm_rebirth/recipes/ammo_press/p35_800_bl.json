@@ -1,0 +1,34 @@
+{
+  "type": "hbm_ntm_rebirth:ammo_press",
+  "input": [
+    null,
+    {
+      "count": 1,
+      "ingredient": {
+        "tag": "forge:ingots/bscco"
+      }
+    },
+    null,
+    null,
+    {
+      "count": 5,
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:ammo_secret_p35_800"
+      }
+    },
+    null,
+    null,
+    {
+      "count": 2,
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:powder_magic"
+      }
+    },
+    null
+  ],
+  "output": {
+    "count": 5,
+    "item": "hbm_ntm_rebirth:ammo_secret_p35_800_bl"
+  },
+  "source_order": 93
+}

@@ -99,16 +99,12 @@ public final class AnnihilatorRecipeCategory implements HbmJeiRecipeCategory<Ann
                 .toList();
         for (AnnihilatorRecipe recipe : recipes) {
             List<ItemStack> inputs = inputStacks(recipe.key());
-            if (inputs.isEmpty() || containsLegacySecretItem(inputs)) {
+            if (inputs.isEmpty()) {
                 continue;
             }
             int milestoneIndex = 0;
             for (AnnihilatorRecipe.Milestone milestone : recipe.milestones()) {
                 ItemStack output = milestone.payout();
-                if (isLegacySecretItem(output)) {
-                    milestoneIndex++;
-                    continue;
-                }
                 displays.add(new DisplayRecipe(recipe.getId(), recipe.sourceOrder(), milestoneIndex,
                         withAmountLore(inputs, milestone.amount()), output, milestone.amount()));
                 milestoneIndex++;
@@ -170,16 +166,6 @@ public final class AnnihilatorRecipeCategory implements HbmJeiRecipeCategory<Ann
                 .map(stack -> HbmItemStackUtil.addTooltipToStack(stack, label))
                 .filter(stack -> !stack.isEmpty())
                 .toList();
-    }
-
-    private static boolean containsLegacySecretItem(List<ItemStack> stacks) {
-        return stacks.stream().anyMatch(AnnihilatorRecipeCategory::isLegacySecretItem);
-    }
-
-    private static boolean isLegacySecretItem(ItemStack stack) {
-        return LegacyMetaItemMappings.legacyIdentity(stack)
-                .map(identity -> LegacyMetaItemMappings.ITEM_SECRET.equals(identity.legacyId()))
-                .orElse(false);
     }
 
     public record DisplayRecipe(ResourceLocation sourceId, int sourceOrder, int milestoneIndex,

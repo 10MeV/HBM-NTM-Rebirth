@@ -48,7 +48,7 @@ public final class LegacySednaGunConfigs {
             standardMode(0, 300.0F, 4, 23, Crosshair.CIRCLE, "Lego.LAMBDA_STANDARD_SMOKE",
                     "Orchestras.ORCHESTRA_PEPPERBOX", "XFactoryBlackPowder.LAMBDA_PEPPERBOX_ANIMS")
                     .receiver(SednaReceiverConfig.fromMagazine(LegacySednaMagazineConfigs.GUN_PEPPERBOX)
-                            .damage(5.0F).delay(27).reload(67).jam(58)
+                            .damage(7.5F).delay(27).reload(67).jam(58)
                             .sound("NTMSounds.GUN_POWDER_FIRE", 1.0F, 1.0F)
                             .offset(0.75D, -0.0625D, -0.1875D).standardFire()
                             .recoil("XFactoryBlackPowder.LAMBDA_RECOIL_PEPPERBOX").build())
@@ -59,7 +59,7 @@ public final class LegacySednaGunConfigs {
             standardMode(0, 300.0F, 4, 23, Crosshair.CIRCLE, "Lego.LAMBDA_STANDARD_SMOKE",
                     "Orchestras.ORCHESTRA_ATLAS", "XFactory357.LAMBDA_ATLAS_ANIMS")
                     .receiver(SednaReceiverConfig.fromMagazine(LegacySednaMagazineConfigs.GUN_LIGHT_REVOLVER)
-                            .damage(7.5F).delay(11).reload(55).jam(45)
+                            .damage(8.0F).delay(11).reload(55).jam(45)
                             .sound("NTMSounds.GUN_PISTOL_FIRE", 1.0F, 1.0F)
                             .offset(0.75D, -0.0625D, -0.3125D).standardFire()
                             .recoil("XFactory357.LAMBDA_RECOIL_ATLAS").build())
@@ -114,7 +114,7 @@ public final class LegacySednaGunConfigs {
                     "Orchestras.ORCHESTRA_HENRY", "XFactory44.LAMBDA_HENRY_ANIMS")
                     .reloadSequential(true)
                     .receiver(SednaReceiverConfig.fromMagazine(LegacySednaMagazineConfigs.GUN_HENRY)
-                            .damage(10.0F).delay(20).reload(25, 11, 14, 8).jam(45)
+                            .damage(20.0F).delay(20).reload(25, 11, 14, 8).jam(45)
                             .sound("NTMSounds.GUN_RIFLE_FIRE", 1.0F, 1.0F)
                             .offset(0.75D, -0.0625D, -0.1875D).standardFire()
                             .recoil("XFactory44.LAMBDA_RECOIL_HENRY").build())
@@ -125,7 +125,7 @@ public final class LegacySednaGunConfigs {
                     "Orchestras.ORCHESTRA_HENRY", "XFactory44.LAMBDA_HENRY_ANIMS")
                     .reloadSequential(true)
                     .receiver(SednaReceiverConfig.fromMagazine(LegacySednaMagazineConfigs.GUN_HENRY_LINCOLN)
-                            .damage(20.0F).spreadHipfire(0.0F).delay(20).reload(25, 11, 14, 8).jam(45)
+                            .damage(25.0F).spreadHipfire(0.0F).delay(20).reload(25, 11, 14, 8).jam(45)
                             .sound("NTMSounds.GUN_RIFLE_FIRE", 1.0F, 1.25F)
                             .offset(0.75D, -0.0625D, -0.1875D).standardFire()
                             .recoil("XFactory44.LAMBDA_RECOIL_HENRY").build())
@@ -183,7 +183,7 @@ public final class LegacySednaGunConfigs {
             standardMode(0, 3000.0F, 20, 31, Crosshair.L_CIRCLE, "XFactory9mm.LAMBDA_SMOKE",
                     "Orchestras.ORCHESTRA_GREASEGUN", "XFactory9mm.LAMBDA_GREASEGUN_ANIMS")
                     .receiver(SednaReceiverConfig.fromMagazine(LegacySednaMagazineConfigs.GUN_GREASEGUN)
-                            .damage(3.0F).delay(4).dryDelay(40).auto(true).spread(0.015F)
+                            .damage(7.0F).delay(4).dryDelay(40).auto(true).spread(0.015F)
                             .reload(60).jam(55).sound("NTMSounds.GUN_GREASEGUN_FIRE", 1.0F, 1.0F)
                             .offset(1.0D, -0.15625D, -0.25D).standardFire()
                             .recoil("XFactory9mm.LAMBDA_RECOIL_GREASEGUN").build())
@@ -205,7 +205,7 @@ public final class LegacySednaGunConfigs {
             standardMode(0, 3000.0F, 15, 31, Crosshair.CIRCLE, "XFactory9mm.LAMBDA_SMOKE",
                     "Orchestras.ORCHESTRA_UZI", "XFactory9mm.LAMBDA_UZI_ANIMS")
                     .receiver(SednaReceiverConfig.fromMagazine(LegacySednaMagazineConfigs.GUN_UZI)
-                            .damage(3.0F).delay(2).dryDelay(25).auto(true).spread(0.005F)
+                            .damage(9.0F).delay(2).dryDelay(25).auto(true).spread(0.005F)
                             .reload(55).jam(50).sound("NTMSounds.GUN_UZI_FIRE", 1.0F, 1.0F)
                             .offset(1.0D, -0.15625D, -0.25D).standardFire()
                             .recoil("XFactory9mm.LAMBDA_RECOIL_UZI").build())
@@ -221,7 +221,7 @@ public final class LegacySednaGunConfigs {
                     .decider("GunStateDecider.LAMBDA_STANDARD_DECIDER")
                     .animation("XFactory9mm.LAMBDA_UZI_ANIMS")
                     .receiver(SednaReceiverConfig.fromMagazine(LegacySednaMagazineConfigs.GUN_UZI_AKIMBO_PRIMARY, 0)
-                            .damage(3.0F).spreadHipfire(0.0F).delay(2).dryDelay(25).auto(true)
+                            .damage(8.0F).spreadHipfire(0.0F).delay(2).dryDelay(25).auto(true)
                             .spread(0.005F).reload(55).jam(50)
                             .sound("NTMSounds.GUN_UZI_FIRE", 1.0F, 1.0F)
                             .offset(1.0D, -0.15625D, 0.375D).standardFire()
@@ -236,7 +236,7 @@ public final class LegacySednaGunConfigs {
                     .decider("XFactory9mm.LAMBDA_SECOND_UZI")
                     .animation("XFactory9mm.LAMBDA_UZI_ANIMS")
                     .receiver(SednaReceiverConfig.fromMagazine(LegacySednaMagazineConfigs.GUN_UZI_AKIMBO_SECONDARY, 0)
-                            .damage(3.0F).spreadHipfire(0.0F).delay(2).dryDelay(25).auto(true)
+                            .damage(8.0F).spreadHipfire(0.0F).delay(2).dryDelay(25).auto(true)
                             .spread(0.005F).reload(55).jam(50)
                             .sound("NTMSounds.GUN_UZI_FIRE", 1.0F, 1.0F)
                             .offset(1.0D, -0.15625D, -0.375D).standardFire()
@@ -250,7 +250,7 @@ public final class LegacySednaGunConfigs {
             standardMode(0, 4425.0F, 15, 38, Crosshair.L_CIRCLE, "XFactory22lr.LAMBDA_SMOKE",
                     "Orchestras.ORCHESTRA_AM180", "XFactory22lr.LAMBDA_AM180_ANIMS")
                     .receiver(SednaReceiverConfig.fromMagazine(LegacySednaMagazineConfigs.GUN_AM180)
-                            .damage(2.0F).delay(1).dryDelay(10).auto(true).spread(0.01F)
+                            .damage(5.0F).delay(1).dryDelay(10).auto(true).spread(0.01F)
                             .reload(66).jam(30).sound("NTMSounds.GUN_GREASEGUN_FIRE", 1.0F, 1.0F)
                             .offset(1.0D, -0.09375D, -0.1875D).standardFire()
                             .recoil("XFactory22lr.LAMBDA_RECOIL_AM180").build())
@@ -305,7 +305,7 @@ public final class LegacySednaGunConfigs {
                     "Orchestras.ORCHESTRA_G3", "XFactory556mm.LAMBDA_G3_ANIMS")
                     .pressSecondary("Lego.LAMBDA_STANDARD_CLICK_SECONDARY")
                     .receiver(SednaReceiverConfig.fromMagazine(LegacySednaMagazineConfigs.GUN_G3)
-                            .damage(5.0F).delay(2).dryDelay(15).auto(true)
+                            .damage(8.0F).delay(2).dryDelay(15).auto(true)
                             .reload(50).jam(47).sound("NTMSounds.GUN_ASSAULT_FIRE", 1.0F, 1.0F)
                             .offset(1.0D, -0.15625D, -0.25D).standardFire()
                             .recoil("XFactory556mm.LAMBDA_RECOIL_G3").build())
@@ -318,7 +318,7 @@ public final class LegacySednaGunConfigs {
                     .scopeTexture("hbm:textures/misc/scope_bolt.png")
                     .pressSecondary("Lego.LAMBDA_STANDARD_CLICK_SECONDARY")
                     .receiver(SednaReceiverConfig.fromMagazine(LegacySednaMagazineConfigs.GUN_G3_ZEBRA)
-                            .damage(7.5F).delay(2).dryDelay(15).auto(true).spreadHipfire(0.01F)
+                            .damage(10.0F).delay(2).dryDelay(15).auto(true).spreadHipfire(0.01F)
                             .reload(50).jam(47).sound("NTMSounds.GUN_RIFLE_SILENCER", 1.0F, 1.0F)
                             .offset(1.0D, -0.15625D, -0.25D).standardFire()
                             .recoil("XFactory556mm.LAMBDA_RECOIL_ZEBRA").build())
@@ -337,7 +337,7 @@ public final class LegacySednaGunConfigs {
                     .decider("XFactory556mm.LAMBDA_STG77_DECIDER")
                     .animation("XFactory556mm.LAMBDA_STG77_ANIMS")
                     .receiver(SednaReceiverConfig.fromMagazine(LegacySednaMagazineConfigs.GUN_STG77)
-                            .damage(10.0F).delay(2).dryDelay(15).auto(true)
+                            .damage(12.0F).delay(2).dryDelay(15).auto(true)
                             .reload(46).jam(0).sound("NTMSounds.GUN_ASSAULT_FIRE", 1.0F, 1.0F)
                             .offset(1.0D, -0.15625D, -0.25D).standardFire()
                             .recoil("XFactory556mm.LAMBDA_RECOIL_STG").build())
@@ -349,7 +349,7 @@ public final class LegacySednaGunConfigs {
                     "Orchestras.ORCHESTRA_CARBINE", "XFactory762mm.LAMBDA_CARBINE_ANIMS")
                     .reloadSequential(true)
                     .receiver(SednaReceiverConfig.fromMagazine(LegacySednaMagazineConfigs.GUN_CARBINE)
-                            .damage(15.0F).delay(5).dryDelay(15).spread(0.0F)
+                            .damage(17.0F).delay(5).dryDelay(15).spread(0.0F)
                             .reload(30, 0, 15, 0).jam(60).sound("NTMSounds.GUN_POWDER_FIRE", 1.0F, 1.0F)
                             .offset(1.0D, -0.15625D, -0.25D).standardFire()
                             .recoil("XFactory762mm.LAMBDA_RECOIL_CARBINE").build())
@@ -359,7 +359,7 @@ public final class LegacySednaGunConfigs {
             standardMode(0, 50000.0F, 20, 20, Crosshair.L_CIRCLE, "XFactory762mm.LAMBDA_SMOKE",
                     "Orchestras.ORCHESTRA_MINIGUN", "XFactory762mm.LAMBDA_MINIGUN_ANIMS")
                     .receiver(SednaReceiverConfig.fromMagazine(LegacySednaMagazineConfigs.GUN_MINIGUN)
-                            .damage(6.0F).delay(1).dryDelay(15).auto(true).spread(0.01F)
+                            .damage(12.0F).delay(1).dryDelay(15).auto(true).spread(0.01F)
                             .sound("NTMSounds.GUN_MINIGUN_FIRE", 1.0F, 1.0F)
                             .offset(1.0D, -0.15625D, -0.25D).standardFire()
                             .recoil("XFactory762mm.LAMBDA_RECOIL_MINIGUN").build())
@@ -370,7 +370,7 @@ public final class LegacySednaGunConfigs {
             standardMode(0, 50000.0F, 20, 20, Crosshair.L_CIRCLE, "",
                     "Orchestras.ORCHESTRA_MINIGUN", "XFactory762mm.LAMBDA_MINIGUN_ANIMS")
                     .receiver(SednaReceiverConfig.fromMagazine(LegacySednaMagazineConfigs.GUN_MINIGUN_LACUNAE)
-                            .damage(12.0F).delay(1).dryDelay(15).auto(true).reload(15).spread(0.01F)
+                            .damage(32.0F).delay(1).dryDelay(15).auto(true).reload(15).spread(0.01F)
                             .sound("NTMSounds.GUN_LASER_GATLING_FIRE", 1.0F, 1.0F)
                             .offset(1.0D, -0.15625D, -0.25D).standardFire()
                             .recoil("XFactory762mm.LAMBDA_RECOIL_LACUNAE").build())
@@ -386,7 +386,7 @@ public final class LegacySednaGunConfigs {
                     .decider("GunStateDecider.LAMBDA_STANDARD_DECIDER")
                     .animation("XFactory762mm.LAMBDA_MINIGUN_ANIMS")
                     .receiver(SednaReceiverConfig.fromMagazine(LegacySednaMagazineConfigs.GUN_MINIGUN_DUAL_PRIMARY, 0)
-                            .damage(6.0F).delay(1).dryDelay(15).auto(true).spread(0.01F)
+                            .damage(12.0F).delay(1).dryDelay(15).auto(true).spread(0.01F)
                             .sound("NTMSounds.GUN_MINIGUN_FIRE", 1.0F, 1.0F)
                             .offset(1.0D, -0.15625D, 0.25D).standardFire()
                             .recoil("XFactory762mm.LAMBDA_RECOIL_MINIGUN").build())
@@ -400,7 +400,7 @@ public final class LegacySednaGunConfigs {
                     .decider("XFactory762mm.LAMBDA_SECOND_MINIGUN")
                     .animation("XFactory762mm.LAMBDA_MINIGUN_ANIMS")
                     .receiver(SednaReceiverConfig.fromMagazine(LegacySednaMagazineConfigs.GUN_MINIGUN_DUAL_SECONDARY, 0)
-                            .damage(6.0F).delay(1).dryDelay(15).auto(true).spread(0.01F)
+                            .damage(12.0F).delay(1).dryDelay(15).auto(true).spread(0.01F)
                             .sound("NTMSounds.GUN_MINIGUN_FIRE", 1.0F, 1.0F)
                             .offset(1.0D, -0.15625D, -0.25D).standardFire()
                             .recoil("XFactory762mm.LAMBDA_RECOIL_MINIGUN").build())
@@ -412,7 +412,7 @@ public final class LegacySednaGunConfigs {
                     "Orchestras.ORCHESTRA_MAS36", "XFactory762mm.LAMBDA_MAS36_ANIMS")
                     .reloadSequential(true)
                     .receiver(SednaReceiverConfig.fromMagazine(LegacySednaMagazineConfigs.GUN_MAS36)
-                            .damage(30.0F).delay(25).dryDelay(25).spread(0.0F)
+                            .damage(35.0F).delay(25).dryDelay(25).spread(0.0F)
                             .reload(43).jam(43).sound("NTMSounds.GUN_HEAVY_RIFLE_FIRE", 1.0F, 1.0F)
                             .offset(1.0D, -0.09375D, -0.25D).standardFire()
                             .recoil("XFactory762mm.LAMBDA_RECOIL_CARBINE").build())
@@ -425,7 +425,7 @@ public final class LegacySednaGunConfigs {
                     "Orchestras.ORCHESTRA_MARESLEG", "XFactory12ga.LAMBDA_MARESLEG_ANIMS")
                     .reloadSequential(true)
                     .receiver(SednaReceiverConfig.fromMagazine(LegacySednaMagazineConfigs.GUN_MARESLEG)
-                            .damage(16.0F).delay(20).reload(22, 10, 13, 0).jam(24)
+                            .damage(32.0F).delay(20).reload(22, 10, 13, 0).jam(24)
                             .sound("NTMSounds.GUN_SHOTGUN_FIRE", 1.0F, 1.0F)
                             .offset(0.75D, -0.0625D, -0.1875D).standardFire()
                             .recoil("XFactory12ga.LAMBDA_RECOIL_MARESLEG").build())
@@ -443,7 +443,7 @@ public final class LegacySednaGunConfigs {
                     .animation("XFactory12ga.LAMBDA_MARESLEG_SHORT_ANIMS")
                     .receiver(SednaReceiverConfig.fromMagazine(
                             LegacySednaMagazineConfigs.GUN_MARESLEG_AKIMBO_PRIMARY, 0)
-                            .damage(16.0F).spreadHipfire(0.0F).spreadAmmo(1.35F).delay(20)
+                            .damage(32.0F).spreadHipfire(0.0F).spreadAmmo(1.35F).delay(20)
                             .reload(22, 10, 13, 0).jam(24)
                             .sound("NTMSounds.GUN_SHOTGUN_FIRE", 1.0F, 1.0F)
                             .offset(0.75D, -0.0625D, 0.1875D).standardFire()
@@ -460,7 +460,7 @@ public final class LegacySednaGunConfigs {
                     .animation("XFactory12ga.LAMBDA_MARESLEG_SHORT_ANIMS")
                     .receiver(SednaReceiverConfig.fromMagazine(
                             LegacySednaMagazineConfigs.GUN_MARESLEG_AKIMBO_SECONDARY, 0)
-                            .damage(16.0F).spreadHipfire(0.0F).spreadAmmo(1.35F).delay(20)
+                            .damage(32.0F).spreadHipfire(0.0F).spreadAmmo(1.35F).delay(20)
                             .reload(22, 10, 13, 0).jam(24)
                             .sound("NTMSounds.GUN_SHOTGUN_FIRE", 1.0F, 1.0F)
                             .offset(0.75D, -0.0625D, -0.1875D).standardFire()
@@ -474,7 +474,7 @@ public final class LegacySednaGunConfigs {
                     "Orchestras.ORCHESTRA_MARESLEG_SHORT", "XFactory12ga.LAMBDA_MARESLEG_SHORT_ANIMS")
                     .reloadSequential(true)
                     .receiver(SednaReceiverConfig.fromMagazine(LegacySednaMagazineConfigs.GUN_MARESLEG_BROKEN)
-                            .damage(48.0F).spreadAmmo(1.15F).delay(20)
+                            .damage(64.0F).spreadAmmo(1.15F).delay(20)
                             .reload(22, 10, 13, 0).jam(24)
                             .sound("NTMSounds.GUN_SHOTGUN_FIRE", 1.0F, 1.0F)
                             .offset(0.75D, -0.0625D, -0.1875D)
@@ -487,7 +487,7 @@ public final class LegacySednaGunConfigs {
                     "Orchestras.ORCHESTRA_LIBERATOR", "XFactory12ga.LAMBDA_LIBERATOR_ANIMS")
                     .reloadSequential(true)
                     .receiver(SednaReceiverConfig.fromMagazine(LegacySednaMagazineConfigs.GUN_LIBERATOR)
-                            .damage(16.0F).delay(20).rounds(4).reload(25, 15, 7, 0).jam(45)
+                            .damage(32.0F).delay(20).rounds(4).reload(25, 15, 7, 0).jam(45)
                             .sound("NTMSounds.GUN_LIBERATOR_FIRE", 1.0F, 1.0F)
                             .offset(0.75D, -0.0625D, -0.1875D).standardFire()
                             .recoil("XFactory12ga.LAMBDA_RECOIL_LIBERATOR").build())
@@ -501,7 +501,7 @@ public final class LegacySednaGunConfigs {
                     .pressSecondary("XFactory12ga.LAMBDA_SPAS_SECONDARY")
                     .pressTertiary("")
                     .receiver(SednaReceiverConfig.fromMagazine(LegacySednaMagazineConfigs.GUN_SPAS12)
-                            .damage(32.0F).spreadHipfire(0.0F).delay(20)
+                            .damage(48.0F).spreadHipfire(0.0F).delay(20)
                             .reload(5, 10, 10, 10, 0).jam(36)
                             .sound("NTMSounds.GUN_SPAS_FIRE", 1.0F, 1.0F)
                             .offset(0.75D, -0.0625D, -0.1875D).standardFire()
@@ -513,7 +513,7 @@ public final class LegacySednaGunConfigs {
                     "Orchestras.ORCHESTRA_SHREDDER", "XFactory12ga.LAMBDA_SHREDDER_ANIMS")
                     .reloadSequential(true)
                     .receiver(SednaReceiverConfig.fromMagazine(LegacySednaMagazineConfigs.GUN_AUTOSHOTGUN)
-                            .damage(48.0F).delay(10).auto(true).autoAfterDry(true)
+                            .damage(64.0F).delay(10).auto(true).autoAfterDry(true)
                             .dryfireAfterAuto(true).reload(44).jam(19)
                             .sound("NTMSounds.GUN_SHREDDER_FIRE", 1.0F, 1.0F)
                             .offset(0.75D, -0.125D, -0.25D).standardFire()
@@ -526,7 +526,7 @@ public final class LegacySednaGunConfigs {
                     "Orchestras.ORCHESTRA_SHREDDER", "XFactory12ga.LAMBDA_SHREDDER_ANIMS")
                     .reloadSequential(true)
                     .receiver(SednaReceiverConfig.fromMagazine(LegacySednaMagazineConfigs.GUN_AUTOSHOTGUN_SHREDDER)
-                            .damage(50.0F).delay(10).auto(true).autoAfterDry(true)
+                            .damage(80.0F).delay(10).auto(true).autoAfterDry(true)
                             .dryfireAfterAuto(true).reload(44).jam(19)
                             .sound("NTMSounds.GUN_SHREDDER_FIRE", 1.0F, 1.0F)
                             .offset(0.75D, -0.125D, -0.25D).standardFire()
@@ -539,7 +539,7 @@ public final class LegacySednaGunConfigs {
                     "Orchestras.ORCHESTRA_SHREDDER_SEXY", "XFactory12ga.LAMBDA_SEXY_ANIMS")
                     .reloadSequential(true).inspectCancel(false).hideCrosshair(false)
                     .receiver(SednaReceiverConfig.fromMagazine(LegacySednaMagazineConfigs.GUN_AUTOSHOTGUN_SEXY)
-                            .damage(64.0F).delay(4).auto(true).dryfireAfterAuto(true)
+                            .damage(96.0F).delay(4).auto(true).dryfireAfterAuto(true)
                             .reload(110).jam(19).sound("NTMSounds.GUN_SHREDDER_FIRE", 1.0F, 1.0F)
                             .offset(0.75D, -0.125D, -0.25D).standardFire()
                             .recoil("XFactory12ga.LAMBDA_RECOIL_SEXY").build())
@@ -552,7 +552,7 @@ public final class LegacySednaGunConfigs {
                     "Orchestras.ORCHESTRA_DOUBLE_BARREL", "XFactory10ga.LAMBDA_DOUBLE_BARREL_ANIMS")
                     .pressSecondary("XFactory10ga.LAMBDA_DOUBLE_SECONDARY")
                     .receiver(SednaReceiverConfig.fromMagazine(LegacySednaMagazineConfigs.GUN_DOUBLE_BARREL)
-                            .damage(30.0F).rounds(2).delay(10).reload(41).reloadOnEmpty(true)
+                            .damage(45.0F).rounds(2).delay(10).reload(41).reloadOnEmpty(true)
                             .sound("NTMSounds.GUN_SHOTGUN_FIRE", 1.0F, 0.9F)
                             .offset(0.75D, -0.0625D, -0.1875D).standardFire()
                             .recoil("XFactory10ga.LAMBDA_RECOIL_DOUBLE_BARREL").build())
@@ -565,7 +565,7 @@ public final class LegacySednaGunConfigs {
                     .pressSecondary("XFactory10ga.LAMBDA_DOUBLE_SECONDARY")
                     .receiver(SednaReceiverConfig.fromMagazine(
                             LegacySednaMagazineConfigs.GUN_DOUBLE_BARREL_SACRED_DRAGON)
-                            .damage(45.0F).spreadAmmo(1.35F).rounds(2).delay(10).reload(41)
+                            .damage(64.0F).spreadAmmo(1.35F).rounds(2).delay(10).reload(41)
                             .reloadOnEmpty(true).sound("NTMSounds.GUN_SHOTGUN_FIRE", 1.0F, 0.9F)
                             .offset(0.75D, -0.0625D, -0.1875D).standardFire()
                             .recoil("XFactory10ga.LAMBDA_RECOIL_DOUBLE_BARREL").build())
@@ -577,7 +577,7 @@ public final class LegacySednaGunConfigs {
                     "Orchestras.ORCHESTRA_SHREDDER_SEXY", "XFactory12ga.LAMBDA_SEXY_ANIMS")
                     .reloadSequential(true).inspectCancel(false).hideCrosshair(false)
                     .receiver(SednaReceiverConfig.fromMagazine(LegacySednaMagazineConfigs.GUN_AUTOSHOTGUN_HERETIC)
-                            .damage(100.0F).delay(3).auto(true).dryfireAfterAuto(true)
+                            .damage(150.0F).delay(3).auto(true).dryfireAfterAuto(true)
                             .reload(110).jam(19).sound("NTMSounds.GUN_SHREDDER_FIRE", 1.0F, 1.0F)
                             .offset(0.75D, -0.125D, -0.25D)
                             .fireHandlers("Lego.LAMBDA_STANDARD_CAN_FIRE", "Lego.LAMBDA_NOWEAR_FIRE")
@@ -600,7 +600,7 @@ public final class LegacySednaGunConfigs {
                     "Orchestras.ORCHESTRA_CONGOLAKE", "XFactory40mm.LAMBDA_CONGOLAKE_ANIMS")
                     .reloadSequential(true).reloadChangeType(true)
                     .receiver(SednaReceiverConfig.fromMagazine(LegacySednaMagazineConfigs.GUN_CONGOLAKE)
-                            .damage(20.0F).delay(24).reload(16, 16, 16, 0).jam(0)
+                            .damage(50.0F).delay(24).reload(16, 16, 16, 0).jam(0)
                             .sound("NTMSounds.GUN_CONGO_FIRE", 1.0F, 1.0F)
                             .offset(0.75D, -0.0625D, -0.1875D).standardFire()
                             .recoil("XFactory40mm.LAMBDA_RECOIL_GL").build())
@@ -612,7 +612,7 @@ public final class LegacySednaGunConfigs {
                     "Orchestras.ORCHESTRA_MK108", "XFactory40mm.LAMBDA_MK108_ANIMS")
                     .hideCrosshair(false)
                     .receiver(SednaReceiverConfig.fromMagazine(LegacySednaMagazineConfigs.GUN_MK108)
-                            .damage(25.0F).delay(10).auto(true).dryfireAfterAuto(true)
+                            .damage(75.0F).delay(10).auto(true).dryfireAfterAuto(true)
                             .reload(135).jam(25).sound("NTMSounds.GUN_MK108_FIRE", 1.0F, 1.0F)
                             .offset(0.75D, -0.125D, -0.125D).standardFire()
                             .recoil("XFactory40mm.LAMBDA_RECOIL_MK108").build())
@@ -624,7 +624,7 @@ public final class LegacySednaGunConfigs {
                     "Orchestras.ORCHESTRA_AMAT", "XFactory50.LAMBDA_AMAT_ANIMS")
                     .scopeTexture("hbm:textures/misc/scope_amat.png")
                     .receiver(SednaReceiverConfig.fromMagazine(LegacySednaMagazineConfigs.GUN_AMAT)
-                            .damage(30.0F).delay(25).dryDelay(25).spreadHipfire(0.05F)
+                            .damage(80.0F).delay(25).dryDelay(25).spreadHipfire(0.05F)
                             .reload(51).jam(43).sound("NTMSounds.GUN_AMAT_FIRE", 1.0F, 1.0F)
                             .offset(1.0D, -0.09375D, -0.25D).standardFire()
                             .recoil("XFactory50.LAMBDA_RECOIL_AMAT").build())
@@ -636,7 +636,7 @@ public final class LegacySednaGunConfigs {
                     "Orchestras.ORCHESTRA_AMAT", "XFactory50.LAMBDA_AMAT_ANIMS")
                     .scopeTexture("hbm:textures/misc/scope_amat.png")
                     .receiver(SednaReceiverConfig.fromMagazine(LegacySednaMagazineConfigs.GUN_AMAT_SUBTLETY)
-                            .damage(50.0F).delay(25).dryDelay(25).spreadHipfire(0.05F)
+                            .damage(150.0F).delay(25).dryDelay(25).spreadHipfire(0.05F)
                             .reload(51).jam(43).sound("NTMSounds.GUN_AMAT_FIRE", 1.0F, 1.0F)
                             .offset(1.0D, -0.09375D, -0.25D).standardFire()
                             .recoil("XFactory50.LAMBDA_RECOIL_AMAT").build())
@@ -648,17 +648,40 @@ public final class LegacySednaGunConfigs {
                     "Orchestras.ORCHESTRA_AMAT", "XFactory50.LAMBDA_AMAT_ANIMS")
                     .scopeTexture("hbm:textures/misc/scope_penance.png").thermalSights(true)
                     .receiver(SednaReceiverConfig.fromMagazine(LegacySednaMagazineConfigs.GUN_AMAT_PENANCE)
-                            .damage(45.0F).delay(25).dryDelay(25).spreadHipfire(0.0F)
+                            .damage(120.0F).delay(25).dryDelay(25).spreadHipfire(0.0F)
                             .reload(51).jam(43).sound("NTMSounds.GUN_AMAT_SILENCER", 1.0F, 1.0F)
                             .offset(1.0D, -0.09375D, -0.25D).standardFire()
                             .recoil("XFactory50.LAMBDA_RECOIL_AMAT").build())
                     .build()));
+    public static final int M2_FINAL_FEED_START = 9;
+    // M2_Equip_200 uses separate handling, sight and service clips. The 2-tick firing cycle is unchanged.
+    public static final int M2_EQUIP_TICKS = 30;
+    public static final int M2_AIM_IN_TICKS = 16;
+    public static final int M2_AIM_OUT_TICKS = 13;
+    public static final int M2_INSPECT_TICKS = 64;
+    public static final int M2_INSPECT_RETURN_TICKS = 8;
+    public static final int M2_RELOAD_TICKS = 145;
+    public static final int M2_EMPTY_RELOAD_TICKS = 132;
+
+    /** The common integer clock keeps both endpoints and the sight latch cues exact through reversals. */
+    public static float m2AdvanceAim(float previous, boolean aiming) {
+        int scale = M2_AIM_IN_TICKS * M2_AIM_OUT_TICKS;
+        int next = Math.round(previous * scale) + (aiming ? M2_AIM_OUT_TICKS : -M2_AIM_IN_TICKS);
+        return Math.max(0, Math.min(next, scale)) / (float) scale;
+    }
+
+    /** The last cartridge and link both clear the rim at frame 163, three feeds after frame 145. */
+    public static boolean m2BeltClearOfBox(int rounds) {
+        return rounds <= M2_FINAL_FEED_START - 3;
+    }
+
     public static final SednaGunConfig GUN_M2 = register(exact("gun_m2", "XFactory50",
-            "ItemGunBaseNT", WeaponQuality.A_SIDE, "Exact fields copied from XFactory50.init().",
-            standardMode(0, 3000.0F, 10, 31, Crosshair.L_CIRCLE, "XFactory50.LAMBDA_SMOKE",
+            "ItemGunBaseNT", WeaponQuality.A_SIDE, "XFactory50 with the 200-round M2 box and two reloads.",
+            standardMode(0, 3000.0F, M2_EQUIP_TICKS, M2_INSPECT_TICKS, Crosshair.L_CIRCLE, "XFactory50.LAMBDA_SMOKE",
                     "Orchestras.ORCHESTRA_M2", "XFactory50.LAMBDA_M2_ANIMS")
                     .receiver(SednaReceiverConfig.fromMagazine(LegacySednaMagazineConfigs.GUN_M2)
-                            .damage(7.5F).delay(2).dryDelay(10).auto(true).spread(0.005F)
+                            .damage(40.0F).delay(2).dryDelay(10).auto(true).spread(0.005F)
+                            .reload(M2_RELOAD_TICKS)
                             .sound("NTMSounds.TURRET_50BMG", 1.0F, 1.0F)
                             .offset(1.0D, -0.15625D, -0.25D).standardFire()
                             .recoil("XFactory50.LAMBDA_RECOIL_M2").build())
@@ -669,7 +692,7 @@ public final class LegacySednaGunConfigs {
             standardMode(0, 3000.0F, 20, 31, Crosshair.L_CIRCLE, "XFactory75Bolt.LAMBDA_SMOKE",
                     "Orchestras.ORCHESTRA_BOLTER", "XFactory75Bolt.LAMBDA_BOLTER_ANIMS")
                     .receiver(SednaReceiverConfig.fromMagazine(LegacySednaMagazineConfigs.GUN_BOLTER)
-                            .damage(15.0F).delay(2).auto(true).spread(0.005F)
+                            .damage(30.0F).delay(2).auto(true).spread(0.005F)
                             .reload(40).jam(55).sound("NTMSounds.GUN_POWDER_FIRE", 1.0F, 1.0F)
                             .offset(1.0D, -0.15625D, -0.25D).standardFire()
                             .recoil("XFactory75Bolt.LAMBDA_RECOIL_BOLT").build())
@@ -727,7 +750,7 @@ public final class LegacySednaGunConfigs {
             standardMode(0, 300.0F, 7, 40, Crosshair.L_CIRCUMFLEX, "",
                     "Orchestras.ORCHESTRA_PANERSCHRECK", "XFactoryRocket.LAMBDA_PANZERSCHRECK_ANIMS")
                     .receiver(SednaReceiverConfig.fromMagazine(LegacySednaMagazineConfigs.GUN_PANZERSCHRECK)
-                            .damage(25.0F).delay(5).reload(50).jam(40)
+                            .damage(50.0F).delay(5).reload(50).jam(40)
                             .sound("NTMSounds.GUN_ROCKET_FIRE", 1.0F, 1.0F)
                             .offset(1.0D, -0.09375D, -0.1875D).standardFire()
                             .recoil("XFactoryRocket.LAMBDA_RECOIL_ROCKET").build())
@@ -740,7 +763,7 @@ public final class LegacySednaGunConfigs {
                     .pressSecondary("XFactoryRocket.LAMBDA_STINGER_SECONDARY_PRESS")
                     .releaseSecondary("XFactoryRocket.LAMBDA_STINGER_SECONDARY_RELEASE")
                     .receiver(SednaReceiverConfig.fromMagazine(LegacySednaMagazineConfigs.GUN_STINGER)
-                            .damage(35.0F).delay(5).reload(50).jam(40)
+                            .damage(80.0F).delay(5).reload(50).jam(40)
                             .sound("NTMSounds.GUN_ROCKET_FIRE", 1.0F, 1.0F)
                             .offset(1.0D, -0.09375D, -0.1875D).lockonFire()
                             .recoil("XFactoryRocket.LAMBDA_RECOIL_ROCKET").build())
@@ -751,7 +774,7 @@ public final class LegacySednaGunConfigs {
                     "Orchestras.ORCHESTRA_QUADRO", "XFactoryRocket.LAMBDA_QUADRO_ANIMS")
                     .hideCrosshair(false)
                     .receiver(SednaReceiverConfig.fromMagazine(LegacySednaMagazineConfigs.GUN_QUADRO)
-                            .damage(40.0F).spreadHipfire(0.0F).delay(10).reload(55).jam(40)
+                            .damage(80.0F).spreadHipfire(0.0F).delay(10).reload(55).jam(40)
                             .sound("NTMSounds.GUN_ROCKET_FIRE", 1.0F, 1.0F)
                             .offset(1.0D, -0.09375D, -0.1875D).standardFire()
                             .recoil("XFactoryRocket.LAMBDA_RECOIL_ROCKET").build())
@@ -764,7 +787,7 @@ public final class LegacySednaGunConfigs {
                     .hideCrosshair(false)
                     .pressPrimary("XFactoryRocket.LAMBDA_MISSILE_LAUNCHER_PRIMARY_PRESS")
                     .receiver(SednaReceiverConfig.fromMagazine(LegacySednaMagazineConfigs.GUN_MISSILE_LAUNCHER)
-                            .damage(50.0F).spreadHipfire(0.0F).delay(5).reload(48).jam(33)
+                            .damage(120.0F).spreadHipfire(0.0F).delay(5).reload(48).jam(33)
                             .sound("NTMSounds.GUN_ROCKET_FIRE", 1.0F, 1.0F)
                             .offset(1.0D, -0.09375D, -0.1875D).standardFire()
                             .recoil("XFactoryRocket.LAMBDA_RECOIL_ROCKET").build())
@@ -822,7 +845,7 @@ public final class LegacySednaGunConfigs {
             standardMode(0, 1000.0F, 10, 33, Crosshair.CIRCLE, "",
                     "Orchestras.ORCHESTRA_TESLA", "XFactoryEnergy.LAMBDA_TESLA_ANIMS")
                     .receiver(SednaReceiverConfig.fromMagazine(LegacySednaMagazineConfigs.GUN_TESLA_CANNON)
-                            .damage(35.0F).delay(20).spreadHipfire(1.5F).reload(44).jam(19)
+                            .damage(120.0F).delay(20).spreadHipfire(1.5F).reload(44).jam(19)
                             .sound("NTMSounds.GUN_TESLA_FIRE", 1.0F, 1.0F)
                             .offset(0.75D, 0.0D, -0.375D).offsetScoped(0.75D, 0.0D, -0.25D)
                             .standardFire().recoil("XFactoryEnergy.LAMBDA_RECOIL_ENERGY").build())
@@ -833,7 +856,7 @@ public final class LegacySednaGunConfigs {
             standardMode(0, 500.0F, 10, 26, Crosshair.CIRCLE, "",
                     "Orchestras.ORCHESTRA_LASER_PISTOL", "XFactoryEnergy.LAMBDA_LASER_PISTOL")
                     .receiver(SednaReceiverConfig.fromMagazine(LegacySednaMagazineConfigs.GUN_LASER_PISTOL)
-                            .damage(25.0F).delay(5).spread(1.0F).spreadHipfire(1.0F)
+                            .damage(35.0F).delay(5).spread(1.0F).spreadHipfire(1.0F)
                             .reload(45).jam(37).sound("NTMSounds.GUN_LASER_PISTOL_FIRE", 1.0F, 1.0F)
                             .offset(0.75D, -0.09375D, -0.1875D).standardFire()
                             .recoil("XFactoryEnergy.LAMBDA_RECOIL_ENERGY").build())
@@ -845,7 +868,7 @@ public final class LegacySednaGunConfigs {
                     "Orchestras.ORCHESTRA_LASER_PISTOL", "XFactoryEnergy.LAMBDA_LASER_PISTOL")
                     .receiver(SednaReceiverConfig.fromMagazine(
                             LegacySednaMagazineConfigs.GUN_LASER_PISTOL_PEW_PEW)
-                            .damage(30.0F).rounds(5).delay(10).spread(0.25F).spreadHipfire(1.0F)
+                            .damage(40.0F).rounds(5).delay(10).spread(0.25F).spreadHipfire(1.0F)
                             .reload(45).jam(37).sound("NTMSounds.GUN_LASER_PISTOL_FIRE", 1.0F, 0.8F)
                             .offset(0.75D, -0.09375D, -0.1875D).standardFire()
                             .recoil("XFactoryEnergy.LAMBDA_RECOIL_ENERGY").build())
@@ -857,7 +880,7 @@ public final class LegacySednaGunConfigs {
                     "Orchestras.ORCHESTRA_LASER_PISTOL", "XFactoryEnergy.LAMBDA_LASER_PISTOL")
                     .receiver(SednaReceiverConfig.fromMagazine(
                             LegacySednaMagazineConfigs.GUN_LASER_PISTOL_MORNING_GLORY)
-                            .damage(20.0F).delay(7).spread(0.0F).spreadHipfire(0.5F)
+                            .damage(50.0F).delay(7).spread(0.0F).spreadHipfire(0.5F)
                             .reload(45).jam(37).sound("NTMSounds.GUN_LASER_PISTOL_FIRE", 1.0F, 1.1F)
                             .offset(0.75D, -0.09375D, -0.1875D).standardFire()
                             .recoil("XFactoryEnergy.LAMBDA_RECOIL_ENERGY").build())
@@ -869,7 +892,7 @@ public final class LegacySednaGunConfigs {
                     "Orchestras.ORCHESTRA_LASRIFLE", "XFactoryEnergy.LAMBDA_LASRIFLE")
                     .scopeTexture("hbm:textures/misc/scope_amat.png")
                     .receiver(SednaReceiverConfig.fromMagazine(LegacySednaMagazineConfigs.GUN_LASRIFLE)
-                            .damage(50.0F).delay(8).spreadHipfire(1.0F).reload(44).jam(36)
+                            .damage(120.0F).delay(8).spreadHipfire(1.0F).reload(44).jam(36)
                             .sound("NTMSounds.GUN_LASER_RIFLE_FIRE", 1.0F, 1.0F)
                             .offset(0.75D, -0.09375D, -0.1875D).standardFire()
                             .recoil("XFactoryEnergy.LAMBDA_RECOIL_ENERGY").build())
@@ -889,7 +912,7 @@ public final class LegacySednaGunConfigs {
                     .decider("GunStateDecider.LAMBDA_STANDARD_DECIDER")
                     .animation("XFactoryAccelerator.LAMBDA_TAU_ANIMS")
                     .receiver(SednaReceiverConfig.fromMagazine(LegacySednaMagazineConfigs.GUN_TAU)
-                            .damage(25.0F).spreadHipfire(0.0F).delay(4).auto(true).spread(0.0F)
+                            .damage(50.0F).spreadHipfire(0.0F).delay(4).auto(true).spread(0.0F)
                             .offset(1.0D, -0.15625D, -0.25D).standardFire()
                             .recoil("XFactoryAccelerator.LAMBDA_RECOIL_TAU").build())
                     .notes("No tertiary aim handler is installed in the legacy Tau GunConfig.")
@@ -900,7 +923,7 @@ public final class LegacySednaGunConfigs {
             standardMode(0, 400.0F, 5, 39, Crosshair.L_CIRCUMFLEX, "",
                     "Orchestras.ORCHESTRA_COILGUN", "XFactoryAccelerator.LAMBDA_COILGUN_ANIMS")
                     .receiver(SednaReceiverConfig.fromMagazine(LegacySednaMagazineConfigs.GUN_COILGUN)
-                            .damage(35.0F).delay(5).reload(20).jam(33)
+                            .damage(75.0F).delay(5).reload(20).jam(33)
                             .sound("NTMSounds.GUN_COIL_FIRE", 1.0F, 1.0F)
                             .offset(0.75D, -0.0625D, -0.1875D).standardFire()
                             .recoil("XFactoryAccelerator.LAMBDA_RECOIL_COILGUN").build())
@@ -912,7 +935,7 @@ public final class LegacySednaGunConfigs {
                     "Orchestras.ORCHESTRA_COILGUN", "XFactoryAccelerator.LAMBDA_NI4NI_ANIMS")
                     .pressSecondary("XFactoryAccelerator.LAMBDA_NI4NI_SECONDARY_PRESS")
                     .receiver(SednaReceiverConfig.fromMagazine(LegacySednaMagazineConfigs.GUN_NI4NI)
-                            .damage(35.0F).delay(10).sound("NTMSounds.GUN_COIL_FIRE", 1.0F, 1.0F)
+                            .damage(75.0F).delay(10).sound("NTMSounds.GUN_COIL_FIRE", 1.0F, 1.0F)
                             .offset(0.75D, -0.0625D, -0.1875D)
                             .fireHandlers("Lego.LAMBDA_STANDARD_CAN_FIRE", "Lego.LAMBDA_NOWEAR_FIRE")
                             .build())

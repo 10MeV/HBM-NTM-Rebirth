@@ -589,6 +589,10 @@ public final class LegacySurfacePlantGameTests {
                         net.minecraft.world.level.storage.loot.entries.LootItem.lootTableItem(net.minecraft.world.item.Items.DIAMOND)
                                 .apply(net.minecraft.world.level.storage.loot.functions.SetItemCountFunction.setCount(
                                         net.minecraft.world.level.storage.loot.providers.number.ConstantValue.exactly(3)))))
+                .withPool(net.minecraft.world.level.storage.loot.LootPool.lootPool().add(
+                        net.minecraft.world.level.storage.loot.entries.LootItem.lootTableItem(net.minecraft.world.item.Items.OAK_SAPLING)
+                                .apply(net.minecraft.world.level.storage.loot.functions.SetItemCountFunction.setCount(
+                                        net.minecraft.world.level.storage.loot.providers.number.ConstantValue.exactly(2)))))
                 .build();
         var changedTables = new java.util.HashMap<>(previousTables);
         changedTables.put(leavesKey, exactLeaves);
@@ -612,7 +616,8 @@ public final class LegacySurfacePlantGameTests {
                     expected.addAll(Block.getDrops(level.getBlockState(cell), level, cell, level.getBlockEntity(cell)));
                 }
                 assertTrue(count(expected, Blocks.OAK_LOG.asItem()) == 3
-                        && count(expected, net.minecraft.world.item.Items.DIAMOND) == 3,
+                        && count(expected, net.minecraft.world.item.Items.DIAMOND) == 3
+                        && count(expected, net.minecraft.world.item.Items.OAK_SAPLING) == 2,
                         "current tree loot oracle contains all three logs and the exact leaf output");
                 if (overflow != 0) {
                     for (int slot = 0; slot < 23; slot++) saw.getItems().setStackInSlot(slot, new ItemStack(Blocks.DIRT, 64));
@@ -621,8 +626,11 @@ public final class LegacySurfacePlantGameTests {
                 var fell = saw.getClass().getDeclaredMethod("fellTree", net.minecraft.world.level.Level.class, BlockPos.class);
                 fell.setAccessible(true);
                 fell.invoke(saw, level, root.above());
+                var replant = saw.getClass().getDeclaredMethod("replant", net.minecraft.world.level.Level.class);
+                replant.setAccessible(true);
+                for (int tick = 0; tick < 160; tick++) replant.invoke(saw, level);
                 assertTrue(level.getBlockState(root).is(Blocks.OAK_SAPLING),
-                        "harvesting the second trunk block replants the root without consuming a stored sapling");
+                        "harvesting the second trunk block replants the root using one actual leaf drop");
                 for (int y = 1; y < 4; y++) assertTrue(level.isEmptyBlock(root.above(y)), "the complete selected tree is harvested");
                 assertTrue(level.getEntitiesOfClass(ItemEntity.class, harvestArea).isEmpty(), "tree loot never spills into the world");
                 var saved = saw.saveWithoutMetadata();
@@ -630,7 +638,7 @@ public final class LegacySurfacePlantGameTests {
                     var pending = saved.getList("HarvestPending", net.minecraft.nbt.Tag.TAG_COMPOUND);
                     int pendingCount = 0;
                     for (int index = 0; index < pending.size(); index++) pendingCount += ItemStack.of(pending.getCompound(index)).getCount();
-                    assertTrue(pendingCount == 5, "one spare log space retains the remaining two logs and three leaf items as persistent overflow");
+                    assertTrue(pendingCount == 6, "one spare log space retains two logs, three leaf items and one excess sapling as persistent overflow");
                     // A later loot reload cannot change items already harvested and awaiting output space.
                     var afterHarvestTables = new java.util.HashMap<>(changedTables);
                     afterHarvestTables.put(leavesKey, net.minecraft.world.level.storage.loot.LootTable.EMPTY);
@@ -651,9 +659,9 @@ public final class LegacySurfacePlantGameTests {
                 assertTrue(count(exported, net.minecraft.world.item.Items.DIAMOND) == 3,
                         "leaf loot survives overflow, save/load and a later loot-table change without rerolling");
                 assertTrue(count(exported, Blocks.DIRT.asItem()) == (overflow != 0 ? 23 * 64 : 0), "existing inventory is conserved");
-                assertTrue(count(exported, Blocks.OAK_SAPLING.asItem()) == 0
-                        && exported.stream().mapToInt(ItemStack::getCount).sum() == 6 + (overflow != 0 ? 23 * 64 + 63 : 0),
-                        "replanting preserves the full loot total without adding or consuming harvested items");
+                assertTrue(count(exported, Blocks.OAK_SAPLING.asItem()) == 1
+                        && exported.stream().mapToInt(ItemStack::getCount).sum() == 7 + (overflow != 0 ? 23 * 64 + 63 : 0),
+                        "one of the two harvested saplings is planted and only the excess becomes output");
                 assertTrue(saw.getDrops().isEmpty(), "export drains both the 24 slots and saved overflow without duplicate leftovers");
                 assertTrue(level.getEntitiesOfClass(ItemEntity.class, harvestArea).isEmpty(), "overflow export creates no world items");
                 level.removeBlock(machinePos, false);

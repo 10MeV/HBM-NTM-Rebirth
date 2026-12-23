@@ -22,6 +22,8 @@ public final class HbmOptimizedRenderShaders {
             new ResourceLocation(HbmNtm.MOD_ID, "block_lit_instanced");
     private static final ResourceLocation BLOCK_LIT_STATIC =
             new ResourceLocation(HbmNtm.MOD_ID, "block_lit_static");
+    private static final ResourceLocation RIGID_ITEM =
+            new ResourceLocation(HbmNtm.MOD_ID, "rigid_item");
     private static final ResourceLocation LEGACY_STANDARD_ITEM_LIT_STATIC =
             new ResourceLocation(HbmNtm.MOD_ID, "legacy_standard_item_lit_static");
     private static final ResourceLocation LEGACY_STANDARD_ITEM_LIT_SOLID =
@@ -33,6 +35,7 @@ public final class HbmOptimizedRenderShaders {
 
     private static ShaderInstance blockLitInstancedShader;
     private static ShaderInstance blockLitStaticShader;
+    private static ShaderInstance rigidItemShader;
     private static ShaderInstance legacyStandardItemLitStaticShader;
     private static ShaderInstance legacyStandardItemLitSolidShader;
     private static ShaderInstance legacyTexturedAdditiveShader;
@@ -53,6 +56,7 @@ public final class HbmOptimizedRenderShaders {
     public static void registerShaders(RegisterShadersEvent event) throws IOException {
         blockLitInstancedShader = null;
         blockLitStaticShader = null;
+        rigidItemShader = null;
         legacyStandardItemLitStaticShader = null;
         legacyStandardItemLitSolidShader = null;
         legacyTexturedAdditiveShader = null;
@@ -76,6 +80,19 @@ public final class HbmOptimizedRenderShaders {
             blockLitStaticShader = shader;
             HbmNtm.LOGGER.info("Registered HBM optimized block_lit_static shader.");
         });
+        try {
+            event.registerShader(new ShaderInstance(event.getResourceProvider(), RIGID_ITEM,
+                    DefaultVertexFormat.NEW_ENTITY), shader -> {
+                if (shader.getUniform("Joints") != null && shader.getUniform("ItemPose") != null
+                        && shader.getUniform("ItemNormal") != null && shader.getUniform("ItemLight") != null) {
+                    rigidItemShader = shader;
+                } else {
+                    HbmNtm.LOGGER.warn("Missing rigid item shader uniforms. Using buffered OBJ parts.");
+                }
+            });
+        } catch (IOException | RuntimeException error) {
+            HbmNtm.LOGGER.warn("Could not load {}. Using buffered OBJ parts.", RIGID_ITEM, error);
+        }
         event.registerShader(new ShaderInstance(event.getResourceProvider(), LEGACY_STANDARD_ITEM_LIT_STATIC,
                 DefaultVertexFormat.NEW_ENTITY), shader -> {
             legacyStandardItemLitStaticShader = shader;
@@ -132,6 +149,10 @@ public final class HbmOptimizedRenderShaders {
 
     public static ShaderInstance blockLitStaticShader() {
         return blockLitStaticShader;
+    }
+
+    public static ShaderInstance rigidItemShader() {
+        return rigidItemShader;
     }
 
     /**

@@ -1,0 +1,33 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "B": {
+      "tag": "forge:ingots/bscco"
+    },
+    "D": {
+      "item": "hbm_ntm_rebirth:gun_double_barrel_sacred_dragon"
+    },
+    "G": {
+      "item": "hbm_ntm_rebirth:gun_autoshotgun_shredder"
+    },
+    "M": {
+      "tag": "forge:gun_mechanisms/saturnite"
+    },
+    "Q": {
+      "item": "hbm_ntm_rebirth:circuit_quantum"
+    },
+    "S": {
+      "tag": "forge:storage_blocks/starmetal"
+    }
+  },
+  "pattern": [
+    "SMS",
+    "DGD",
+    "BQB"
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:gun_autoshotgun_heretic"
+  },
+  "show_notification": true
+}

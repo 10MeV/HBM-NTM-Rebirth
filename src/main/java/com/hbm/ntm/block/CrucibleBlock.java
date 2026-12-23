@@ -1,14 +1,19 @@
 package com.hbm.ntm.block;
 
 import com.hbm.ntm.blockentity.CrucibleBlockEntity;
+import com.hbm.ntm.blockentity.MultiblockDummyBlockEntity;
+import com.hbm.ntm.multiblock.DummyBlock;
 import com.hbm.ntm.multiblock.MultiblockHelper;
 import com.hbm.ntm.registry.ModBlockEntities;
+import com.hbm.ntm.registry.ModBlocks;
+import com.hbm.ntm.util.HbmRegistryUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.RenderShape;
@@ -17,13 +22,74 @@ import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.shapes.BooleanOp;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraftforge.network.NetworkHooks;
 import org.jetbrains.annotations.Nullable;
 
 @SuppressWarnings("deprecation")
 public class CrucibleBlock extends LegacyVisibleMultiblockMachineBlock {
+    private final VoxelShape[] collisionParts = new VoxelShape[19];
+
     public CrucibleBlock(Properties properties, LegacyMachineDefinition definition) {
         super(properties, definition);
+        // MachineCrucible's square bowl is invariant under all four horizontal facings.
+        var whole = definition.collisionShape(defaultBlockState());
+        for (int y = 0; y <= 1; y++) {
+            for (int z = -1; z <= 1; z++) {
+                for (int x = -1; x <= 1; x++) {
+                    var offset = new BlockPos(x, y, z);
+                    collisionParts[partIndex(offset)] = Shapes.joinUnoptimized(
+                            whole.move(-x, -y, -z), Shapes.block(), BooleanOp.AND).optimize();
+                }
+            }
+        }
+    }
+
+    private static int partIndex(BlockPos offset) {
+        return 1 + offset.getY() * 9 + (offset.getZ() + 1) * 3 + offset.getX() + 1;
+    }
+
+    public VoxelShape collisionPart(int part) {
+        return collisionParts[part];
+    }
+
+    @Override
+    public BlockState getMultiblockDummyState(BlockState coreState, BlockPos offset) {
+        return super.getMultiblockDummyState(coreState, offset)
+                .setValue(DummyBlock.CRUCIBLE_PART, partIndex(offset));
+    }
+
+    @Override
+    public VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return collisionPart(partIndex(BlockPos.ZERO));
+    }
+
+    /** Upgrade existing modern saves without creating cells or loading adjacent chunks. */
+    public boolean syncCollisionParts(Level level, BlockPos corePos, BlockState coreState) {
+        if (level.isClientSide) return false;
+        boolean ready = true;
+        for (BlockPos offset : getLayout(coreState).offsets()) {
+            if (offset.equals(BlockPos.ZERO)) continue;
+            BlockPos pos = corePos.offset(offset);
+            if (!HbmRegistryUtil.isBlockLoaded(level, pos)) {
+                ready = false;
+                continue;
+            }
+            BlockState current = level.getBlockState(pos);
+            if (current.is(ModBlocks.DUMMY_BLOCK.get())
+                    && level.getBlockEntity(pos) instanceof MultiblockDummyBlockEntity dummy
+                    && corePos.equals(dummy.getCorePos())) {
+                BlockState expected = getMultiblockDummyState(coreState, offset);
+                if (current != expected) level.setBlock(pos, expected, Block.UPDATE_CLIENTS);
+            } else if (current.is(ModBlocks.DUMMY_BLOCK.get())) {
+                // The neighboring FULL chunk may expose its state before its proxy is ready.
+                ready = false;
+            }
+        }
+        return ready;
     }
 
     @Override

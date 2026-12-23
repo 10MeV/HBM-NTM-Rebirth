@@ -1,5 +1,7 @@
 package com.hbm.ntm.recipe;
 
+import net.minecraftforge.common.crafting.conditions.ICondition;
+
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -155,10 +157,15 @@ public class CrucibleRecipe implements Recipe<Container> {
     public static class Serializer implements RecipeSerializer<CrucibleRecipe> {
         @Override
         public CrucibleRecipe fromJson(ResourceLocation id, JsonObject json) {
+            return fromJson(id, json, null);
+        }
+
+        @Override
+        public CrucibleRecipe fromJson(ResourceLocation id, JsonObject json, @Nullable ICondition.IContext context) {
             String internalName = GsonHelper.getAsString(json, "internal_name", id.toString());
             String fallbackName = GsonHelper.getAsString(json, "fallback_name", internalName);
             ItemStack icon = json.has("icon")
-                    ? HbmItemOutput.fromJson(GsonHelper.getAsJsonObject(json, "icon")).representativeStack()
+                    ? HbmItemOutput.fromJson(GsonHelper.getAsJsonObject(json, "icon"), context).representativeStack()
                     : ItemStack.EMPTY;
             List<MaterialStack> input = readMaterialStacks(GsonHelper.getAsJsonArray(json, "input"),
                     "crucible input", id);

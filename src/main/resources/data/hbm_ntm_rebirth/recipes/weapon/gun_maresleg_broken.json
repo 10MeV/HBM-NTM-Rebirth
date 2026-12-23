@@ -1,0 +1,32 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "G": {
+      "item": "hbm_ntm_rebirth:gun_maresleg"
+    },
+    "M": {
+      "tag": "forge:gun_mechanisms/saturnite"
+    },
+    "P": [
+      {
+        "tag": "forge:plates/weapon_steel"
+      },
+      {
+        "tag": "forge:plates/weaponsteel"
+      }
+    ],
+    "W": {
+      "item": "hbm_ntm_rebirth:barbed_wire"
+    }
+  },
+  "pattern": [
+    "WMW",
+    "PGP",
+    "WMW"
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:gun_maresleg_broken"
+  },
+  "show_notification": true
+}

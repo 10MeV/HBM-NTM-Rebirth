@@ -21,6 +21,8 @@ import java.util.Random;
 
 /** Exact legacy context transforms with the OBJ Main/Lights partition retained. */
 public final class LaserDetonatorItemRenderer extends BlockEntityWithoutLevelRenderer {
+    private static final LegacyWeaponGuiLayout GUI = new LegacyWeaponGuiLayout(
+            ObjWeaponModels.DETONATOR_LASER, LaserDetonatorItemRenderer::applyGuiPose);
     public static final LaserDetonatorItemRenderer INSTANCE = new LaserDetonatorItemRenderer(
             Minecraft.getInstance().getBlockEntityRenderDispatcher(), Minecraft.getInstance().getEntityModels());
 
@@ -33,6 +35,7 @@ public final class LaserDetonatorItemRenderer extends BlockEntityWithoutLevelRen
             MultiBufferSource buffer, int light, int overlay) {
         if (!(stack.getItem() instanceof LaserDetonatorItem)) return;
         poseStack.pushPose();
+        if (context != ItemDisplayContext.GUI) LegacyWeaponItemTransforms.applyDisplayOrigin(poseStack, context, false);
         switch (context) {
             case FIRST_PERSON_LEFT_HAND, FIRST_PERSON_RIGHT_HAND -> {
                 poseStack.scale(0.25F, 0.25F, 0.25F);
@@ -41,7 +44,7 @@ public final class LaserDetonatorItemRenderer extends BlockEntityWithoutLevelRen
                 poseStack.translate(1.0D, 0.5D, 3.0D);
             }
             case THIRD_PERSON_LEFT_HAND, THIRD_PERSON_RIGHT_HAND -> {
-                poseStack.scale(-0.125F, -0.125F, -0.125F);
+                LegacyPoseRotations.scaleUniform(poseStack, -0.125F);
                 LegacyPoseRotations.rotateYDegrees(poseStack, 85.0F);
                 LegacyPoseRotations.rotateXDegrees(poseStack, 145.0F);
                 poseStack.translate(-0.5D, -1.0D, 6.5D);
@@ -51,11 +54,7 @@ public final class LaserDetonatorItemRenderer extends BlockEntityWithoutLevelRen
                 poseStack.scale(0.25F, 0.25F, 0.25F);
             }
             case GUI -> {
-                poseStack.scale(3.5F, 3.5F, -3.5F);
-                poseStack.translate(1.5D, 2.75D, 0.0D);
-                LegacyPoseRotations.rotateXDegrees(poseStack, 180.0F);
-                LegacyPoseRotations.rotateYDegrees(poseStack, -90.0F);
-                LegacyPoseRotations.rotateXDegrees(poseStack, -45.0F);
+                GUI.apply(poseStack);
             }
             default -> { }
         }
@@ -65,6 +64,15 @@ public final class LaserDetonatorItemRenderer extends BlockEntityWithoutLevelRen
                 poseStack, buffer, LightTexture.FULL_BRIGHT, overlay);
         renderLegacyScreen(poseStack, buffer, overlay);
         poseStack.popPose();
+    }
+
+    private static void applyGuiPose(PoseStack poses) {
+        LegacyWeaponGuiLayout.legacyPixels(poses);
+        poses.scale(3.5F, 3.5F, -3.5F);
+        poses.translate(1.5D, 2.75D, 0.0D);
+        LegacyPoseRotations.rotateXDegrees(poses, 180.0F);
+        LegacyPoseRotations.rotateYDegrees(poses, -90.0F);
+        LegacyPoseRotations.rotateXDegrees(poses, -45.0F);
     }
 
     /**

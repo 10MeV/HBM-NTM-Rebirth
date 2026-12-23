@@ -17,6 +17,8 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.registries.RegistryObject;
+import net.minecraftforge.common.crafting.conditions.ICondition;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -43,9 +45,13 @@ public final class LegacyGenericRecipeFormat {
     }
 
     public static List<HbmItemOutput> readItemOutputs(JsonObject json) {
+        return readItemOutputs(json, null);
+    }
+
+    public static List<HbmItemOutput> readItemOutputs(JsonObject json, @Nullable ICondition.IContext context) {
         if (json.has("output_items")) {
             return json.getAsJsonArray("output_items").asList().stream()
-                    .map(element -> HbmItemOutput.fromJson(element.getAsJsonObject()))
+                    .map(element -> HbmItemOutput.fromJson(element.getAsJsonObject(), context))
                     .toList();
         }
         if (json.has("outputItem")) {
@@ -95,10 +101,14 @@ public final class LegacyGenericRecipeFormat {
     }
 
     public static ItemStack readIcon(JsonObject json) {
+        return readIcon(json, null);
+    }
+
+    public static ItemStack readIcon(JsonObject json, @Nullable ICondition.IContext context) {
         if (json.has("icon")) {
             JsonElement icon = json.get("icon");
             if (icon.isJsonObject()) {
-                return HbmItemOutput.fromJson(icon.getAsJsonObject()).representativeStack();
+                return HbmItemOutput.fromJson(icon.getAsJsonObject(), context).representativeStack();
             }
             if (icon.isJsonArray()) {
                 return readLegacyItemStack(icon.getAsJsonArray());

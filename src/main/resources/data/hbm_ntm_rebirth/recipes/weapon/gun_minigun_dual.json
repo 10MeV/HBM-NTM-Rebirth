@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "G": {
+      "item": "hbm_ntm_rebirth:gun_minigun"
+    },
+    "M": {
+      "tag": "forge:gun_mechanisms/saturnite"
+    }
+  },
+  "pattern": [
+    "GMG"
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:gun_minigun_dual"
+  },
+  "show_notification": true
+}

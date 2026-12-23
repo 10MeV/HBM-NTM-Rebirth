@@ -67,7 +67,8 @@ public class DeathBlastEntity extends Entity {
     }
 
     private void detonateLegacyPayload() {
-        level().addFreshEntity(NukeExplosionMk5Entity.statFacNoRad(level(), NUCLEAR_RADIUS, getX(), getY(), getZ()));
+        level().addFreshEntity(NukeExplosionMk5Entity.statFacNoRad(level(), NUCLEAR_RADIUS, getX(), getY(), getZ())
+                .withSmallNukeDamage());
         for (int i = 0; i < MASKMAN_BOLT_COUNT; i++) {
             double angle = 2.0D * Math.PI * i / MASKMAN_BOLT_COUNT;
             // 1.7.10 Vec3(0.2, 0, 0).rotateAroundY(angle): z is negative sine.

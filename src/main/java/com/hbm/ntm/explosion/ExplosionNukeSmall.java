@@ -40,7 +40,7 @@ public final class ExplosionNukeSmall {
                     .explode();
         }
         if (params.killRadius > 0.0F) {
-            ExplosionNukeGeneric.dealDamage(level, x, y, z, params.killRadius);
+            ExplosionNukeGeneric.dealDamage(level, x, y, z, params.killRadius, ExplosionNukeGeneric.SMALL_NUKE_DAMAGE);
         }
         if (params.miniNuke) {
             irradiateMiniNukeFootprint(level, x, y, z, params.radiationLevel);

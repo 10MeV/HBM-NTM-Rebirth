@@ -212,6 +212,8 @@ public class FsbFueledArmorItem extends ArmorFSB implements IFillableItem {
 
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
+        // Vanilla recipe-book search also supplies the shared recipe result to tooltips.
+        stack = stack.copy();
         tooltip.add(fuelDisplayName().copy().append(Component.literal(": "
                 + HbmTextUtil.shortNumber(getFill(stack)) + " / " + HbmTextUtil.shortNumber(maxFuel)))
                 .withStyle(ChatFormatting.YELLOW));

@@ -1,5 +1,7 @@
 package com.hbm.ntm.recipe;
 
+import net.minecraftforge.common.crafting.conditions.ICondition;
+
 import com.google.gson.JsonObject;
 import com.google.gson.JsonSyntaxException;
 import net.minecraft.core.RegistryAccess;
@@ -89,9 +91,14 @@ public class ExposureChamberRecipe implements Recipe<Container> {
     public static class Serializer implements RecipeSerializer<ExposureChamberRecipe> {
         @Override
         public ExposureChamberRecipe fromJson(ResourceLocation id, JsonObject json) {
+            return fromJson(id, json, null);
+        }
+
+        @Override
+        public ExposureChamberRecipe fromJson(ResourceLocation id, JsonObject json, @Nullable ICondition.IContext context) {
             HbmIngredient particle = HbmIngredient.fromJson(GsonHelper.getAsJsonObject(json, "particle"));
             HbmIngredient ingredient = HbmIngredient.fromJson(GsonHelper.getAsJsonObject(json, "ingredient"));
-            ItemStack output = HbmItemOutput.fromJson(GsonHelper.getAsJsonObject(json, "output"))
+            ItemStack output = HbmItemOutput.fromJson(GsonHelper.getAsJsonObject(json, "output"), context)
                     .representativeStack();
             if (output.isEmpty()) {
                 throw new JsonSyntaxException("Exposure chamber output cannot be empty");

@@ -523,18 +523,26 @@ public record HbmIngredient(Ingredient ingredient, int count, ItemStack exactSta
         return true;
     }
 
-    /**
-     * Forge refreshes registry tags after datapack recipes have been decoded.
-     * {@link Ingredient#getItems()} may already hold the pre-refresh placeholder
-     * cache at that point, whereas the legacy OreDictionary contract always
-     * consulted the currently registered ore entries. Keep tag alternatives
-     * live so old ore-dictionary recipes cannot become a stale
-     * barrier-item recipe after a reload.
-     */
+    /** Use the generation-aware native cache on the machine matching path. */
     private boolean matchesCurrentIngredient(ItemStack stack) {
+        if (ingredient.checkInvalidation()) {
+            // Forge's public stacking-ID path marks the refreshed ingredient valid.
+            // Check explicitly first: getStackingIds() skips its own check when its
+            // ID cache is still null, even if getItems() already cached old tags.
+            ingredient.getStackingIds();
+        }
+        if (!ingredient.test(stack)) {
+            return false;
+        }
+        if (!stack.is(net.minecraft.world.item.Items.BARRIER)) {
+            return true;
+        }
+        // Forge represents empty tags with a synthetic barrier stack. Distinguish
+        // that display placeholder from a barrier explicitly declared as an input.
+        // Ordinary matching must not serialize and parse ingredient JSON every tick.
         List<JsonObject> alternatives = liveTagAlternatives();
         if (alternatives == null) {
-            return ingredient.test(stack);
+            return true;
         }
         for (JsonObject alternative : alternatives) {
             if (alternative.has("tag")) {

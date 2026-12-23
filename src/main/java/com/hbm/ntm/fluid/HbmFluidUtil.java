@@ -568,6 +568,26 @@ public final class HbmFluidUtil {
         }
     }
 
+    // ModulePortManFluidAdaptive keeps a typed output port enabled even while
+    // its tank is empty. This role carries geometry only, never a subscriber.
+    static void refreshOutputPortVisual(Level level, BlockPos origin, FluidPort port, FluidType type, Object owner) {
+        if (level == null || level.isClientSide || origin == null || port == null) {
+            return;
+        }
+        BlockPos pos = port.connectorPos(origin);
+        if (!isLoadedPort(level, origin, port)
+                || networkForSubscription(level, pos, port.connectorSide(), type, owner, VisualRole.OUTPUT_PORT) == null) {
+            removeOutputPortVisual(level, origin, port, type, owner);
+        }
+    }
+
+    static void removeOutputPortVisual(Level level, BlockPos origin, FluidPort port, FluidType type, Object owner) {
+        if (origin != null && port != null) {
+            rebuildRemoteVisualPortGraph(level, forgetRemoteVisualPort(level, port.connectorPos(origin),
+                    port.connectorSide(), type, owner, VisualRole.OUTPUT_PORT));
+        }
+    }
+
     private static HbmFluidNet networkForSubscription(Level level, BlockPos connectorPos, Direction connectorSide,
             FluidType type, Object owner, VisualRole role) {
         if (!(level instanceof ServerLevel serverLevel) || connectorPos == null || connectorSide == null
@@ -597,11 +617,18 @@ public final class HbmFluidUtil {
         Map<VisualPortKey, IdentityHashMap<Object, EnumSet<VisualRole>>> worldPorts =
                 REMOTE_VISUAL_PORTS.computeIfAbsent(level, ignored -> new HashMap<>());
         VisualPortKey key = new VisualPortKey(connectorPos, connectorSide, type);
+        boolean newPort = !worldPorts.containsKey(key);
         IdentityHashMap<Object, EnumSet<VisualRole>> owners =
                 worldPorts.computeIfAbsent(key, ignored -> new IdentityHashMap<>());
         EnumSet<VisualRole> roles = owners.computeIfAbsent(owner, ignored -> EnumSet.noneOf(VisualRole.class));
-        if (roles.add(role)) {
-            // A new owner can reuse a key held by a previous machine.
+        boolean addedRole = roles.add(role);
+        if (addedRole && !newPort && level.getBlockState(connectorPos).getBlock() instanceof HbmFluidNodeBlock block) {
+            // Reusing a face after a duct/machine replacement still needs its
+            // current BlockState, but must not discard the existing network.
+            block.updateConnectionState(level, connectorPos);
+        }
+        if (addedRole && newPort) {
+            // Additional owners/roles do not change a face already advertised.
             refreshRemoteVisualPortBlock(level, connectorPos);
         } else {
             HbmFluidNet current = validNetwork(node);
@@ -1024,6 +1051,7 @@ public final class HbmFluidUtil {
     }
 
     private enum VisualRole {
+        OUTPUT_PORT,
         PROVIDER,
         RECEIVER
     }

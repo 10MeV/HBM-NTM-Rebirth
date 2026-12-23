@@ -39,6 +39,9 @@ public class HbmBlockTagsProvider extends BlockTagsProvider {
         tag(BlockTags.DOORS).add(ModBlocks.DOOR_METAL.get(), ModBlocks.DOOR_OFFICE.get(),
                 ModBlocks.DOOR_BUNKER.get(), ModBlocks.DOOR_RED.get());
         tag(BlockTags.TRAPDOORS).add(ModBlocks.TRAPDOOR_STEEL.get());
+        // Forge's default isLadder checks this tag, including for LadderBlock subclasses.
+        tag(BlockTags.CLIMBABLE).add(ModBlocks.LADDER_STURDY.get(), ModBlocks.LADDER_GOLD.get(),
+                ModBlocks.LADDER_COPPER.get(), ModBlocks.LADDER_TITANIUM.get(), ModBlocks.LADDER_STEEL.get());
         tag(forgeBlockTag("glass")).add(Blocks.GLASS, Blocks.WHITE_STAINED_GLASS,
                 Blocks.ORANGE_STAINED_GLASS, Blocks.MAGENTA_STAINED_GLASS, Blocks.LIGHT_BLUE_STAINED_GLASS,
                 Blocks.YELLOW_STAINED_GLASS, Blocks.LIME_STAINED_GLASS, Blocks.PINK_STAINED_GLASS,

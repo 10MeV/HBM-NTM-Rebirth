@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    "hbm_ntm_rebirth:ladder_sturdy",
+    "hbm_ntm_rebirth:ladder_gold",
+    "hbm_ntm_rebirth:ladder_copper",
+    "hbm_ntm_rebirth:ladder_titanium",
+    "hbm_ntm_rebirth:ladder_steel"
+  ]
+}

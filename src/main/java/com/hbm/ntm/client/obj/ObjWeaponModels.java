@@ -42,7 +42,7 @@ public final class ObjWeaponModels {
     public static final LegacyWavefrontModel MK108 = model("mk108").asVBO();
     public static final LegacyWavefrontModel CHEMTHROWER = model("chemthrower").asVBO();
     public static final LegacyWavefrontModel AMAT = model("amat").asVBO();
-    public static final LegacyWavefrontModel M2 = model("m2_browning").asVBO();
+    public static final LegacyWavefrontModel M2 = model("m2_200");
     public static final LegacyWavefrontModel SHREDDER = model("shredder").asVBO();
     public static final LegacyWavefrontModel SEXY = model("sexy").asVBO();
     public static final LegacyWavefrontModel WHISKEY = model("whiskey").asVBO();
@@ -477,7 +477,7 @@ public final class ObjWeaponModels {
     public static final ResourceLocation DETONATOR_LASER_TEXTURE = texture("detonator_laser");
     public static final ResourceLocation SPAS_12_TEXTURE = texture("spas-12");
     public static final ResourceLocation CHEMTHROWER_TEXTURE = texture("chemthrower");
-    public static final ResourceLocation M2_TEXTURE = texture("m2_browning");
+    public static final ResourceLocation M2_TEXTURE = texture("m2_200");
     public static final ResourceLocation COILGUN_TEXTURE = texture("coilgun");
     public static final ResourceLocation CONGOLAKE_TEXTURE = texture("congolake");
     public static final ResourceLocation DEBUG_GUN_TEXTURE = texture("debug_gun");
@@ -587,6 +587,7 @@ public final class ObjWeaponModels {
 
     /** Reuse ResourceManager's weapon geometry; each render call still supplies its own skin. */
     public static LegacyWavefrontModel sharedModel(ResourceLocation location, ResourceLocation texture) {
+        if (M2.modelLocation().equals(location)) return M2;
         Map<String, PreparedPart> parts = PREPARED_PARTS.get(location);
         if (parts != null && !parts.isEmpty()) {
             return parts.values().iterator().next().model();

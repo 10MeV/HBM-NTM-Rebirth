@@ -1,6 +1,8 @@
 package com.hbm.ntm.resources;
 
 import com.google.gson.JsonParser;
+import com.hbm.ntm.internal.xz.SingleXZInputStream;
+import java.io.BufferedInputStream;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -23,6 +25,7 @@ import org.jetbrains.annotations.Nullable;
 /** Original resource IDs backed by byte-identical files in this mod's own pack. */
 public final class ResourceAliasPack extends AbstractPackResources {
     public static final String MANIFEST = "META-INF/hbm-resource-aliases.json";
+    private static final String PACKED_ROOT = "META-INF/hbm-models/";
     private static final byte[] METADATA = ("{\"pack\":{\"pack_format\":15,"
             + "\"description\":{\"translate\":\"pack.hbm_ntm_rebirth.resource_aliases\"}}}").getBytes(StandardCharsets.UTF_8);
     private final Map<String, NavigableMap<String, Path>> namespaces;
@@ -73,6 +76,15 @@ public final class ResourceAliasPack extends AbstractPackResources {
                 index.computeIfAbsent(parts[1], ignored -> new TreeMap<>()).put(parts[2], file);
             }
         }
+        if (root.has("packed")) for (var entry : root.getAsJsonArray("packed")) {
+            String name = checkedName(entry.getAsString());
+            Path file = resolve.apply(PACKED_ROOT + name + ".xz");
+            if (!aliases.add(name) || !Files.isRegularFile(file)) {
+                throw new IOException("Missing or duplicated packed model: " + name);
+            }
+            String[] parts = name.split("/", 3);
+            index.computeIfAbsent(parts[1], ignored -> new TreeMap<>()).put(parts[2], file);
+        }
         if (sources.stream().anyMatch(aliases::contains)) {
             throw new IOException("Resource alias chains are not supported");
         }
@@ -91,6 +103,22 @@ public final class ResourceAliasPack extends AbstractPackResources {
         return name;
     }
 
+    // A fresh, bounded stream for each reader. Only our internal payloads use XZ.
+    // The resource manager still selects overrides at the original OBJ/JSON ID.
+    private static InputStream open(Path file, ResourceLocation id) throws IOException {
+        if (!file.getFileName().toString().endsWith(".xz")
+                || !file.endsWith(PACKED_ROOT + "assets/" + id.getNamespace() + "/" + id.getPath() + ".xz")) {
+            return Files.newInputStream(file);
+        }
+        var source = new BufferedInputStream(Files.newInputStream(file));
+        try {
+            return new SingleXZInputStream(source, 1024);
+        } catch (IOException | RuntimeException | Error failure) {
+            source.close();
+            throw failure;
+        }
+    }
+
     @Override
     @Nullable
     public IoSupplier<InputStream> getRootResource(String... elements) {
@@ -106,7 +134,7 @@ public final class ResourceAliasPack extends AbstractPackResources {
         }
         var entries = namespaces.get(location.getNamespace());
         Path file = entries == null ? null : entries.get(location.getPath());
-        if (file != null) return () -> Files.newInputStream(file);
+        if (file != null) return () -> open(file, location);
         var views = modelViews.entries(location.getNamespace());
         var view = views == null ? null : views.get(location.getPath());
         return view == null ? null : () -> modelViews.open(view);
@@ -122,7 +150,8 @@ public final class ResourceAliasPack extends AbstractPackResources {
         if (entries != null) {
             for (var entry : entries.tailMap(prefix, true).entrySet()) {
                 if (!entry.getKey().startsWith(prefix)) break;
-                output.accept(new ResourceLocation(namespace, entry.getKey()), () -> Files.newInputStream(entry.getValue()));
+                ResourceLocation id = new ResourceLocation(namespace, entry.getKey());
+                output.accept(id, () -> open(entry.getValue(), id));
             }
         }
         var views = modelViews.entries(namespace);

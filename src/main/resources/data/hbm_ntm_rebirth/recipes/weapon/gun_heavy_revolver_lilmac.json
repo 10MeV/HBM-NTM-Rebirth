@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "C": {
+      "item": "hbm_ntm_rebirth:weapon_mod_special_scope"
+    },
+    "G": {
+      "item": "hbm_ntm_rebirth:gun_heavy_revolver"
+    },
+    "I": {
+      "tag": "forge:grips/bone"
+    },
+    "M": {
+      "tag": "forge:gun_mechanisms/saturnite"
+    },
+    "S": {
+      "tag": "forge:ingots/starmetal"
+    }
+  },
+  "pattern": [
+    " C ",
+    "SGS",
+    "IMI"
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:gun_heavy_revolver_lilmac"
+  },
+  "show_notification": true
+}

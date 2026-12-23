@@ -84,7 +84,7 @@ public class AirstrikeBombletEntity extends Entity {
             level().addFreshEntity(mist);
         } else if (type == AirstrikeBomberEntity.TYPE_ATOMIC) {
             level().addFreshEntity(NukeExplosionMk5Entity.create(level(), (int) (BombConfig.fatmanRadius() * 1.5D),
-                    getX(), getY(), getZ()));
+                    getX(), getY(), getZ()).withSmallNukeDamage());
             ParticleUtil.spawnMuke(level(), getX(), getY() + 0.5D, getZ(), random.nextInt(100) == 0);
             LegacySoundPlayer.playLegacyMukeExplosion(level(), getX(), getY(), getZ());
         }

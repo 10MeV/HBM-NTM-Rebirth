@@ -310,7 +310,8 @@ public final class SednaWeaponModEvaluator {
                     baseDamage *= 1.35F;
                 }
                 case ID_GREASEGUN_CLEAN -> {
-                    baseDamage += 2.0F;
+                    // Preserve the original +2 on a 3 HP receiver without multiplying other bonuses.
+                    baseDamage += receiver.baseDamage() * (2.0F / 3.0F);
                     spreadInnate = 0.0F;
                     delayAfterFire /= 2;
                 }
@@ -327,7 +328,7 @@ public final class SednaWeaponModEvaluator {
                     delayAfterDryFire /= 2;
                 }
                 case ID_CHOKE -> spreadAmmoMultiplier *= 0.5F;
-                case ID_UZI_SATURN -> baseDamage += 3.0F;
+                case ID_UZI_SATURN -> baseDamage += receiver.baseDamage();
                 case ID_LAS_SHOTGUN -> {
                     baseDamage *= 0.35F;
                     splitProjectiles *= 3.0F;

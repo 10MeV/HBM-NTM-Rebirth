@@ -1,5 +1,7 @@
 package com.hbm.ntm.recipe;
 
+import net.minecraftforge.common.crafting.conditions.ICondition;
+
 import com.google.gson.JsonObject;
 import com.google.gson.JsonSyntaxException;
 import com.hbm.ntm.registry.ModBlocks;
@@ -120,6 +122,11 @@ public class RadGenRecipe implements Recipe<Container> {
     public static class Serializer implements RecipeSerializer<RadGenRecipe> {
         @Override
         public RadGenRecipe fromJson(ResourceLocation id, JsonObject json) {
+            return fromJson(id, json, null);
+        }
+
+        @Override
+        public RadGenRecipe fromJson(ResourceLocation id, JsonObject json, @Nullable ICondition.IContext context) {
             HbmIngredient input = HbmIngredient.fromJson(GsonHelper.getAsJsonObject(json, "input"));
             int power = GsonHelper.getAsInt(json, "power");
             int duration = GsonHelper.getAsInt(json, "duration");
@@ -130,7 +137,7 @@ public class RadGenRecipe implements Recipe<Container> {
                 throw new JsonSyntaxException("RadGen recipe duration must be positive: " + id);
             }
             ItemStack output = json.has("output")
-                    ? HbmItemOutput.fromJson(GsonHelper.getAsJsonObject(json, "output")).representativeStack()
+                    ? HbmItemOutput.fromJson(GsonHelper.getAsJsonObject(json, "output"), context).representativeStack()
                     : ItemStack.EMPTY;
             int sourceOrder = GsonHelper.getAsInt(json, "source_order", 0);
             return new RadGenRecipe(id, input, power, duration, output, sourceOrder);

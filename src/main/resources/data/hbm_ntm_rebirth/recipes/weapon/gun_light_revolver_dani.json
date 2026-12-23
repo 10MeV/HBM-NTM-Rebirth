@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "G": {
+      "item": "hbm_ntm_rebirth:gun_light_revolver_atlas"
+    },
+    "L": {
+      "tag": "forge:plates/lead"
+    },
+    "M": {
+      "tag": "forge:gun_mechanisms/saturnite"
+    },
+    "P": {
+      "tag": "forge:plates/gold"
+    }
+  },
+  "pattern": [
+    " P ",
+    "GMG",
+    " L "
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:gun_light_revolver_dani"
+  },
+  "show_notification": true
+}

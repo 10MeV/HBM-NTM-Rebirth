@@ -1,6 +1,6 @@
 {
-  "parent": "minecraft:item/generated",
+  "parent": "minecraft:builtin/entity",
   "textures": {
-    "layer0": "hbm_ntm_rebirth:item/detonator_laser"
+    "particle": "hbm_ntm_rebirth:item/detonator_laser"
   }
 }

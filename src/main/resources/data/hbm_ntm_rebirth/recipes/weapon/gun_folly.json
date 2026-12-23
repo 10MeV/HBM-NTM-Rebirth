@@ -1,0 +1,33 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "B": {
+      "tag": "forge:ingots/bscco"
+    },
+    "E": {
+      "tag": "forge:ingots/electronium"
+    },
+    "F": {
+      "item": "hbm_ntm_rebirth:gun_fatman"
+    },
+    "Q": {
+      "item": "hbm_ntm_rebirth:circuit_controller_quantum"
+    },
+    "S": {
+      "tag": "forge:storage_blocks/starmetal"
+    },
+    "T": {
+      "item": "hbm_ntm_rebirth:gun_tau"
+    }
+  },
+  "pattern": [
+    "EQE",
+    "BFB",
+    "STS"
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:gun_folly"
+  },
+  "show_notification": true
+}

@@ -8,6 +8,7 @@ import argparse
 import copy
 import hashlib
 import json
+import lzma
 import os
 import tempfile
 from collections import defaultdict
@@ -17,6 +18,7 @@ from zipfile import ZipFile
 ROOT = Path(__file__).resolve().parents[1]
 RESOURCES = ROOT / "src/main/resources"
 MANIFEST = ROOT / "src/main/resource-aliases.json"
+PACKED_ROOT = "META-INF/hbm-models/"
 
 
 def digest(content):
@@ -53,6 +55,12 @@ def read_manifest(allow_materialized=False):
             names.add(alias)
     if sources & names:
         raise ValueError("Alias chains are not supported")
+    packed = manifest.get("packed", [])
+    if not isinstance(packed, list) or not all(isinstance(name, str) for name in packed) or len(set(packed)) != len(packed):
+        raise ValueError("Invalid packed model list")
+    for name in packed:
+        if name in names or name in sources or not resource_path(name).is_file():
+            raise ValueError(f"Packed models must be independent physical resources: {name}")
     return manifest
 
 
@@ -88,6 +96,8 @@ def deduplicate():
                     raise ValueError(f"Materialized alias differs; detach it before deduplication: {alias}")
                 restored.append((path, canonical))
     restored_paths = {path for path, _ in restored}
+    # These sources have their own lossless representation in the release jar.
+    restored_paths.update(resource_path(name) for name in manifest.get("packed", []))
     by_hash = defaultdict(list)
     for path in sorted((RESOURCES / "assets").rglob("*")):
         if path.is_file():
@@ -126,6 +136,17 @@ def deduplicate():
     print(f"Deduplicated {len(removals)} files, {saved:,} source bytes; aliases retain all original paths.")
 
 
+def unpack_model(archive, path, size):
+    decoder = lzma.LZMADecompressor(format=lzma.FORMAT_XZ, memlimit=1024 * 1024)
+    try:
+        data = decoder.decompress(archive.read(path), max_length=size + 1)
+    except lzma.LZMAError as exc:
+        raise ValueError(f"Invalid packed model: {path}") from exc
+    if not decoder.eof or decoder.unused_data:
+        raise ValueError(f"Invalid packed model size or trailing data: {path}")
+    return data
+
+
 def verify(output, jar, baseline):
     manifest = read_manifest()
     expected = {}
@@ -159,6 +180,7 @@ def verify(output, jar, baseline):
         try:
             packed_aliases = {}
             packed_views = {}
+            packed_models = {}
             if archive and "META-INF/hbm-obj-model-views.json" in archive.namelist():
                 packed_views = {v["resource"]: v for v in json.loads(
                     archive.read("META-INF/hbm-obj-model-views.json"))["views"]}
@@ -170,18 +192,27 @@ def verify(output, jar, baseline):
                                                         if not alias.endswith(".mcmeta")]}
                                   for group in manifest["groups"]]
                 runtime_manifest = {"version": 1, "groups": [g for g in runtime_groups if g["aliases"]]}
+                if "packed" in manifest:
+                    runtime_manifest["packed"] = manifest["packed"]
                 if packed_manifest != runtime_manifest:
                     raise ValueError("Release resource alias manifest differs from source")
+                packed_models = {name: PACKED_ROOT + name + ".xz" for name in manifest.get("packed", [])}
+                payloads = [info.filename for info in archive.infolist()
+                            if info.filename.startswith(PACKED_ROOT) and not info.is_dir()]
+                if sorted(payloads) != sorted(packed_models.values()):
+                    raise ValueError("Release packed model entries differ from source")
                 packed_aliases = {alias: group["source"] for group in packed_manifest["groups"]
                                   for alias in group["aliases"]}
-                overlap = packed_aliases.keys() & set(archive.namelist())
+                overlap = (packed_aliases.keys() | packed_models.keys()) & set(archive.namelist())
                 if overlap:
                     raise ValueError(f"Release still contains physical resource aliases: {sorted(overlap)[:20]}")
             for name, entry in expected.items():
                 # This is the sole templated resource in the Gradle pipeline.
                 if name == "META-INF/mods.toml":
                     continue
-                if name in packed_views:
+                if name in packed_models:
+                    data = unpack_model(archive, packed_models[name], entry["bytes"])
+                elif name in packed_views:
                     if name in archive.namelist():
                         raise ValueError(f"Release duplicates model geometry: {name}")
                     view = packed_views[name]

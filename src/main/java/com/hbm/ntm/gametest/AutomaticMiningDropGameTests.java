@@ -45,6 +45,184 @@ import net.minecraftforge.gametest.PrefixGameTestTemplate;
 /** Source machine-specific getDrops contracts; deliberately separate from player harvest abilities. */
 @PrefixGameTestTemplate(false)
 public final class AutomaticMiningDropGameTests {
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "autosawReplant")
+    public static void autosawReplantsBeforeExportWithBoundedWorkAndFullOutput(GameTestHelper helper) throws Exception {
+        var saw = replantSaw(helper, 1000);
+        var level = helper.getLevel();
+        var pos = saw.getBlockPos();
+        var outputs = sawOutputs(saw);
+        var bottom = saw.getCapability(net.minecraftforge.common.capabilities.ForgeCapabilities.ITEM_HANDLER,
+                Direction.DOWN).orElseThrow(AssertionError::new);
+        var plantingPositions = new ArrayList<BlockPos>();
+        for (int dx = -9; dx <= 9; dx++) for (int dz = -9; dz <= 9; dz++) {
+            var soil = pos.offset(dx, -1, dz);
+            level.setBlock(soil, Blocks.DIRT.defaultBlockState(), Block.UPDATE_CLIENTS);
+            if (dx * dx + dz * dz > 4 && dx * dx + dz * dz <= 81) plantingPositions.add(soil.above());
+        }
+        helper.assertTrue(plantingPositions.size() == 240, "The fixture has exactly 240 planting positions");
+        for (int slot = 0; slot < 24; slot++) saw.getItems().setStackInSlot(slot, new ItemStack(Items.STICK, 64));
+        var seeds = new ItemStack(Items.OAK_SAPLING, 300);
+        seeds.getOrCreateTag().putString("harvest", "retained");
+        outputs.addDrops(List.of(seeds));
+        int planted = 0;
+        try {
+            for (int tick = 0; tick < 180; tick++) {
+                var before = saw.saveWithoutMetadata();
+                for (int slot = 0; slot < 24; slot++) helper.assertTrue(!bottom.getStackInSlot(slot).is(Items.OAK_SAPLING),
+                        "Reserved saplings cannot be exported before the planting pass completes");
+                tickReplantSaw(saw);
+                int now = (int) plantingPositions.stream().filter(p -> level.getBlockState(p).is(Blocks.OAK_SAPLING)).count();
+                helper.assertTrue(now - planted <= 8, "At most eight saplings are placed in one tick");
+                planted = now;
+                var after = saw.saveWithoutMetadata();
+                if (after.getList("ReplantSaplings", 10).isEmpty()) break;
+                helper.assertTrue(after.getInt("ReplantCursor") - before.getInt("ReplantCursor") <= 128,
+                        "At most 128 candidate positions are inspected in one tick");
+                if (tick == 5) saw.load(after);
+            }
+            helper.assertTrue(planted == plantingPositions.size(), "Every plantable position in the working annulus is filled, planted="
+                    + planted + " expected=" + plantingPositions.size());
+            helper.assertTrue(saw.saveWithoutMetadata().getList("ReplantSaplings", 10).isEmpty(), "Planting pass terminates");
+            helper.assertTrue(outputs.hasPending(), "Excess saplings survive even when output is full");
+            saw.load(saw.saveWithoutMetadata());
+            helper.assertTrue(bottom.extractItem(0, 64, false).is(Items.STICK), "Bottom extraction frees output space");
+            var excess = bottom.extractItem(0, 64, false);
+            helper.assertTrue(ItemStack.matches(excess, seeds.copyWithCount(300 - planted)),
+                    "Only excess saplings become extractable, preserving exact count and NBT after reload, actual="
+                    + excess.save(new CompoundTag()) + " expected=" + seeds.copyWithCount(60).save(new CompoundTag()));
+            helper.assertTrue(level.isEmptyBlock(pos.east(2)) && level.isEmptyBlock(pos.offset(9, 0, 9)),
+                    "Inner exclusion zone and positions outside the circular range remain empty");
+        } finally {
+            saw.getDrops();
+            clearReplantFixture(level, pos);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "autosawReplant")
+    public static void autosawReplantProtectsTerrainAndKeepsCapturedSpeciesAndSuspendedSeeds(GameTestHelper helper) throws Exception {
+        var saw = replantSaw(helper, 1100);
+        var level = helper.getLevel();
+        var pos = saw.getBlockPos();
+        var sites = List.of(pos.east(3), pos.west(9), pos.south(5).above(3));
+        var blocked = pos.east(4);
+        var wet = pos.west(4);
+        var inner = pos.north(2);
+        var outer = pos.south(10);
+        var all = new ArrayList<>(sites);
+        all.addAll(List.of(blocked, wet, inner, outer));
+        for (var site : all) level.setBlock(site.below(), Blocks.DIRT.defaultBlockState(), Block.UPDATE_CLIENTS);
+        level.setBlock(blocked, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
+        level.setBlock(wet, Blocks.WATER.defaultBlockState(), Block.UPDATE_CLIENTS);
+        var outputs = sawOutputs(saw);
+        outputs.addDrops(List.of(new ItemStack(Items.BIRCH_SAPLING, 5)));
+        var captured = new ItemEntity(level, pos.getX(), pos.getY() + 1, pos.getZ(), new ItemStack(Items.CHERRY_SAPLING, 2));
+        try (var ignored = outputs.capture(level)) { level.addFreshEntity(captured); }
+        try {
+            saw.toggleSuspended();
+            var saved = saw.saveWithoutMetadata();
+            saw.load(saved);
+            tickReplantSaw(saw);
+            helper.assertTrue(saw.saveWithoutMetadata().getList("ReplantSaplings", 10).equals(saved.getList("ReplantSaplings", 10))
+                    && sites.stream().allMatch(level::isEmptyBlock), "Suspended planting and its exact seed types survive reload");
+            saw.toggleSuspended();
+            for (int tick = 0; tick < 160 && !saw.saveWithoutMetadata().getList("ReplantSaplings", 10).isEmpty(); tick++) {
+                tickReplantSaw(saw);
+            }
+            helper.assertTrue(sites.stream().allMatch(p -> level.getBlockState(p).is(Blocks.BIRCH_SAPLING)),
+                    "Real harvested species plant on ground and elevated terrain, including the radius boundary");
+            helper.assertTrue(level.getBlockState(blocked).is(Blocks.STONE) && level.getBlockState(wet).is(Blocks.WATER)
+                    && level.isEmptyBlock(inner) && level.isEmptyBlock(outer), "Planting respects obstacles, water and range");
+            var cut = saw.getClass().getDeclaredMethod("tryCutBlock", net.minecraft.world.level.Level.class, BlockPos.class);
+            cut.setAccessible(true);
+            helper.assertTrue(!(boolean) cut.invoke(saw, level, sites.get(0)), "The blade cannot harvest young saplings again");
+            var leftovers = saw.getDrops();
+            helper.assertTrue(leftovers.stream().filter(s -> s.is(Items.BIRCH_SAPLING)).mapToInt(ItemStack::getCount).sum() == 2
+                    && leftovers.stream().filter(s -> s.is(Items.CHERRY_SAPLING)).mapToInt(ItemStack::getCount).sum() == 2,
+                    "Normal and captured neighbor drops conserve each species without substituting oak: actual="
+                    + leftovers.stream().map(s -> s.save(new CompoundTag())).toList());
+            outputs.addDrops(List.of(new ItemStack(Items.CHERRY_SAPLING, 4)));
+            saw.load(saw.saveWithoutMetadata());
+            level.removeBlock(pos, false);
+            int recovered = level.getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(2)).stream()
+                    .filter(e -> e.getItem().is(Items.CHERRY_SAPLING)).mapToInt(e -> e.getItem().getCount()).sum();
+            helper.assertTrue(recovered == 4, "Dismantling releases reserved seeds exactly once");
+        } finally {
+            captured.discard();
+            saw.getDrops();
+            clearReplantFixture(level, pos);
+            level.getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(12)).forEach(ItemEntity::discard);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "autosawReplant")
+    public static void autosawFellingNeverCreatesFreeSaplings(GameTestHelper helper) throws Exception {
+        var saw = replantSaw(helper, 1200);
+        var level = helper.getLevel();
+        var root = saw.getBlockPos().east(5);
+        var dropsRule = level.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DOBLOCKDROPS);
+        boolean oldDrops = dropsRule.get();
+        level.setBlock(root.below(), Blocks.DIRT.defaultBlockState(), Block.UPDATE_CLIENTS);
+        level.setBlock(root, Blocks.OAK_LOG.defaultBlockState(), Block.UPDATE_CLIENTS);
+        level.setBlock(root.above(), Blocks.OAK_LOG.defaultBlockState(), Block.UPDATE_CLIENTS);
+        level.setBlock(root.above(2), Blocks.OAK_LEAVES.defaultBlockState(), Block.UPDATE_CLIENTS);
+        try {
+            dropsRule.set(false, level.getServer());
+            var cut = saw.getClass().getDeclaredMethod("tryCutBlock", net.minecraft.world.level.Level.class, BlockPos.class);
+            cut.setAccessible(true);
+            helper.assertTrue((boolean) cut.invoke(saw, level, root.above()), "Actual felling completes");
+            tickReplantSaw(saw);
+            helper.assertTrue(level.isEmptyBlock(root) && level.isEmptyBlock(root.above()) && level.isEmptyBlock(root.above(2))
+                    && saw.getDrops().isEmpty(), "No actual sapling drop means no replacement tree or invented output");
+        } finally {
+            dropsRule.set(oldDrops, level.getServer());
+            saw.getDrops();
+            clearReplantFixture(level, saw.getBlockPos());
+        }
+        helper.succeed();
+    }
+
+    private static com.hbm.ntm.blockentity.AutosawBlockEntity replantSaw(GameTestHelper helper, int x) {
+        var level = helper.getLevel();
+        // Keep the complete planting volume inside build height and above ordinary terrain.
+        var pos = helper.absolutePos(new BlockPos(x, 0, 20)).atY(level.getMaxBuildHeight() - 48);
+        for (int dx = -16; dx <= 16; dx += 16) for (int dz = -16; dz <= 16; dz += 16) level.getChunkAt(pos.offset(dx, 0, dz));
+        clearReplantFixture(level, pos);
+        level.setBlock(pos, ModBlocks.MACHINE_AUTOSAW.get().defaultBlockState(), Block.UPDATE_CLIENTS);
+        var saw = (com.hbm.ntm.blockentity.AutosawBlockEntity) level.getBlockEntity(pos);
+        var saved = saw.saveWithoutMetadata();
+        saved.putBoolean("isOn", true);
+        saw.load(saved);
+        return saw;
+    }
+
+    private static void clearReplantFixture(ServerLevel level, BlockPos pos) {
+        // Clear every candidate and its supporting block so reruns cannot inherit extra soil,
+        // obstructions, saplings or inventories from a generated chunk or a previous failure.
+        for (var cell : BlockPos.betweenClosed(pos.offset(-10, -17, -10), pos.offset(10, 34, 10))) {
+            if (level.getBlockEntity(cell) instanceof com.hbm.ntm.blockentity.AutosawBlockEntity previous) previous.getDrops();
+            level.setBlock(cell, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+        }
+        level.getEntitiesOfClass(ItemEntity.class, new AABB(pos.offset(-10, -17, -10), pos.offset(11, 35, 11)))
+                .forEach(ItemEntity::discard);
+    }
+
+    private static com.hbm.ntm.util.HarvestOutputInventory sawOutputs(com.hbm.ntm.blockentity.AutosawBlockEntity saw) throws Exception {
+        var field = saw.getClass().getDeclaredField("outputs");
+        field.setAccessible(true);
+        return (com.hbm.ntm.util.HarvestOutputInventory) field.get(saw);
+    }
+
+    private static void tickReplantSaw(com.hbm.ntm.blockentity.AutosawBlockEntity saw) {
+        saw.getTank().setFill(100);
+        // Resume immediately in manually stepped tests even when the real world tick is not a fuel tick.
+        if (!saw.isSuspended() && !saw.isOn()) {
+            var tag = saw.saveWithoutMetadata(); tag.putBoolean("isOn", true); saw.load(tag);
+        }
+        com.hbm.ntm.blockentity.AutosawBlockEntity.serverTick(saw.getLevel(), saw.getBlockPos(), saw.getBlockState(), saw);
+    }
+
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "minerPickupAndConveyor")
     public static void excavatorPublishesPartialPickupAndEjectsTaggedBufferOntoConveyor(GameTestHelper helper) {
         var level = helper.getLevel();

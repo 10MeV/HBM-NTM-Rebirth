@@ -1,5 +1,7 @@
 package com.hbm.ntm.recipe;
 
+import net.minecraftforge.common.crafting.conditions.ICondition;
+
 import com.google.gson.JsonObject;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.RegistryAccess;
@@ -104,8 +106,13 @@ public class LemegetonRecipe implements Recipe<Container> {
     public static class Serializer implements RecipeSerializer<LemegetonRecipe> {
         @Override
         public LemegetonRecipe fromJson(ResourceLocation id, JsonObject json) {
+            return fromJson(id, json, null);
+        }
+
+        @Override
+        public LemegetonRecipe fromJson(ResourceLocation id, JsonObject json, @Nullable ICondition.IContext context) {
             HbmIngredient input = HbmIngredient.fromJson(GsonHelper.getAsJsonObject(json, "input"));
-            HbmItemOutput output = HbmItemOutput.fromJson(GsonHelper.getAsJsonObject(json, "output"));
+            HbmItemOutput output = HbmItemOutput.fromJson(GsonHelper.getAsJsonObject(json, "output"), context);
             int sourceOrder = GsonHelper.getAsInt(json, "source_order", Integer.MAX_VALUE);
             return new LemegetonRecipe(id, input, output, sourceOrder);
         }

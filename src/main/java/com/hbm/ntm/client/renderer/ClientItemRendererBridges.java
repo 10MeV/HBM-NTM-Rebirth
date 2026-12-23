@@ -104,11 +104,11 @@ public final class ClientItemRendererBridges {
     }
 
     public static void acceptShimmerWeapon(Consumer<IClientItemExtensions> consumer) {
-        LegacyItemRendererBridge.accept(consumer, () -> LegacyShimmerWeaponItemRenderer.INSTANCE);
+        LegacyWeaponItemTransforms.accept(consumer, () -> LegacyShimmerWeaponItemRenderer.INSTANCE);
     }
 
     public static void acceptSignWeapon(Consumer<IClientItemExtensions> consumer) {
-        LegacyItemRendererBridge.accept(consumer, () -> LegacySignWeaponItemRenderer.INSTANCE);
+        LegacyWeaponItemTransforms.accept(consumer, () -> LegacySignWeaponItemRenderer.INSTANCE);
     }
 
     public static void acceptNuclearDevice(Consumer<IClientItemExtensions> consumer) {

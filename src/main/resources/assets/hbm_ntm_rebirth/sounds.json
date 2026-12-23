@@ -2139,6 +2139,72 @@
       "hbm_ntm_rebirth:weapon/reload/lever_cock"
     ]
   },
+  "weapon.reload.m2_bipod": {
+    "subtitle": "subtitles.hbm_ntm_rebirth.weapon.reload",
+    "sounds": [
+      "hbm_ntm_rebirth:weapon/reload/m2_bipod"
+    ]
+  },
+  "weapon.reload.m2_box": {
+    "subtitle": "subtitles.hbm_ntm_rebirth.weapon.reload",
+    "sounds": [
+      "hbm_ntm_rebirth:weapon/reload/m2_box"
+    ]
+  },
+  "weapon.reload.m2_check": {
+    "subtitle": "subtitles.hbm_ntm_rebirth.weapon.reload",
+    "sounds": [
+      "hbm_ntm_rebirth:weapon/reload/m2_check"
+    ]
+  },
+  "weapon.reload.m2_cover": {
+    "subtitle": "subtitles.hbm_ntm_rebirth.weapon.reload",
+    "sounds": [
+      "hbm_ntm_rebirth:weapon/reload/m2_cover"
+    ]
+  },
+  "weapon.reload.m2_cycle": {
+    "subtitle": "subtitles.hbm_ntm_rebirth.weapon.reload",
+    "sounds": [
+      "hbm_ntm_rebirth:weapon/reload/m2_cycle"
+    ]
+  },
+  "weapon.reload.m2_equip": {
+    "subtitle": "subtitles.hbm_ntm_rebirth.weapon.reload",
+    "sounds": [
+      "hbm_ntm_rebirth:weapon/reload/m2_equip"
+    ]
+  },
+  "weapon.reload.m2_handle": {
+    "subtitle": "subtitles.hbm_ntm_rebirth.weapon.reload",
+    "sounds": [
+      "hbm_ntm_rebirth:weapon/reload/m2_handle"
+    ]
+  },
+  "weapon.reload.m2_shift": {
+    "subtitle": "subtitles.hbm_ntm_rebirth.weapon.reload",
+    "sounds": [
+      "hbm_ntm_rebirth:weapon/reload/m2_shift"
+    ]
+  },
+  "weapon.reload.m2_sight": {
+    "subtitle": "subtitles.hbm_ntm_rebirth.weapon.reload",
+    "sounds": [
+      "hbm_ntm_rebirth:weapon/reload/m2_sight"
+    ]
+  },
+  "weapon.reload.m2_thread": {
+    "subtitle": "subtitles.hbm_ntm_rebirth.weapon.reload",
+    "sounds": [
+      "hbm_ntm_rebirth:weapon/reload/m2_thread"
+    ]
+  },
+  "weapon.reload.m2_withdraw": {
+    "subtitle": "subtitles.hbm_ntm_rebirth.weapon.reload",
+    "sounds": [
+      "hbm_ntm_rebirth:weapon/reload/m2_withdraw"
+    ]
+  },
   "weapon.reload.mag_insert": {
     "subtitle": "subtitles.hbm_ntm_rebirth.weapon.reload",
     "sounds": [

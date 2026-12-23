@@ -66,18 +66,20 @@ public interface MultiblockCoreBlock {
 
     default VoxelShape getMultiblockDummyShape(BlockState state, BlockGetter level, BlockPos corePos,
             BlockPos dummyPos, CollisionContext context) {
-        return getMultiblockShape(state, level, corePos, context).move(
+        VoxelShape translated = getMultiblockShape(state, level, corePos, context).move(
                 corePos.getX() - dummyPos.getX(),
                 corePos.getY() - dummyPos.getY(),
                 corePos.getZ() - dummyPos.getZ());
+        return Shapes.joinUnoptimized(translated, Shapes.block(), net.minecraft.world.phys.shapes.BooleanOp.AND).optimize();
     }
 
     default VoxelShape getMultiblockDummyCollisionShape(BlockState state, BlockGetter level, BlockPos corePos,
             BlockPos dummyPos, CollisionContext context) {
-        return getMultiblockCollisionShape(state, level, corePos, context).move(
+        VoxelShape translated = getMultiblockCollisionShape(state, level, corePos, context).move(
                 corePos.getX() - dummyPos.getX(),
                 corePos.getY() - dummyPos.getY(),
                 corePos.getZ() - dummyPos.getZ());
+        return Shapes.joinUnoptimized(translated, Shapes.block(), net.minecraft.world.phys.shapes.BooleanOp.AND).optimize();
     }
 
     default boolean usesForwardedDummyShape(BlockState state, BlockGetter level, BlockPos corePos) {

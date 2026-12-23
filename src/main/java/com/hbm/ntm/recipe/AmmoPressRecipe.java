@@ -1,5 +1,7 @@
 package com.hbm.ntm.recipe;
 
+import net.minecraftforge.common.crafting.conditions.ICondition;
+
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -155,8 +157,13 @@ public class AmmoPressRecipe implements Recipe<Container> {
     public static class Serializer implements RecipeSerializer<AmmoPressRecipe> {
         @Override
         public AmmoPressRecipe fromJson(ResourceLocation id, JsonObject json) {
+            return fromJson(id, json, null);
+        }
+
+        @Override
+        public AmmoPressRecipe fromJson(ResourceLocation id, JsonObject json, @Nullable ICondition.IContext context) {
             HbmIngredient[] inputs = readInputs(GsonHelper.getAsJsonArray(json, "input"));
-            ItemStack output = HbmItemOutput.fromJson(GsonHelper.getAsJsonObject(json, "output")).representativeStack();
+            ItemStack output = HbmItemOutput.fromJson(GsonHelper.getAsJsonObject(json, "output"), context).representativeStack();
             int sourceOrder = GsonHelper.getAsInt(json, "source_order", Integer.MAX_VALUE);
             return new AmmoPressRecipe(id, inputs, output, sourceOrder);
         }

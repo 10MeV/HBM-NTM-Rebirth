@@ -215,7 +215,7 @@ public final class BulletSpecialSpawnUtil {
     private static void visitShredderSubmunitions(BulletConfig submunition, Level level, @Nullable Entity shooter,
             Vec3 impactPosition, RandomSource roll, @Nullable Direction blockSide, float impactDamage,
             int projectiles, Consumer<SpawnRequest> accept) {
-        float damage = impactDamage * submunition.damageMax();
+        float damage = SednaDamageScaling.projectileDamage(impactDamage, submunition.damageMax(), projectiles);
         for (int i = 0; i < projectiles; i++) {
             Vec3 heading = blockSide == null ? randomUnitVector(roll)
                     : new Vec3(blockSide.getStepX(), blockSide.getStepY(), blockSide.getStepZ());

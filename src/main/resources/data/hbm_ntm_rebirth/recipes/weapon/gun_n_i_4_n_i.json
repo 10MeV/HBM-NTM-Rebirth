@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "B": {
+      "tag": "forge:ingots/bscco"
+    },
+    "C": {
+      "item": "hbm_ntm_rebirth:coil_gold_torus"
+    },
+    "G": {
+      "item": "hbm_ntm_rebirth:gun_coilgun"
+    },
+    "M": {
+      "tag": "forge:storage_blocks/starmetal"
+    },
+    "Q": {
+      "item": "hbm_ntm_rebirth:circuit_quantum"
+    }
+  },
+  "pattern": [
+    "CCC",
+    "BGB",
+    "MQM"
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:gun_n_i_4_n_i"
+  },
+  "show_notification": true
+}

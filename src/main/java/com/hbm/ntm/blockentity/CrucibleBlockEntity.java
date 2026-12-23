@@ -7,6 +7,7 @@ import com.hbm.inventory.material.Mats.MaterialStack;
 import com.hbm.inventory.material.NTMMaterial;
 import com.hbm.ntm.api.tile.HeatSource;
 import com.hbm.ntm.block.HorizontalMachineBlock;
+import com.hbm.ntm.block.CrucibleBlock;
 import com.hbm.ntm.itempool.HbmItemPoolRegistry;
 import com.hbm.ntm.menu.CrucibleMenu;
 import com.hbm.ntm.network.HbmLegacyLoadedTile;
@@ -72,6 +73,8 @@ public class CrucibleBlockEntity extends BlockEntity
     private static final String TAG_WAS = "was";
     private static final String TAG_PROGRESS = "progress";
     private static final String TAG_HEAT = "heat";
+    private boolean collisionPartsReady;
+    private long nextCollisionPartsSync;
 
     private final ItemStackHandler items = new ItemStackHandler(SLOT_COUNT) {
         @Override
@@ -119,6 +122,11 @@ public class CrucibleBlockEntity extends BlockEntity
     public static void serverTick(Level level, BlockPos pos, BlockState state, CrucibleBlockEntity crucible) {
         if (level.isClientSide) {
             return;
+        }
+        if (!crucible.collisionPartsReady && level.getGameTime() >= crucible.nextCollisionPartsSync
+                && state.getBlock() instanceof CrucibleBlock block) {
+            crucible.collisionPartsReady = block.syncCollisionParts(level, pos, state);
+            crucible.nextCollisionPartsSync = level.getGameTime() + 20L;
         }
         boolean changed = crucible.tickServer(level, pos, state);
         if (changed) {
@@ -364,6 +372,8 @@ public class CrucibleBlockEntity extends BlockEntity
     @Override
     public void load(CompoundTag tag) {
         super.load(tag);
+        collisionPartsReady = false;
+        nextCollisionPartsSync = 0L;
         readLegacyLoadedTileNbt(tag);
         loadInventory(tag);
         customName = tag.contains(TAG_CUSTOM_NAME, Tag.TAG_STRING) ? tag.getString(TAG_CUSTOM_NAME) : null;

@@ -327,6 +327,17 @@ public final class ModSounds {
     public static final RegistryObject<SoundEvent> WEAPON_RELOAD_INSERT_LARGE = register("weapon.reload.insert_large");
     public static final RegistryObject<SoundEvent> WEAPON_RELOAD_INSERT_ROCKET = register("weapon.reload.insert_rocket");
     public static final RegistryObject<SoundEvent> WEAPON_RELOAD_LEVER_COCK = register("weapon.reload.lever_cock");
+    public static final RegistryObject<SoundEvent> WEAPON_RELOAD_M2_BIPOD = register("weapon.reload.m2_bipod");
+    public static final RegistryObject<SoundEvent> WEAPON_RELOAD_M2_BOX = register("weapon.reload.m2_box");
+    public static final RegistryObject<SoundEvent> WEAPON_RELOAD_M2_CHECK = register("weapon.reload.m2_check");
+    public static final RegistryObject<SoundEvent> WEAPON_RELOAD_M2_COVER = register("weapon.reload.m2_cover");
+    public static final RegistryObject<SoundEvent> WEAPON_RELOAD_M2_CYCLE = register("weapon.reload.m2_cycle");
+    public static final RegistryObject<SoundEvent> WEAPON_RELOAD_M2_EQUIP = register("weapon.reload.m2_equip");
+    public static final RegistryObject<SoundEvent> WEAPON_RELOAD_M2_HANDLE = register("weapon.reload.m2_handle");
+    public static final RegistryObject<SoundEvent> WEAPON_RELOAD_M2_SHIFT = register("weapon.reload.m2_shift");
+    public static final RegistryObject<SoundEvent> WEAPON_RELOAD_M2_SIGHT = register("weapon.reload.m2_sight");
+    public static final RegistryObject<SoundEvent> WEAPON_RELOAD_M2_THREAD = register("weapon.reload.m2_thread");
+    public static final RegistryObject<SoundEvent> WEAPON_RELOAD_M2_WITHDRAW = register("weapon.reload.m2_withdraw");
     public static final RegistryObject<SoundEvent> WEAPON_RELOAD_MAG_INSERT = register("weapon.reload.mag_insert");
     public static final RegistryObject<SoundEvent> WEAPON_RELOAD_MAG_REMOVE = register("weapon.reload.mag_remove");
     public static final RegistryObject<SoundEvent> WEAPON_RELOAD_MAG_SMALL_INSERT = register("weapon.reload.mag_small_insert");

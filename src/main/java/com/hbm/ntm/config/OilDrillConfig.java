@@ -30,7 +30,7 @@ public final class OilDrillConfig {
     public static final int FRACKING_BEDROCK_OIL_PER_DEPOSIT_DEFAULT = 100;
     public static final int FRACKING_BEDROCK_GAS_PER_DEPOSIT_MIN_DEFAULT = 10;
     public static final int FRACKING_BEDROCK_GAS_PER_DEPOSIT_MAX_DEFAULT = 50;
-    public static final int FRACKING_DESTRUCTION_RANGE_DEFAULT = 75;
+    public static final int FRACKING_DESTRUCTION_RANGE_DEFAULT = 10;
 
     public static ForgeConfigSpec.LongValue DERRICK_POWER_CAP;
     public static ForgeConfigSpec.IntValue DERRICK_CONSUMPTION;

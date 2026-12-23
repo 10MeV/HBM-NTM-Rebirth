@@ -328,7 +328,13 @@ public final class DamageResistanceConfig {
                         DamageResistanceHandler.CATEGORY_PHYSICAL, 3.0F, 0.1F));
         expect(problems, "rpa energy stats",
                 hasCategory(statsForSet(setStats, "rpa_helmet", "rpa_plate", "rpa_legs", "rpa_boots"),
-                        DamageResistanceHandler.CATEGORY_ENERGY, 25.0F, 0.75F));
+                        DamageResistanceHandler.CATEGORY_ENERGY, 30.0F, 0.8F));
+        expect(problems, "rpa physical stats",
+                hasCategory(statsForSet(setStats, "rpa_helmet", "rpa_plate", "rpa_legs", "rpa_boots"),
+                        DamageResistanceHandler.CATEGORY_PHYSICAL, 50.0F, 0.75F));
+        expect(problems, "rpa fire stats",
+                hasCategory(statsForSet(setStats, "rpa_helmet", "rpa_plate", "rpa_legs", "rpa_boots"),
+                        DamageResistanceHandler.CATEGORY_FIRE, 25.0F, 0.9F));
         expect(problems, "rpa fall immunity",
                 hasExact(statsForSet(setStats, "rpa_helmet", "rpa_plate", "rpa_legs", "rpa_boots"),
                         DamageTypes.FALL.location().getPath(), 0.0F, 1.0F));
@@ -401,7 +407,7 @@ public final class DamageResistanceConfig {
         addSet(setStats, "t51_helmet", "t51_plate", "t51_legs", "t51_boots", new DamageResistanceStats().addCategory(DamageResistanceHandler.CATEGORY_PHYSICAL, 2.0F, 0.15F).addCategory(DamageResistanceHandler.CATEGORY_FIRE, 0.5F, 0.35F).addCategory(DamageResistanceHandler.CATEGORY_EXPLOSION, 5.0F, 0.25F).addExact(DamageTypes.FALL.location().getPath(), 0.0F, 1.0F).setOther(0.0F, 0.1F));
         addSet(setStats, "ajr_helmet", "ajr_plate", "ajr_legs", "ajr_boots", new DamageResistanceStats().addCategory(DamageResistanceHandler.CATEGORY_PHYSICAL, 4.0F, 0.15F).addCategory(DamageResistanceHandler.CATEGORY_FIRE, 0.5F, 0.35F).addCategory(DamageResistanceHandler.CATEGORY_EXPLOSION, 7.5F, 0.25F).addExact(DamageTypes.FALL.location().getPath(), 0.0F, 1.0F).setOther(0.0F, 0.15F));
         addSet(setStats, "ajro_helmet", "ajro_plate", "ajro_legs", "ajro_boots", new DamageResistanceStats().addCategory(DamageResistanceHandler.CATEGORY_PHYSICAL, 4.0F, 0.15F).addCategory(DamageResistanceHandler.CATEGORY_FIRE, 0.5F, 0.35F).addCategory(DamageResistanceHandler.CATEGORY_EXPLOSION, 7.5F, 0.25F).addExact(DamageTypes.FALL.location().getPath(), 0.0F, 1.0F).setOther(0.0F, 0.15F));
-        addSet(setStats, "rpa_helmet", "rpa_plate", "rpa_legs", "rpa_boots", new DamageResistanceStats().addCategory(DamageResistanceHandler.CATEGORY_PHYSICAL, 25.0F, 0.65F).addCategory(DamageResistanceHandler.CATEGORY_FIRE, 10.0F, 0.9F).addCategory(DamageResistanceHandler.CATEGORY_EXPLOSION, 15.0F, 0.25F).addCategory(DamageResistanceHandler.CATEGORY_ENERGY, 25.0F, 0.75F).addExact(DamageTypes.FALL.location().getPath(), 0.0F, 1.0F).setOther(15.0F, 0.3F));
+        addSet(setStats, "rpa_helmet", "rpa_plate", "rpa_legs", "rpa_boots", new DamageResistanceStats().addCategory(DamageResistanceHandler.CATEGORY_PHYSICAL, 50.0F, 0.75F).addCategory(DamageResistanceHandler.CATEGORY_FIRE, 25.0F, 0.9F).addCategory(DamageResistanceHandler.CATEGORY_EXPLOSION, 15.0F, 0.25F).addCategory(DamageResistanceHandler.CATEGORY_ENERGY, 30.0F, 0.8F).addExact(DamageTypes.FALL.location().getPath(), 0.0F, 1.0F).setOther(15.0F, 0.45F));
         addSet(setStats, "ncrpa_helmet", "ncrpa_plate", "ncrpa_legs", "ncrpa_boots", new DamageResistanceStats().addCategory(DamageResistanceHandler.CATEGORY_PHYSICAL, 25.0F, 0.65F).addCategory(DamageResistanceHandler.CATEGORY_FIRE, 10.0F, 0.9F).addCategory(DamageResistanceHandler.CATEGORY_EXPLOSION, 15.0F, 0.25F).addCategory(DamageResistanceHandler.CATEGORY_ENERGY, 10.0F, 0.5F).addExact(DamageTypes.FALL.location().getPath(), 0.0F, 1.0F).setOther(15.0F, 0.25F));
         DamageResistanceStats bj = new DamageResistanceStats().addCategory(DamageResistanceHandler.CATEGORY_PHYSICAL, 5.0F, 0.5F).addCategory(DamageResistanceHandler.CATEGORY_FIRE, 2.5F, 0.5F).addCategory(DamageResistanceHandler.CATEGORY_EXPLOSION, 10.0F, 0.25F).addExact(DamageTypes.FALL.location().getPath(), 0.0F, 1.0F).setOther(2.0F, 0.15F);
         addSet(setStats, "bj_helmet", "bj_plate", "bj_legs", "bj_boots", bj);

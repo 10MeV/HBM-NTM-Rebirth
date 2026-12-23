@@ -49,6 +49,13 @@ public final class HbmDevelopmentEvents {
                     .collect(java.util.stream.Collectors.toSet());
             java.util.Set<String> registered = new java.util.HashSet<>();
             for (Class<?> suite : java.util.List.of(EnergyMk2GameTests.class, ConveyorGameTests.class,
+                    com.hbm.ntm.gametest.ArmorFallGameTests.class,
+                    com.hbm.ntm.gametest.RadiationHudGameTests.class,
+                    com.hbm.ntm.gametest.RecipeSyncGameTests.class,
+                    com.hbm.ntm.gametest.IngredientMatchingGameTests.class,
+                    com.hbm.ntm.gametest.TagOutputShapelessGameTests.class,
+                    com.hbm.ntm.gametest.RecipeOutputContextGameTests.class,
+                    com.hbm.ntm.gametest.RecipeDisplayReadGameTests.class,
                     com.hbm.ntm.gametest.ForgeEnergyCableGameTests.class,
                     com.hbm.ntm.gametest.ForgeFluidPipeGameTests.class,
                     com.hbm.ntm.gametest.ForgeFluidIoGameTests.class,
@@ -182,6 +189,13 @@ public final class HbmDevelopmentEvents {
         }
 
         EnergyMk2GameTests.register(event);
+        event.register(com.hbm.ntm.gametest.ArmorFallGameTests.class);
+        event.register(com.hbm.ntm.gametest.RadiationHudGameTests.class);
+        event.register(com.hbm.ntm.gametest.RecipeSyncGameTests.class);
+        event.register(com.hbm.ntm.gametest.IngredientMatchingGameTests.class);
+        event.register(com.hbm.ntm.gametest.TagOutputShapelessGameTests.class);
+        event.register(com.hbm.ntm.gametest.RecipeOutputContextGameTests.class);
+        event.register(com.hbm.ntm.gametest.RecipeDisplayReadGameTests.class);
         com.hbm.ntm.gametest.ForgeEnergyCableGameTests.register(event);
         com.hbm.ntm.gametest.ForgeFluidPipeGameTests.register(event);
         com.hbm.ntm.gametest.ForgeFluidIoGameTests.register(event);

@@ -36,6 +36,7 @@ public class NukeExplosionMk5Entity extends ExplosionChunkLoadingEntity {
     private boolean expiredFromSave;
     private ExplosionNukeRayBatched explosion;
     private boolean miniNukeScheduling;
+    private boolean smallNukeDamage;
 
     public NukeExplosionMk5Entity(EntityType<? extends NukeExplosionMk5Entity> type, Level level) {
         super(type, level);
@@ -82,6 +83,11 @@ public class NukeExplosionMk5Entity extends ExplosionChunkLoadingEntity {
         return this;
     }
 
+    public NukeExplosionMk5Entity withSmallNukeDamage() {
+        this.smallNukeDamage = true;
+        return this;
+    }
+
     @Override
     public void tick() {
         super.tick();
@@ -106,7 +112,8 @@ public class NukeExplosionMk5Entity extends ExplosionChunkLoadingEntity {
             radiate(2_500_000.0F / (tickCount * 5 + 1), length * 2.0D);
         }
 
-        ExplosionNukeGeneric.dealDamage(level(), getX(), getY(), getZ(), length * 2.0D);
+        ExplosionNukeGeneric.dealDamage(level(), getX(), getY(), getZ(), length * 2.0D,
+                smallNukeDamage ? ExplosionNukeGeneric.SMALL_NUKE_DAMAGE : ExplosionNukeGeneric.DEFAULT_NUKE_DAMAGE);
 
         if (explosion == null) {
             explosionStart = System.currentTimeMillis();
@@ -211,6 +218,7 @@ public class NukeExplosionMk5Entity extends ExplosionChunkLoadingEntity {
         falloutAdd = tag.getInt("falloutAdd");
         initialized = tag.getBoolean("initialized");
         miniNukeScheduling = tag.getBoolean("miniNukeScheduling");
+        smallNukeDamage = tag.contains("smallNukeDamage") ? tag.getBoolean("smallNukeDamage") : miniNukeScheduling;
         readChunkLoader(tag);
         expiredFromSave = shouldExpireFromSave(tag);
         if (initialized && !expiredFromSave && strength > 0) {
@@ -228,6 +236,7 @@ public class NukeExplosionMk5Entity extends ExplosionChunkLoadingEntity {
         tag.putBoolean("fallout", fallout);
         tag.putInt("falloutAdd", falloutAdd);
         tag.putBoolean("initialized", initialized || explosion != null);
+        tag.putBoolean("smallNukeDamage", smallNukeDamage);
         if (miniNukeScheduling) {
             tag.putBoolean("miniNukeScheduling", true);
         }

@@ -57,6 +57,8 @@ public class ItemModLens extends ItemArmorMod implements ISatChip {
 
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
+        // Vanilla recipe-book search also supplies the shared recipe result to tooltips.
+        stack = stack.copy();
         tooltip.add(Component.translatable("text.hbm_ntm_rebirth.d6f09a9a6ac3", getFreq(stack)).withStyle(ChatFormatting.AQUA));
         tooltip.add(Component.empty());
         super.appendHoverText(stack, level, tooltip, flag);

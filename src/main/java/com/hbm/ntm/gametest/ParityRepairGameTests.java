@@ -2428,8 +2428,89 @@ public final class ParityRepairGameTests {
             grid.setItem(3, new ItemStack(ModItems.legacyItem("casing_small").get()));
             check(!recipe.matches(grid, level), "small case cannot replace large " + outputs[i]);
         }
-        check(level.getRecipeManager().byKey(id("weapon/gun_double_barrel_sacred_dragon")).isEmpty(),
-                "excluded red-room-only selenium steel acquisition chain is not newly recipe-linked");
+        var dragon = level.getRecipeManager().byKey(id("weapon/gun_double_barrel_sacred_dragon")).orElseThrow();
+        check(dragon.getIngredients().get(4).test(new ItemStack(ModItems.GUN_DOUBLE_BARREL.get()))
+                        && dragon.getIngredients().get(3).test(new ItemStack(ModItems.legacyItem("ingot_starmetal").get())),
+                "Sacred Dragon upgrades the ordinary double barrel with craftable starmetal");
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "weaponMaterialWorkbench")
+    public static void specialGunWorkbenchRecipesResolveWithoutRewardItems(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var manager = level.getRecipeManager();
+        for (var name : List.of("gun_hangman", "gun_mas36", "gun_double_barrel", "gun_double_barrel_sacred_dragon",
+                "gun_autoshotgun_heretic", "gun_bolter", "gun_minigun_dual", "gun_minigun_lacunae",
+                "gun_laser_pistol_morning_glory", "gun_coilgun", "gun_n_i_4_n_i", "gun_aberrator",
+                "gun_aberrator_eott", "gun_folly", "gun_light_revolver_dani", "gun_heavy_revolver_lilmac",
+                "gun_heavy_revolver_protege", "gun_amat_subtlety", "gun_amat_penance", "gun_maresleg_broken",
+                "gun_autoshotgun_sexy", "gun_flamer_daybreaker")) {
+            var key = id("weapon/" + name);
+            var recipe = (net.minecraft.world.item.crafting.ShapedRecipe) manager.byKey(key).orElseThrow();
+            var grid = powderFuelCraftingGrid(level);
+            for (int i = 0; i < recipe.getIngredients().size(); i++) {
+                var ingredient = recipe.getIngredients().get(i);
+                if (ingredient.isEmpty()) continue;
+                var options = ingredient.getItems();
+                check(options.length > 0, "empty ingredient in " + key);
+                for (var option : options) {
+                    var path = net.minecraftforge.registries.ForgeRegistries.ITEMS.getKey(option.getItem()).getPath();
+                    check(!option.is(Items.BARRIER) && !path.startsWith("item_secret") && !path.equals("pedestal"),
+                            "unavailable " + path + " in " + key);
+                }
+                grid.setItem(i / recipe.getWidth() * 3 + i % recipe.getWidth(), options[0].copy());
+            }
+            var matches = manager.getRecipesFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING, grid, level);
+            check(matches.size() == 1 && matches.get(0).getId().equals(key), "wrong or ambiguous recipe for " + key);
+            var result = recipe.assemble(grid, level.registryAccess());
+            check(result.getCount() == 1 && result.is(ModItems.legacyItem(name).get()), "wrong output for " + key);
+            check(ModItems.WEAPON_TAB_ITEMS.stream().anyMatch(item -> result.is(item.get())), "weapon catalogue " + key);
+            grid.setItem(1, new ItemStack(Items.DIRT));
+            check(!recipe.matches(grid, level), "wrong material accepted for " + key);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "weaponMaterialWorkbench")
+    public static void specialGunAmmunitionPressConsumesOneBatch(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var recipes = com.hbm.ntm.recipe.AmmoPressRecipeRuntime.recipes(level);
+        var pos = helper.absolutePos(BlockPos.ZERO);
+        var state = ModBlocks.MACHINE_AMMO_PRESS.get().defaultBlockState();
+        for (var name : List.of("b75", "b75_inc", "b75_exp", "p35_800", "p35_800_bl", "folly_sm", "folly_nuke")) {
+            var recipe = recipes.stream().filter(r -> r.getId().equals(id("ammo_press/" + name))).findFirst().orElseThrow();
+            var press = new AmmoPressBlockEntity(pos, state);
+            press.setLevel(level);
+            press.setSelectedRecipeIndex(recipes.indexOf(recipe));
+            var items = press.getItems();
+            for (int i = 0; i < 9; i++) {
+                var input = recipe.input(i);
+                if (input == null) continue;
+                var stack = recipe.displayInputs(i).get(0).copyWithCount(input.count());
+                check(!stack.is(Items.BARRIER) && items.insertItem(i, stack, false).isEmpty(), "press input for " + name);
+            }
+            if (name.startsWith("folly_")) {
+                boolean nuclear = name.equals("folly_nuke");
+                var center = items.getStackInSlot(4);
+                check(center.is(nuclear ? ModItems.AMMO_STANDARD_NUKE_HIGH.get() : ModItems.PARTICLE_STRANGE.get())
+                        && center.getCount() == (nuclear ? 4 : 1), "silver bullet payload for " + name);
+                var payload = items.extractItem(4, 1, false);
+                check(!recipe.matchesGrid(items), "incomplete silver bullet payload for " + name);
+                items.insertItem(4, payload, false);
+            }
+            AmmoPressBlockEntity.serverTick(level, pos, state, press);
+            var output = items.getStackInSlot(AmmoPressBlockEntity.SLOT_OUTPUT);
+            int count = switch (name) {
+                case "folly_sm", "folly_nuke" -> 1;
+                case "p35_800", "p35_800_bl" -> 5;
+                case "b75_exp" -> 8;
+                default -> 12;
+            };
+            String prefix = name.startsWith("b75") ? "ammo_standard_" : "ammo_secret_";
+            check(output.is(ModItems.legacyItem(prefix + name).get()) && output.getCount() == count, "press yield for " + name);
+            check(ModItems.WEAPON_TAB_ITEMS.stream().anyMatch(item -> output.is(item.get())), "ammo catalogue " + name);
+            for (int i = 0; i < 9; i++) check(items.getStackInSlot(i).isEmpty(), "leftover input for " + name);
+        }
         helper.succeed();
     }
 

@@ -4,6 +4,7 @@ import com.hbm.ntm.bullet.BulletConfig;
 import com.hbm.ntm.bullet.LegacySednaRuntimeBulletConfigs;
 import com.hbm.ntm.bullet.LegacySednaMagazineConfigs;
 import com.hbm.ntm.bullet.BulletLaunchUtil;
+import com.hbm.ntm.bullet.SednaDamageScaling;
 import com.hbm.ntm.bullet.SednaGunConfig;
 import com.hbm.ntm.bullet.SednaReceiverConfig;
 import com.hbm.ntm.config.WeaponConfig;
@@ -103,7 +104,8 @@ public class TauCannonItem extends SednaGunItem {
         BulletConfig config = findBeltAmmo(player, LegacySednaMagazineConfigs.GUN_TAU_CHARGE)
                 .map(RuntimeAmmo::config).orElse(LegacySednaRuntimeBulletConfigs.TAU_URANIUM_CHARGE);
         int unitsUsed = 1 + Math.min(12, timer / 10);
-        float damage = legacyStandardWearDamage(stack, gun.mode().durability(), CONFIG_INDEX) * unitsUsed * 5.0F;
+        float damage = SednaDamageScaling.tauChargeDamage(receiver.baseDamage(), unitsUsed,
+                legacyStandardWearDamage(stack, gun.mode().durability(), CONFIG_INDEX));
         float spread = config.spread() * receiver.spreadAmmoMultiplier() + receiver.spreadInnate()
                 + receiver.spreadHipfire()
                 + legacyStandardWearSpread(stack, gun.mode().durability(), CONFIG_INDEX) * receiver.spreadDurability();

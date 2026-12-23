@@ -15,14 +15,40 @@ import net.minecraft.world.item.ItemStack;
 public final class RadiationHud {
     private static final ResourceLocation OVERLAY_MISC = new ResourceLocation(HbmNtm.MOD_ID, "textures/gui/overlay_misc.png");
     private static final int BAR_LENGTH = 74;
-    private static long lastSurveyMs;
-    private static float previousRadiation;
-    private static float lastRadiation;
+    private static final RadiationRateSampler RATE_SAMPLER = new RadiationRateSampler();
+    private static Player sampledPlayer;
+    private static long initialSyncSequence;
+    private static boolean awaitingSync;
 
-    static void clearSamples() {
-        lastSurveyMs = 0L;
-        previousRadiation = 0.0F;
-        lastRadiation = 0.0F;
+    public static void clearSamples() {
+        RATE_SAMPLER.reset();
+        sampledPlayer = null;
+        awaitingSync = true;
+    }
+
+    static void tick(Minecraft minecraft) {
+        if (minecraft.level == null || minecraft.player == null || !minecraft.player.isAlive() || minecraft.isPaused()) {
+            clearSamples();
+            return;
+        }
+        if (sampledPlayer != minecraft.player) {
+            clearSamples();
+            sampledPlayer = minecraft.player;
+            initialSyncSequence = ClientRadiationData.updateSequence();
+        }
+        // A player exists before its first dose packet. Never use that default zero
+        // (or the previous player's dose) as the baseline for the arriving save data.
+        if (awaitingSync) {
+            if (ClientRadiationData.updateSequence() == initialSyncSequence) {
+                return;
+            }
+            awaitingSync = false;
+        }
+        RATE_SAMPLER.sample(minecraft.player, ClientHbmLivingProperties.getRadiation(), System.nanoTime());
+    }
+
+    public static float radiationRate() {
+        return RATE_SAMPLER.rate();
     }
 
     public static boolean hasGeigerCounter(Player player) {
@@ -45,15 +71,7 @@ public final class RadiationHud {
 
     public static void render(GuiGraphics graphics, int screenWidth, int screenHeight) {
         float radiation = ClientHbmLivingProperties.getRadiation();
-        float rate = Math.max(0.0F, lastRadiation - previousRadiation);
-        long now = System.currentTimeMillis();
-        if (now >= lastSurveyMs + 1000L) {
-            lastSurveyMs = now;
-            previousRadiation = lastRadiation;
-            lastRadiation = radiation;
-        }
-
-        draw(graphics, screenWidth, screenHeight, radiation, rate);
+        draw(graphics, screenWidth, screenHeight, radiation, radiationRate());
     }
 
     static void draw(GuiGraphics graphics, int screenWidth, int screenHeight, float radiation, float rate) {

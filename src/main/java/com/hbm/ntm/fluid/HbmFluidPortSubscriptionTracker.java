@@ -20,6 +20,7 @@ import net.minecraft.world.level.Level;
  * refreshing the current 1.7.10-style provider/receiver loops.
  */
 public final class HbmFluidPortSubscriptionTracker {
+    private final ProviderPortVisuals providerVisuals = new ProviderPortVisuals();
     private final Set<FluidType> receiverTypes = new HashSet<>();
     private final Set<FluidType> providerTypes = new HashSet<>();
     private final Set<ProviderKey> providerKeys = new HashSet<>();
@@ -178,6 +179,9 @@ public final class HbmFluidPortSubscriptionTracker {
 
     public void refreshProviderNoReport(Level level, BlockPos origin, Iterable<FluidPort> ports,
             Iterable<HbmFluidTank> sendingTanks, HbmFluidProvider provider) {
+        if (provider != null) {
+            providerVisuals.refresh(level, origin, ports, sendingTanks);
+        }
         copyPorts(ports, scratchProviderPorts);
         scratchProviderKeys.clear();
         providerKeys(sendingTanks, scratchProviderKeys);
@@ -186,6 +190,9 @@ public final class HbmFluidPortSubscriptionTracker {
 
     public void refreshProviderNoReport(Level level, BlockPos origin, Iterable<FluidPort> ports,
             HbmFluidTank sendingTank, HbmFluidProvider provider) {
+        if (provider != null) {
+            providerVisuals.refresh(level, origin, ports, sendingTank);
+        }
         copyPorts(ports, scratchProviderPorts);
         scratchProviderKeys.clear();
         providerKey(sendingTank, scratchProviderKeys);
@@ -195,6 +202,9 @@ public final class HbmFluidPortSubscriptionTracker {
     /** After a machine's direct delivery pass, advertise only the remainder. Never send it twice. */
     public void refreshProviderAfterDirectTransfer(Level level, BlockPos origin, Iterable<FluidPort> ports,
             HbmFluidTank tank, HbmFluidProvider provider) {
+        if (provider != null) {
+            providerVisuals.refresh(level, origin, ports, tank);
+        }
         if (level == null || level.isClientSide || provider == null) {
             return;
         }
@@ -218,6 +228,9 @@ public final class HbmFluidPortSubscriptionTracker {
 
     public void refreshProviderNoReport(Level level, BlockPos origin, FluidPort port,
             HbmFluidTank sendingTank, HbmFluidProvider provider) {
+        if (provider != null) {
+            providerVisuals.refresh(level, origin, port, sendingTank);
+        }
         copyPort(port, scratchProviderPorts);
         scratchProviderKeys.clear();
         providerKey(sendingTank, scratchProviderKeys);
@@ -247,6 +260,9 @@ public final class HbmFluidPortSubscriptionTracker {
 
     public TrackedPortRefreshReport refreshProvider(Level level, BlockPos origin, Iterable<FluidPort> ports,
             Iterable<HbmFluidTank> sendingTanks, HbmFluidProvider provider) {
+        if (provider != null) {
+            providerVisuals.refresh(level, origin, ports, sendingTanks);
+        }
         copyPorts(ports, scratchProviderPorts);
         scratchProviderKeys.clear();
         providerKeys(sendingTanks, scratchProviderKeys);
@@ -255,6 +271,9 @@ public final class HbmFluidPortSubscriptionTracker {
 
     public TrackedPortRefreshReport refreshProvider(Level level, BlockPos origin, Iterable<FluidPort> ports,
             HbmFluidTank sendingTank, HbmFluidProvider provider) {
+        if (provider != null) {
+            providerVisuals.refresh(level, origin, ports, sendingTank);
+        }
         copyPorts(ports, scratchProviderPorts);
         scratchProviderKeys.clear();
         providerKey(sendingTank, scratchProviderKeys);
@@ -263,6 +282,9 @@ public final class HbmFluidPortSubscriptionTracker {
 
     public TrackedPortRefreshReport refreshProvider(Level level, BlockPos origin, FluidPort port,
             HbmFluidTank sendingTank, HbmFluidProvider provider) {
+        if (provider != null) {
+            providerVisuals.refresh(level, origin, port, sendingTank);
+        }
         copyPort(port, scratchProviderPorts);
         scratchProviderKeys.clear();
         providerKey(sendingTank, scratchProviderKeys);
@@ -298,6 +320,9 @@ public final class HbmFluidPortSubscriptionTracker {
      */
     public TrackedPortRefreshReport refreshProviderIncludingEmpty(Level level, BlockPos origin, FluidPort port,
             HbmFluidTank sendingTank, HbmFluidProvider provider) {
+        if (provider != null) {
+            providerVisuals.refresh(level, origin, port, sendingTank);
+        }
         copyPort(port, scratchProviderPorts);
         scratchProviderKeys.clear();
         providerKeyIncludingEmpty(sendingTank, scratchProviderKeys);
@@ -307,6 +332,9 @@ public final class HbmFluidPortSubscriptionTracker {
     /** Same empty-tank subscription contract as refreshProviderIncludingEmpty, without a diagnostic report. */
     public void refreshProviderIncludingEmptyNoReport(Level level, BlockPos origin, FluidPort port,
             HbmFluidTank sendingTank, HbmFluidProvider provider) {
+        if (provider != null) {
+            providerVisuals.refresh(level, origin, port, sendingTank);
+        }
         FluidType type = sendingTank == null ? HbmFluids.NONE : sendingTank.getTankType();
         if (samePort(providerPorts, port) && (type == HbmFluids.NONE ? providerKeys.isEmpty()
                 : providerKeys.size() == 1 && providerKeys.contains(new ProviderKey(type, sendingTank.getPressure())))) {
@@ -321,6 +349,9 @@ public final class HbmFluidPortSubscriptionTracker {
 
     public TrackedPortRefreshDetailReport refreshProviderDetailed(Level level, BlockPos origin, Iterable<FluidPort> ports,
             Iterable<HbmFluidTank> sendingTanks, HbmFluidProvider provider) {
+        if (provider != null) {
+            providerVisuals.refresh(level, origin, ports, sendingTanks);
+        }
         copyPorts(ports, scratchProviderPorts);
         Set<ProviderKey> activeProviderKeys = providerKeys(sendingTanks);
         Set<FluidType> activeProviders = providerTypes(activeProviderKeys);
@@ -340,6 +371,9 @@ public final class HbmFluidPortSubscriptionTracker {
     public void refreshTransceiverNoReport(Level level, BlockPos origin, Iterable<FluidPort> ports,
             Iterable<HbmFluidTank> receivingTanks, Iterable<HbmFluidTank> sendingTanks,
             HbmStandardFluidTransceiver transceiver) {
+        if (transceiver != null) {
+            providerVisuals.refresh(level, origin, ports, sendingTanks);
+        }
         copyTransceiverPorts(ports);
         scratchReceiverTypes.clear();
         receiverTypes(receivingTanks, scratchReceiverTypes);
@@ -350,6 +384,9 @@ public final class HbmFluidPortSubscriptionTracker {
 
     public void refreshTransceiverNoReport(Level level, BlockPos origin, Iterable<FluidPort> ports,
             HbmFluidTank receivingTank, HbmFluidTank sendingTank, HbmStandardFluidTransceiver transceiver) {
+        if (transceiver != null) {
+            providerVisuals.refresh(level, origin, ports, sendingTank);
+        }
         copyTransceiverPorts(ports);
         scratchReceiverTypes.clear();
         receiverType(receivingTank, scratchReceiverTypes);
@@ -388,6 +425,9 @@ public final class HbmFluidPortSubscriptionTracker {
     public TrackedPortRefreshReport refreshTransceiver(Level level, BlockPos origin, Iterable<FluidPort> ports,
             Iterable<HbmFluidTank> receivingTanks, Iterable<HbmFluidTank> sendingTanks,
             HbmStandardFluidTransceiver transceiver) {
+        if (transceiver != null) {
+            providerVisuals.refresh(level, origin, ports, sendingTanks);
+        }
         copyTransceiverPorts(ports);
         scratchReceiverTypes.clear();
         receiverTypes(receivingTanks, scratchReceiverTypes);
@@ -398,6 +438,9 @@ public final class HbmFluidPortSubscriptionTracker {
 
     public TrackedPortRefreshReport refreshTransceiver(Level level, BlockPos origin, Iterable<FluidPort> ports,
             HbmFluidTank receivingTank, HbmFluidTank sendingTank, HbmStandardFluidTransceiver transceiver) {
+        if (transceiver != null) {
+            providerVisuals.refresh(level, origin, ports, sendingTank);
+        }
         copyTransceiverPorts(ports);
         scratchReceiverTypes.clear();
         receiverType(receivingTank, scratchReceiverTypes);
@@ -437,6 +480,9 @@ public final class HbmFluidPortSubscriptionTracker {
     public TrackedPortRefreshDetailReport refreshTransceiverDetailed(Level level, BlockPos origin,
             Iterable<FluidPort> ports, Iterable<HbmFluidTank> receivingTanks, Iterable<HbmFluidTank> sendingTanks,
             HbmStandardFluidTransceiver transceiver) {
+        if (transceiver != null) {
+            providerVisuals.refresh(level, origin, ports, sendingTanks);
+        }
         copyTransceiverPorts(ports);
         Set<FluidType> activeReceivers = receiverTypes(receivingTanks);
         Set<ProviderKey> activeProviderKeys = providerKeys(sendingTanks);
@@ -471,6 +517,7 @@ public final class HbmFluidPortSubscriptionTracker {
             detach = detach.merge(HbmFluidPortMachine.detachProviderPortsForTypesReport(
                     level, origin, ports, providerTypes, provider));
         }
+        providerVisuals.detach(level, origin);
         clearTracking();
         return detach;
     }
@@ -486,6 +533,7 @@ public final class HbmFluidPortSubscriptionTracker {
             int detachedPorts = detachProviderPortForTypes(level, origin, port, providerTypes, provider);
             detach = detach.merge(new PortMachineDetachReport(0, 0, providerTypes.size(), detachedPorts));
         }
+        providerVisuals.detach(level, origin);
         clearTracking();
         return detach;
     }
@@ -501,6 +549,7 @@ public final class HbmFluidPortSubscriptionTracker {
             detach = detach.merge(HbmFluidPortMachine.detachProviderPortsForTypesDetailedReport(
                     level, origin, ports, providerTypes, provider));
         }
+        providerVisuals.detach(level, origin);
         clearTracking();
         return detach;
     }
@@ -522,6 +571,7 @@ public final class HbmFluidPortSubscriptionTracker {
             detach = detach.merge(HbmFluidPortMachine.detachProviderPortsForTypesReport(
                     level, origin, providerPorts, providerTypes, provider));
         }
+        providerVisuals.detach(level, origin);
         clearTracking();
         return detach;
     }
@@ -537,6 +587,7 @@ public final class HbmFluidPortSubscriptionTracker {
             detach = detach.merge(HbmFluidPortMachine.detachProviderPortsForTypesDetailedReport(
                     level, origin, providerPorts, providerTypes, provider));
         }
+        providerVisuals.detach(level, origin);
         clearTracking();
         return detach;
     }
@@ -1035,6 +1086,70 @@ public final class HbmFluidPortSubscriptionTracker {
             }
         }
         return providerPorts;
+    }
+
+    /** Physical output faces follow type/layout, independently of available fluid. */
+    private static final class ProviderPortVisuals {
+        private final Set<FluidType> types = new HashSet<>();
+        private final Set<FluidType> nextTypes = new HashSet<>();
+        private final List<FluidPort> ports = new ArrayList<>();
+        private final List<FluidPort> nextPorts = new ArrayList<>();
+
+        void refresh(Level level, BlockPos origin, FluidPort port, HbmFluidTank tank) {
+            copyPort(port, nextPorts);
+            nextTypes.clear();
+            receiverType(tank, nextTypes);
+            refreshPrepared(level, origin);
+        }
+
+        void refresh(Level level, BlockPos origin, Iterable<FluidPort> currentPorts, HbmFluidTank tank) {
+            copyPorts(currentPorts, nextPorts);
+            nextTypes.clear();
+            receiverType(tank, nextTypes);
+            refreshPrepared(level, origin);
+        }
+
+        void refresh(Level level, BlockPos origin, Iterable<FluidPort> currentPorts,
+                Iterable<HbmFluidTank> tanks) {
+            copyPorts(currentPorts, nextPorts);
+            nextTypes.clear();
+            receiverTypes(tanks, nextTypes);
+            refreshPrepared(level, origin);
+        }
+
+        private void refreshPrepared(Level level, BlockPos origin) {
+            if (level == null || level.isClientSide || origin == null) {
+                return;
+            }
+            for (FluidType type : types) {
+                for (FluidPort port : ports) {
+                    if (!nextTypes.contains(type) || !nextPorts.contains(port)) {
+                        HbmFluidUtil.removeOutputPortVisual(level, origin, port, type, this);
+                    }
+                }
+            }
+            // Retry unchanged faces too: the duct may have been replaced or reloaded.
+            for (FluidType type : nextTypes) {
+                for (FluidPort port : nextPorts) {
+                    HbmFluidUtil.refreshOutputPortVisual(level, origin, port, type, this);
+                }
+            }
+            types.clear();
+            types.addAll(nextTypes);
+            replacePorts(ports, nextPorts);
+        }
+
+        void detach(Level level, BlockPos origin) {
+            for (FluidType type : types) {
+                for (FluidPort port : ports) {
+                    HbmFluidUtil.removeOutputPortVisual(level, origin, port, type, this);
+                }
+            }
+            types.clear();
+            ports.clear();
+            nextTypes.clear();
+            nextPorts.clear();
+        }
     }
 
     public record ProviderKey(FluidType type, int pressure) {

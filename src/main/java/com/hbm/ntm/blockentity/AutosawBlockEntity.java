@@ -20,6 +20,7 @@ import com.hbm.ntm.util.HarvestOutputInventory;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.ChatFormatting;
@@ -27,6 +28,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
@@ -38,6 +41,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.BushBlock;
@@ -63,6 +67,9 @@ public class AutosawBlockEntity extends HbmFluidNetworkBlockEntity
     private static final int FELL_BFS_RADIUS = MAX_DIST + FELL_HORIZONTAL_RANGE;
     private static final int FELL_VERTICAL_RANGE = 32;
     private static final int FELL_MAX_BASE_DEPTH = FELL_VERTICAL_RANGE / 2;
+    private static final int REPLANT_SCAN_BUDGET = 128;
+    private static final int REPLANT_PLACE_BUDGET = 8;
+    private static final List<BlockPos> REPLANT_OFFSETS = createReplantOffsets();
     private static final int TANK_CAPACITY = 100;
     private static final double CUT_ANGLE = 5.0D * Mth.DEG_TO_RAD;
     private static final int[][] EIGHTEEN_DIRS = {
@@ -85,7 +92,9 @@ public class AutosawBlockEntity extends HbmFluidNetworkBlockEntity
             FluidPort.of(0, -1, 0, Direction.DOWN));
 
     private final HbmFluidTank tank;
-    private final HarvestOutputInventory outputs = new HarvestOutputInventory(this);
+    private final List<ItemStack> replantSaplings = new ArrayList<>();
+    private int replantCursor;
+    private final HarvestOutputInventory outputs = new HarvestOutputInventory(this, this::prepareHarvestDrop);
     private LazyOptional<IItemHandler> bottomItems = LazyOptional.of(outputs::bottomHandler);
     private boolean suspended;
     private boolean on;
@@ -130,6 +139,7 @@ public class AutosawBlockEntity extends HbmFluidNetworkBlockEntity
             }
         }
         if (autosaw.on && !autosaw.suspended) {
+            autosaw.replant(level);
             try (var ignored = autosaw.outputs.capture(level)) {
                 autosaw.runSaw(level, pos);
             }
@@ -223,7 +233,12 @@ public class AutosawBlockEntity extends HbmFluidNetworkBlockEntity
     }
 
     public List<ItemStack> getDrops() {
-        return outputs.getDrops();
+        List<ItemStack> drops = outputs.getDrops();
+        drops.addAll(replantSaplings);
+        replantSaplings.clear();
+        replantCursor = 0;
+        setChanged();
+        return drops;
     }
 
     @Override
@@ -355,7 +370,7 @@ public class AutosawBlockEntity extends HbmFluidNetworkBlockEntity
     }
 
     private void runSaw(Level level, BlockPos pos) {
-        if (outputs.hasPending() || outputs.isFull()) return;
+        if (!replantSaplings.isEmpty() || outputs.hasPending() || outputs.isFull()) return;
         lastYaw = yaw;
         lastPitch = pitch;
         lastSpin = spin;
@@ -374,7 +389,7 @@ public class AutosawBlockEntity extends HbmFluidNetworkBlockEntity
             }
         }
 
-        if (outputs.hasPending() || outputs.isFull()) return;
+        if (!replantSaplings.isEmpty() || outputs.hasPending() || outputs.isFull()) return;
 
         if (sawState == 0) {
             yaw += 1.0F;
@@ -481,7 +496,7 @@ public class AutosawBlockEntity extends HbmFluidNetworkBlockEntity
     }
 
     private boolean tryCutBlock(Level level, BlockPos pos) {
-        if (outputs.hasPending() || outputs.isFull()) return false;
+        if (!replantSaplings.isEmpty() || outputs.hasPending() || outputs.isFull()) return false;
         BlockState state = level.getBlockState(pos);
         if (state.isAir() || shouldIgnore(state)) {
             return false;
@@ -521,7 +536,8 @@ public class AutosawBlockEntity extends HbmFluidNetworkBlockEntity
     }
 
     private boolean shouldIgnore(BlockState state) {
-        return state.getBlock() instanceof LegacyTallPlantBlock plant && plant.shouldAutosawIgnore(state);
+        return state.is(BlockTags.SAPLINGS)
+                || state.getBlock() instanceof LegacyTallPlantBlock plant && plant.shouldAutosawIgnore(state);
     }
 
     private boolean cutCrop(Level level, BlockPos pos, BlockState state) {
@@ -556,8 +572,7 @@ public class AutosawBlockEntity extends HbmFluidNetworkBlockEntity
                     continue;
                 }
                 BlockPos base = trunkBase(level, scan, sawY);
-                BlockState sapling = saplingForLog(level.getBlockState(base));
-                if (sapling != null && canPlaceSapling(level, base, sapling)) {
+                if (canPlaceSapling(level, base, Blocks.OAK_SAPLING.defaultBlockState())) {
                     trunks.put(columnKey(scan), base);
                 }
             }
@@ -615,14 +630,6 @@ public class AutosawBlockEntity extends HbmFluidNetworkBlockEntity
                 // already have removed a later block, whose drops the scope caught.
                 if (state.isAir()) continue;
                 outputs.addDrops(harvestDrops(level, pos, state));
-                if (isMaterial(state, "wood") && isWithinWorkingArea(pos)) {
-                    BlockState sapling = saplingForLog(state);
-                    if (sapling != null && canPlaceSapling(level, pos, sapling)) {
-                        level.destroyBlock(pos, false);
-                        level.setBlock(pos, sapling, Block.UPDATE_ALL);
-                        continue;
-                    }
-                }
                 level.destroyBlock(pos, false);
             }
         }
@@ -637,35 +644,75 @@ public class AutosawBlockEntity extends HbmFluidNetworkBlockEntity
         return base.immutable();
     }
 
-    private boolean isWithinWorkingArea(BlockPos pos) {
-        int dx = pos.getX() - worldPosition.getX();
-        int dz = pos.getZ() - worldPosition.getZ();
-        int distSq = dx * dx + dz * dz;
-        return distSq > MIN_DIST * MIN_DIST && distSq <= MAX_DIST * MAX_DIST;
+    private static List<BlockPos> createReplantOffsets() {
+        List<BlockPos> offsets = new ArrayList<>();
+        // Search the machine's ground plane first, then nearby terrain above/below it.
+        // These immutable offsets are shared by all saws; idle machines do no planting scans.
+        for (int distanceY = 0; distanceY <= FELL_VERTICAL_RANGE + 1; distanceY++) {
+            for (int dy : distanceY == 0 ? new int[] {0} : new int[] {distanceY, -distanceY}) {
+                if (dy < -FELL_MAX_BASE_DEPTH) continue;
+                for (int dx = -MAX_DIST; dx <= MAX_DIST; dx++) {
+                    for (int dz = -MAX_DIST; dz <= MAX_DIST; dz++) {
+                        int distSq = dx * dx + dz * dz;
+                        if (distSq > MIN_DIST * MIN_DIST && distSq <= MAX_DIST * MAX_DIST) {
+                            offsets.add(new BlockPos(dx, dy, dz));
+                        }
+                    }
+                }
+            }
+        }
+        return List.copyOf(offsets);
     }
 
-    @Nullable
-    private static BlockState saplingForLog(BlockState log) {
-        Block block = log.getBlock();
-        if (block == Blocks.SPRUCE_LOG || block == Blocks.SPRUCE_WOOD) {
-            return Blocks.SPRUCE_SAPLING.defaultBlockState();
+    private ItemStack prepareHarvestDrop(ItemStack stack) {
+        if (stack.isEmpty() || !(stack.getItem() instanceof BlockItem item)
+                || !item.getBlock().defaultBlockState().is(BlockTags.SAPLINGS)) return stack;
+        // Reserve real drops before a hopper/pipe can extract them. Merge bounded stacks.
+        for (ItemStack reserved : replantSaplings) {
+            if (!ItemStack.isSameItemSameTags(reserved, stack)) continue;
+            int moved = Math.min(stack.getCount(), reserved.getMaxStackSize() - reserved.getCount());
+            reserved.grow(moved);
+            stack.shrink(moved);
+            if (stack.isEmpty()) break;
         }
-        if (block == Blocks.BIRCH_LOG || block == Blocks.BIRCH_WOOD) {
-            return Blocks.BIRCH_SAPLING.defaultBlockState();
+        while (!stack.isEmpty()) replantSaplings.add(stack.split(stack.getMaxStackSize()));
+        setChanged();
+        return ItemStack.EMPTY;
+    }
+
+    private void replant(Level level) {
+        if (replantSaplings.isEmpty()) return;
+        int scanned = 0;
+        int planted = 0;
+        var checkedSpecies = new HashSet<Block>();
+        while (replantCursor < REPLANT_OFFSETS.size() && !replantSaplings.isEmpty()
+                && scanned++ < REPLANT_SCAN_BUDGET && planted < REPLANT_PLACE_BUDGET) {
+            BlockPos pos = worldPosition.offset(REPLANT_OFFSETS.get(replantCursor++));
+            // Never load chunks for planting, replace occupied blocks, or plant in water.
+            if (level.isOutsideBuildHeight(pos) || !level.hasChunkAt(pos) || !level.isEmptyBlock(pos)) continue;
+            if (level.getBlockState(pos.below()).isAir()) continue;
+            checkedSpecies.clear();
+            for (int i = 0; i < replantSaplings.size(); i++) {
+                ItemStack stack = replantSaplings.get(i);
+                Block block = ((BlockItem) stack.getItem()).getBlock();
+                if (!checkedSpecies.add(block)) continue;
+                BlockState sapling = block.defaultBlockState();
+                if (!canPlaceSapling(level, pos, sapling) || !sapling.canSurvive(level, pos)) continue;
+                if (level.setBlock(pos, sapling, Block.UPDATE_ALL)) {
+                    stack.shrink(1);
+                    if (stack.isEmpty()) replantSaplings.remove(i);
+                    planted++;
+                }
+                break;
+            }
         }
-        if (block == Blocks.JUNGLE_LOG || block == Blocks.JUNGLE_WOOD) {
-            return Blocks.JUNGLE_SAPLING.defaultBlockState();
+        if (replantCursor >= REPLANT_OFFSETS.size() || replantSaplings.isEmpty()) {
+            // A complete pass has first offered every valid position to every remaining species.
+            outputs.storeDrops(replantSaplings);
+            replantSaplings.clear();
+            replantCursor = 0;
         }
-        if (block == Blocks.ACACIA_LOG || block == Blocks.ACACIA_WOOD) {
-            return Blocks.ACACIA_SAPLING.defaultBlockState();
-        }
-        if (block == Blocks.DARK_OAK_LOG || block == Blocks.DARK_OAK_WOOD) {
-            return Blocks.DARK_OAK_SAPLING.defaultBlockState();
-        }
-        if (block == Blocks.OAK_LOG || block == Blocks.OAK_WOOD) {
-            return Blocks.OAK_SAPLING.defaultBlockState();
-        }
-        return Blocks.OAK_SAPLING.defaultBlockState();
+        setChanged();
     }
 
     private static boolean canPlaceSapling(Level level, BlockPos pos, BlockState sapling) {
@@ -734,6 +781,10 @@ public class AutosawBlockEntity extends HbmFluidNetworkBlockEntity
     protected void saveAdditional(CompoundTag tag) {
         super.saveAdditional(tag);
         outputs.save(tag);
+        ListTag saplings = new ListTag();
+        for (ItemStack stack : replantSaplings) saplings.add(stack.save(new CompoundTag()));
+        tag.put("ReplantSaplings", saplings);
+        tag.putInt("ReplantCursor", replantCursor);
         tag.putBoolean("isSuspended", suspended);
         tag.putBoolean("isOn", on);
         tag.putInt("skip", forceSkip);
@@ -747,6 +798,14 @@ public class AutosawBlockEntity extends HbmFluidNetworkBlockEntity
     public void load(CompoundTag tag) {
         super.load(tag);
         outputs.load(tag);
+        replantSaplings.clear();
+        ListTag saplings = tag.getList("ReplantSaplings", Tag.TAG_COMPOUND);
+        for (int i = 0; i < saplings.size(); i++) {
+            // Reuse validation so obsolete/unrecognized saved items remain recoverable output.
+            ItemStack stack = prepareHarvestDrop(ItemStack.of(saplings.getCompound(i)));
+            if (!stack.isEmpty()) outputs.storeDrops(List.of(stack));
+        }
+        replantCursor = Mth.clamp(tag.getInt("ReplantCursor"), 0, REPLANT_OFFSETS.size());
         if (tag.contains("t") || tag.contains("t_type") || tag.contains("t_type_id")) {
             tank.readFromNbt(tag, "t");
         } else if (!tag.contains("hbm_fluids") && (tag.contains("tank") || tag.contains("tank_type"))) {

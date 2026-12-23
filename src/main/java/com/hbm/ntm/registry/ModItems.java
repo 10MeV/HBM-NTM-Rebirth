@@ -4441,6 +4441,7 @@ public final class ModItems {
             GUN_G3_ZEBRA,
             GUN_STG77,
             GUN_CARBINE,
+            GUN_MAS36,
             GUN_MINIGUN,
             GUN_MINIGUN_LACUNAE,
             GUN_MINIGUN_DUAL,

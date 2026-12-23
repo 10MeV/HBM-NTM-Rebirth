@@ -12,11 +12,11 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.phys.AABB;
 
 /** Direct modern equivalent of ItemRenderShim's shared warning-sign path. */
 public final class LegacySignWeaponItemRenderer extends BlockEntityWithoutLevelRenderer {
-    private static final RenderSpec SPEC = renderSpec(ObjWeaponModels.STOPSIGN.boundsAll());
+    private static final LegacyWeaponGuiLayout GUI = new LegacyWeaponGuiLayout(ObjWeaponModels.STOPSIGN,
+            poses -> applyLegacySignTransform(ItemDisplayContext.GUI, poses));
 
     public static final LegacySignWeaponItemRenderer INSTANCE = new LegacySignWeaponItemRenderer(
             Minecraft.getInstance().getBlockEntityRenderDispatcher(),
@@ -34,24 +34,14 @@ public final class LegacySignWeaponItemRenderer extends BlockEntityWithoutLevelR
         }
 
         poseStack.pushPose();
-        applyDisplay(displayContext, poseStack);
-        applyLegacySignTransform(displayContext, poseStack);
+        if (displayContext == ItemDisplayContext.GUI) {
+            GUI.apply(poseStack);
+        } else {
+            LegacyWeaponItemTransforms.applyDisplayOrigin(poseStack, displayContext, true);
+            applyLegacySignTransform(displayContext, poseStack);
+        }
         ObjWeaponModels.STOPSIGN.renderAll(texture(item.variant()), poseStack, buffer, packedLight, packedOverlay);
         poseStack.popPose();
-    }
-
-    private static void applyDisplay(ItemDisplayContext displayContext, PoseStack poseStack) {
-        if (displayContext == ItemDisplayContext.GUI) {
-            poseStack.translate(0.5D, 0.5D, 0.5D);
-            poseStack.scale(SPEC.guiScale(), SPEC.guiScale(), SPEC.guiScale());
-        } else if (displayContext == ItemDisplayContext.GROUND) {
-            poseStack.translate(0.5D, 0.25D, 0.5D);
-            poseStack.scale(0.45F, 0.45F, 0.45F);
-        } else {
-            poseStack.translate(0.5D, 0.5D, 0.5D);
-            poseStack.scale(0.75F, 0.75F, 0.75F);
-        }
-        poseStack.translate(-SPEC.centerX(), -SPEC.centerY(), -SPEC.centerZ());
     }
 
     private static void applyLegacySignTransform(ItemDisplayContext displayContext, PoseStack poseStack) {
@@ -74,15 +64,4 @@ public final class LegacySignWeaponItemRenderer extends BlockEntityWithoutLevelR
         };
     }
 
-    private static RenderSpec renderSpec(AABB bounds) {
-        double maxSize = Math.max(bounds.getXsize(), Math.max(bounds.getYsize(), bounds.getZsize()));
-        return new RenderSpec(
-                (bounds.minX + bounds.maxX) * 0.5D,
-                (bounds.minY + bounds.maxY) * 0.5D,
-                (bounds.minZ + bounds.maxZ) * 0.5D,
-                (float) Math.max(0.45D, Math.min(0.85D, 0.72D / Math.max(1.0D, maxSize))));
-    }
-
-    private record RenderSpec(double centerX, double centerY, double centerZ, float guiScale) {
-    }
 }

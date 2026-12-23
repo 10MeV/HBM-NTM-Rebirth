@@ -1,0 +1,33 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "B": {
+      "tag": "forge:ingots/bscco"
+    },
+    "C": {
+      "item": "hbm_ntm_rebirth:weapon_mod_special_las_capacitor"
+    },
+    "G": {
+      "item": "hbm_ntm_rebirth:gun_minigun"
+    },
+    "L": {
+      "item": "hbm_ntm_rebirth:gun_lasrifle"
+    },
+    "Q": {
+      "item": "hbm_ntm_rebirth:circuit_quantum"
+    },
+    "S": {
+      "tag": "forge:storage_blocks/starmetal"
+    }
+  },
+  "pattern": [
+    "SCS",
+    "LGL",
+    "BQB"
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:gun_minigun_lacunae"
+  },
+  "show_notification": true
+}

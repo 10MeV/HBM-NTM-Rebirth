@@ -21,11 +21,13 @@ public final class NuclearExplosionUtil {
     }
 
     public static boolean spawnMiniNukeCore(Level level, int radius, double x, double y, double z) {
-        return add(level, NukeExplosionMk5Entity.statFac(level, radius, x, y, z).withMiniNukeScheduling());
+        return add(level, NukeExplosionMk5Entity.statFac(level, radius, x, y, z)
+                .withMiniNukeScheduling().withSmallNukeDamage());
     }
 
     public static boolean spawnMiniNukeCoreLoaded(Level level, int radius, double x, double y, double z) {
-        return addLoaded(level, NukeExplosionMk5Entity.statFac(level, radius, x, y, z).withMiniNukeScheduling());
+        return addLoaded(level, NukeExplosionMk5Entity.statFac(level, radius, x, y, z)
+                .withMiniNukeScheduling().withSmallNukeDamage());
     }
 
     public static boolean spawnNuclear(Level level, int radius, double x, double y, double z) {

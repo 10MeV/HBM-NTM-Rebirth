@@ -1,5 +1,7 @@
 package com.hbm.ntm.recipe;
 
+import net.minecraftforge.common.crafting.conditions.ICondition;
+
 import com.google.gson.JsonObject;
 import com.google.gson.JsonSyntaxException;
 import com.hbm.ntm.item.HotItem;
@@ -355,9 +357,14 @@ public class AnvilSmithingRecipe implements Recipe<Container> {
     public static class Serializer implements RecipeSerializer<AnvilSmithingRecipe> {
         @Override
         public AnvilSmithingRecipe fromJson(ResourceLocation id, JsonObject json) {
+            return fromJson(id, json, null);
+        }
+
+        @Override
+        public AnvilSmithingRecipe fromJson(ResourceLocation id, JsonObject json, @Nullable ICondition.IContext context) {
             HbmIngredient left = HbmIngredient.fromJson(GsonHelper.getAsJsonObject(json, "left"));
             HbmIngredient right = HbmIngredient.fromJson(GsonHelper.getAsJsonObject(json, "right"));
-            HbmItemOutput output = HbmItemOutput.fromJson(GsonHelper.getAsJsonObject(json, "output"));
+            HbmItemOutput output = HbmItemOutput.fromJson(GsonHelper.getAsJsonObject(json, "output"), context);
             int tier = GsonHelper.getAsInt(json, "tier", 1);
             boolean shapeless = GsonHelper.getAsBoolean(json, "shapeless", false);
             int sourceOrder = GsonHelper.getAsInt(json, "source_order", Integer.MAX_VALUE);

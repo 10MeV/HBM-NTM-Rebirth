@@ -1,0 +1,33 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "B": {
+      "tag": "forge:heavy_barrels/ferrouranium"
+    },
+    "C": {
+      "tag": "forge:plates/saturnite"
+    },
+    "D": {
+      "tag": "forge:shells/saturnite"
+    },
+    "G": {
+      "tag": "forge:grips/any_hardplastic"
+    },
+    "M": {
+      "tag": "forge:gun_mechanisms/saturnite"
+    },
+    "R": {
+      "tag": "forge:heavy_receivers/ferrouranium"
+    }
+  },
+  "pattern": [
+    " CC",
+    "BRM",
+    " GD"
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:gun_bolter"
+  },
+  "show_notification": true
+}

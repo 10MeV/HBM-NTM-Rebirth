@@ -1,5 +1,7 @@
 package com.hbm.ntm.recipe;
 
+import net.minecraftforge.common.crafting.conditions.ICondition;
+
 import com.google.gson.JsonObject;
 import com.hbm.ntm.fluid.HbmFluidJsonUtil;
 import com.hbm.ntm.fluid.HbmFluidStack;
@@ -104,9 +106,14 @@ public class CombinationOvenRecipe implements Recipe<Container> {
     public static class Serializer implements RecipeSerializer<CombinationOvenRecipe> {
         @Override
         public CombinationOvenRecipe fromJson(ResourceLocation id, JsonObject json) {
+            return fromJson(id, json, null);
+        }
+
+        @Override
+        public CombinationOvenRecipe fromJson(ResourceLocation id, JsonObject json, @Nullable ICondition.IContext context) {
             HbmIngredient input = HbmIngredient.fromJson(GsonHelper.getAsJsonObject(json, "input"));
             Optional<HbmItemOutput> outputItem = json.has("output_item")
-                    ? Optional.of(HbmItemOutput.fromJson(GsonHelper.getAsJsonObject(json, "output_item")))
+                    ? Optional.of(HbmItemOutput.fromJson(GsonHelper.getAsJsonObject(json, "output_item"), context))
                     : Optional.empty();
             Optional<HbmFluidStack> outputFluid = json.has("output_fluid")
                     ? Optional.of(readFluidStack(GsonHelper.getAsJsonObject(json, "output_fluid")))

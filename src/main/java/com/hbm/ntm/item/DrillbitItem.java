@@ -82,5 +82,20 @@ public class DrillbitItem extends Item {
         public boolean silk() {
             return silk;
         }
+
+        /** Plain variants precede diamond-tipped variants of the same tier. */
+        @Nullable
+        public static Type minimumForTier(int tier) {
+            for (Type type : values()) {
+                if (type.tier() >= tier) {
+                    return type;
+                }
+            }
+            return null;
+        }
+
+        public String translationKey() {
+            return "item.hbm_ntm_rebirth.drillbit_" + name().toLowerCase(java.util.Locale.ROOT);
+        }
     }
 }

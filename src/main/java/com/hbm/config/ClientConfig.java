@@ -29,7 +29,6 @@ public final class ClientConfig extends RunningConfig {
     public static final ConfigWrapper<Boolean> NUKE_HUD_FLASH = wrap(true, ClientConfig::nukeHudFlash);
     public static final ConfigWrapper<Boolean> NUKE_HUD_SHAKE = wrap(true, ClientConfig::nukeHudShake);
     public static final ConfigWrapper<Boolean> RENDER_REEDS = wrap(true, ClientConfig::renderReeds);
-    public static final ConfigWrapper<Boolean> NEI_HIDE_SECRETS = wrap(true, ClientConfig::neiHideSecrets);
     public static final ConfigWrapper<Boolean> COOLING_TOWER_PARTICLES = wrap(true, ClientConfig::coolingTowerParticles);
     public static final ConfigWrapper<Boolean> RENDER_REBAR_SIMPLE = wrap(false, ClientConfig::renderRebarSimple);
     public static final ConfigWrapper<Integer> RENDER_HELIOSTAT_BEAM_LIMIT = wrap(250, ClientConfig::renderHeliostatBeamLimit);
@@ -61,7 +60,6 @@ public final class ClientConfig extends RunningConfig {
         configMap.put("NUKE_HUD_FLASH", NUKE_HUD_FLASH);
         configMap.put("NUKE_HUD_SHAKE", NUKE_HUD_SHAKE);
         configMap.put("RENDER_REEDS", RENDER_REEDS);
-        configMap.put("NEI_HIDE_SECRETS", NEI_HIDE_SECRETS);
         configMap.put("COOLING_TOWER_PARTICLES", COOLING_TOWER_PARTICLES);
         configMap.put("RENDER_REBAR_SIMPLE", RENDER_REBAR_SIMPLE);
         configMap.put("RENDER_HELIOSTAT_BEAM_LIMIT", RENDER_HELIOSTAT_BEAM_LIMIT);
@@ -136,10 +134,6 @@ public final class ClientConfig extends RunningConfig {
 
     public static boolean showBlockMetaOverlay() {
         return com.hbm.ntm.config.HbmClientConfig.showBlockStateOverlay();
-    }
-
-    public static boolean neiHideSecrets() {
-        return com.hbm.ntm.config.HbmClientConfig.hideSecretJeiRecipes();
     }
 
     public static boolean gunAnimsLegacy() {

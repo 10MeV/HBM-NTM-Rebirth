@@ -1,5 +1,7 @@
 package com.hbm.ntm.recipe;
 
+import net.minecraftforge.common.crafting.conditions.ICondition;
+
 import com.google.gson.JsonObject;
 import com.google.gson.JsonSyntaxException;
 import com.hbm.ntm.registry.ModBlocks;
@@ -118,9 +120,14 @@ public class CyclotronRecipe implements Recipe<Container> {
     public static class Serializer implements RecipeSerializer<CyclotronRecipe> {
         @Override
         public CyclotronRecipe fromJson(ResourceLocation id, JsonObject json) {
+            return fromJson(id, json, null);
+        }
+
+        @Override
+        public CyclotronRecipe fromJson(ResourceLocation id, JsonObject json, @Nullable ICondition.IContext context) {
             HbmIngredient particle = HbmIngredient.fromJson(GsonHelper.getAsJsonObject(json, "particle"));
             HbmIngredient input = HbmIngredient.fromJson(GsonHelper.getAsJsonObject(json, "input"));
-            ItemStack output = HbmItemOutput.fromJson(GsonHelper.getAsJsonObject(json, "output"))
+            ItemStack output = HbmItemOutput.fromJson(GsonHelper.getAsJsonObject(json, "output"), context)
                     .representativeStack();
             if (output.isEmpty()) {
                 throw new JsonSyntaxException("Cyclotron output cannot be empty");

@@ -1,5 +1,6 @@
 package com.hbm.ntm.armor.jetpack;
 
+import com.hbm.ntm.bullet.SednaDamageScaling;
 import com.hbm.ntm.client.renderer.ModularJetpackRenderer;
 import com.hbm.ntm.player.HbmPlayerProperties;
 import java.util.List;
@@ -61,6 +62,13 @@ public final class JetpackPartItem extends Item {
         };
         for (int i = 0; i < lines; i++) {
             tooltip.add(Component.translatable(getDescriptionId() + ".desc" + i).withStyle(ChatFormatting.YELLOW));
+        }
+        var magazine = JetpackGuns.magazine(part);
+        if (magazine != null) {
+            float damage = SednaDamageScaling.jetpackBaseDamage(magazine);
+            boolean twin = part == JetpackPart.WINGS_LMG || part == JetpackPart.WINGS_LASER;
+            tooltip.add(Component.translatable("gui.weapon.baseDamage")
+                    .append(": " + damage + (twin ? " × 2" : "")).withStyle(ChatFormatting.GRAY));
         }
         tooltip.add(Component.translatable("jetpack.install").withStyle(ChatFormatting.GRAY));
         if (part == JetpackPart.EXTENSION_TANKS) {

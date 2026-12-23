@@ -10,14 +10,18 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.client.event.RenderGuiOverlayEvent;
+import net.minecraftforge.client.event.RenderGuiEvent;
 
 /** Client-only dispatcher for the modernized legacy {@link IItemHUD} contract. */
 public final class LegacyItemHudRenderer {
     private LegacyItemHudRenderer() {
     }
 
-    public static void renderCrosshair(RenderGuiOverlayEvent.Post event) {
+    /**
+     * Use the whole-HUD post event so item HUDs still render when the vanilla
+     * crosshair overlay was cancelled and replaced by a custom crosshair.
+     */
+    public static void renderCrosshair(RenderGuiEvent.Post event) {
         Minecraft minecraft = Minecraft.getInstance();
         Player player = minecraft.player;
         if (player == null) {
@@ -30,10 +34,10 @@ public final class LegacyItemHudRenderer {
     }
 
     private static final class Context implements ItemHudRenderContext {
-        private final RenderGuiOverlayEvent.Post event;
+        private final RenderGuiEvent.Post event;
         private HudLayout.Box toolBox;
 
-        private Context(RenderGuiOverlayEvent.Post event) {
+        private Context(RenderGuiEvent.Post event) {
             this.event = event;
         }
 

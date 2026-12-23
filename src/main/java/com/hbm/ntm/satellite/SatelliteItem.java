@@ -53,6 +53,8 @@ public final class SatelliteItem extends Item implements ISatelliteChip {
 
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
+        // Frequency getters retain legacy lazy NBT initialization; tooltip only initializes its own copy.
+        stack = stack.copy();
         tooltip.add(Component.translatable("satchip.frequency").append(": " + getFrequency(stack)));
     }
 

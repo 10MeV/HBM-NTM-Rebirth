@@ -26,6 +26,8 @@ public class TurretBiometryItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
+        // Vanilla recipe-book search also supplies the shared recipe result to tooltips.
+        stack = stack.copy();
         for (String name : getNames(stack)) {
             tooltip.add(Component.literal(name).withStyle(ChatFormatting.GRAY));
         }

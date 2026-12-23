@@ -3,6 +3,8 @@ package com.hbm.ntm.block;
 import com.hbm.ntm.multiblock.LegacyMultiblockLayout;
 import com.hbm.ntm.multiblock.MultiblockCoreBlock;
 import com.hbm.ntm.multiblock.MultiblockHelper;
+import com.hbm.ntm.multiblock.DummyBlock;
+import com.hbm.ntm.multiblock.LegacyCollisionProfiles;
 import net.minecraft.core.BlockPos;
 import net.minecraft.client.particle.ParticleEngine;
 import net.minecraft.world.level.BlockGetter;
@@ -22,14 +24,34 @@ import java.util.function.Consumer;
 @SuppressWarnings("deprecation")
 public class LegacyVisibleMultiblockMachineBlock extends LegacyXrMultiblockBlock implements EntityBlock {
     private final LegacyMachineDefinition definition;
+    private final boolean hasCollisionProfile;
+    private final int[] collisionProfiles = new int[4];
 
     public LegacyVisibleMultiblockMachineBlock(Properties properties, LegacyMachineDefinition definition) {
         super(properties);
         this.definition = definition;
+        this.hasCollisionProfile = definition.hasCollisionShapeFactory();
+        if (hasCollisionProfile) {
+            for (net.minecraft.core.Direction direction : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+                collisionProfiles[direction.get2DDataValue()] = LegacyCollisionProfiles.register(this, direction);
+            }
+        }
     }
 
     public LegacyMachineDefinition definition() {
         return definition;
+    }
+
+    @Override
+    public BlockState getMultiblockDummyState(BlockState coreState, BlockPos offset) {
+        BlockState state = super.getMultiblockDummyState(coreState, offset);
+        if (!hasCollisionProfile || !(state.getBlock() instanceof DummyBlock)
+                || !state.hasProperty(DummyBlock.LEGACY_COLLISION_PROFILE)) return state;
+        int part = definition.layout(coreState).offsets().indexOf(offset);
+        if (part < 0 || part > 31) return state;
+        return state.setValue(DummyBlock.LEGACY_COLLISION_PROFILE,
+                        collisionProfiles[coreState.getValue(HorizontalMachineBlock.FACING).get2DDataValue()])
+                .setValue(DummyBlock.LEGACY_COLLISION_PART, part);
     }
 
     @Override

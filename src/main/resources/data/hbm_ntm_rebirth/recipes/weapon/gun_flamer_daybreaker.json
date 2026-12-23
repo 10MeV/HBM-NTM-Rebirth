@@ -1,0 +1,35 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "G": {
+      "item": "hbm_ntm_rebirth:gun_flamer_topaz"
+    },
+    "M": {
+      "tag": "forge:gun_mechanisms/saturnite"
+    },
+    "N": {
+      "item": "hbm_ntm_rebirth:ammo_standard_flame_napalm"
+    },
+    "P": [
+      {
+        "tag": "forge:ingots/white_phosphorus"
+      },
+      {
+        "tag": "forge:ingots/whitephosphorus"
+      }
+    ],
+    "S": {
+      "tag": "forge:ingots/starmetal"
+    }
+  },
+  "pattern": [
+    "SMS",
+    "PGP",
+    "SNS"
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:gun_flamer_daybreaker"
+  },
+  "show_notification": true
+}

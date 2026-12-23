@@ -1,5 +1,7 @@
 package com.hbm.ntm.recipe;
 
+import net.minecraftforge.common.crafting.conditions.ICondition;
+
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import net.minecraft.core.NonNullList;
@@ -179,8 +181,13 @@ public class AnvilConstructionRecipe implements Recipe<Container> {
     public static class Serializer implements RecipeSerializer<AnvilConstructionRecipe> {
         @Override
         public AnvilConstructionRecipe fromJson(ResourceLocation id, JsonObject json) {
+            return fromJson(id, json, null);
+        }
+
+        @Override
+        public AnvilConstructionRecipe fromJson(ResourceLocation id, JsonObject json, @Nullable ICondition.IContext context) {
             List<HbmIngredient> inputs = readInputs(json);
-            List<HbmItemOutput> outputs = readOutputs(json);
+            List<HbmItemOutput> outputs = readOutputs(json, context);
             int tierLower = json.has("tier_lower")
                     ? GsonHelper.getAsInt(json, "tier_lower")
                     : GsonHelper.getAsInt(json, "tierLower", 0);
@@ -225,15 +232,15 @@ public class AnvilConstructionRecipe implements Recipe<Container> {
             return List.of(HbmIngredient.fromJson(GsonHelper.getAsJsonObject(json, "input")));
         }
 
-        private static List<HbmItemOutput> readOutputs(JsonObject json) {
+        private static List<HbmItemOutput> readOutputs(JsonObject json, @Nullable ICondition.IContext context) {
             if (json.has("outputs")) {
                 JsonArray array = GsonHelper.getAsJsonArray(json, "outputs");
                 return array.asList().stream()
                         .map(element -> HbmItemOutput.fromJson(
-                                GsonHelper.convertToJsonObject(element, "anvil construction output")))
+                                GsonHelper.convertToJsonObject(element, "anvil construction output"), context))
                         .toList();
             }
-            return List.of(HbmItemOutput.fromJson(GsonHelper.getAsJsonObject(json, "output")));
+            return List.of(HbmItemOutput.fromJson(GsonHelper.getAsJsonObject(json, "output"), context));
         }
     }
 }

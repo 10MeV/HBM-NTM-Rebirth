@@ -1,5 +1,7 @@
 package com.hbm.ntm.recipe;
 
+import net.minecraftforge.common.crafting.conditions.ICondition;
+
 import com.google.gson.JsonObject;
 import com.google.gson.JsonSyntaxException;
 import com.hbm.ntm.registry.ModBlocks;
@@ -116,8 +118,13 @@ public class FuelPoolRecipe implements Recipe<Container> {
     public static class Serializer implements RecipeSerializer<FuelPoolRecipe> {
         @Override
         public FuelPoolRecipe fromJson(ResourceLocation id, JsonObject json) {
+            return fromJson(id, json, null);
+        }
+
+        @Override
+        public FuelPoolRecipe fromJson(ResourceLocation id, JsonObject json, @Nullable ICondition.IContext context) {
             HbmIngredient input = HbmIngredient.fromJson(GsonHelper.getAsJsonObject(json, "input"));
-            HbmItemOutput output = HbmItemOutput.fromJson(GsonHelper.getAsJsonObject(json, "output"));
+            HbmItemOutput output = HbmItemOutput.fromJson(GsonHelper.getAsJsonObject(json, "output"), context);
             if (output.oneOf()) {
                 throw new JsonSyntaxException("Fuel pool recipe " + id + " requires a deterministic output");
             }

@@ -24,6 +24,15 @@ import net.minecraft.world.item.ItemStack;
  * expressed through the existing modern OBJ armor renderer.
  */
 public final class PowerArmorWeaponItemRenderer extends BlockEntityWithoutLevelRenderer {
+    private static final LegacyWeaponGuiLayout GUI = new LegacyWeaponGuiLayout(ObjArmorModels.NCR,
+            PowerArmorWeaponItemRenderer::applyGuiPose, poses -> {
+                var bounds = ObjArmorModels.NCR.boundsOnlyTransformed(poses.last().pose(), "LeftArm");
+                poses.pushPose();
+                poses.translate(7.0D, 1.0D, -1.0D);
+                bounds = bounds.minmax(ObjArmorModels.NCR.boundsOnlyTransformed(poses.last().pose(), "RightArm"));
+                poses.popPose();
+                return bounds;
+            });
     public static final PowerArmorWeaponItemRenderer INSTANCE = new PowerArmorWeaponItemRenderer(
             Minecraft.getInstance().getBlockEntityRenderDispatcher(), Minecraft.getInstance().getEntityModels());
 
@@ -78,17 +87,10 @@ public final class PowerArmorWeaponItemRenderer extends BlockEntityWithoutLevelR
 
         poseStack.pushPose();
         if (displayContext == ItemDisplayContext.GUI) {
-            // ItemRenderPAMelee#setupInv followed by #renderInv.
-            poseStack.scale(1.0F, 1.0F, -1.0F);
-            poseStack.translate(8.0D, 8.0D, 0.0D);
-            poseStack.scale(2.5F, 2.5F, 2.5F);
-            poseStack.scale(0.3125F, 0.3125F, 0.3125F);
-            LegacyPoseRotations.rotateZDegrees(poseStack, 135.0F);
-            LegacyPoseRotations.rotateYDegrees(poseStack, 135.0F);
-            poseStack.translate(0.0D, -5.5D, 0.0D);
-            poseStack.translate(-3.5D, 0.0D, 0.0D);
+            GUI.apply(poseStack);
             renderStaticArmPair(poseStack, buffer, packedLight, packedOverlay, 7.0D, 1.0D, -1.0D);
         } else {
+            LegacyWeaponItemTransforms.applyDisplayOrigin(poseStack, displayContext, false);
             // ItemRenderWeaponBase#setupEntity followed by ItemRenderPAMelee#renderOther.
             poseStack.scale(0.125F, 0.125F, 0.125F);
             LegacyPoseRotations.rotateYDegrees(poseStack, -90.0F);
@@ -99,6 +101,19 @@ public final class PowerArmorWeaponItemRenderer extends BlockEntityWithoutLevelR
             renderStaticArmPair(poseStack, buffer, packedLight, packedOverlay, 4.0D, 0.0D, 0.0D);
         }
         poseStack.popPose();
+    }
+
+    private static void applyGuiPose(PoseStack poses) {
+        // ItemRenderPAMelee#setupInv followed by #renderInv, in modern slot units.
+        LegacyWeaponGuiLayout.legacyPixels(poses);
+        poses.scale(1.0F, 1.0F, -1.0F);
+        poses.translate(8.0D, 8.0D, 0.0D);
+        LegacyPoseRotations.scaleUniform(poses, 2.5F);
+        LegacyPoseRotations.scaleUniform(poses, 0.3125F);
+        LegacyPoseRotations.rotateZDegrees(poses, 135.0F);
+        LegacyPoseRotations.rotateYDegrees(poses, 135.0F);
+        poses.translate(0.0D, -5.5D, 0.0D);
+        poses.translate(-3.5D, 0.0D, 0.0D);
     }
 
     private void updateEquipStart(ItemStack stack, boolean ncrpa) {

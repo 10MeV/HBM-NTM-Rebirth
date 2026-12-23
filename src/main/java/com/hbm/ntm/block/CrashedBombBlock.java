@@ -98,7 +98,7 @@ public class CrashedBombBlock extends Block implements EntityBlock, RemoteDetona
         switch (type) {
             case BALEFIRE -> {
                 level.addFreshEntity(BalefireExplosionEntity.create(level, pos.getX(), pos.getY(), pos.getZ(),
-                        (int) (com.hbm.ntm.config.BombConfig.fatmanRadius() * 1.25D)));
+                        (int) (com.hbm.ntm.config.BombConfig.fatmanRadius() * 1.25D)).withSmallNukeDamage());
                 spawnMush(level, x, y, z, true);
             }
             case CONVENTIONAL -> {
@@ -110,11 +110,12 @@ public class CrashedBombBlock extends Block implements EntityBlock, RemoteDetona
                 ParticleUtil.spawnLegacyExplosionLarge(level, x, y, z, 35.0F * 2.0F * 1.5F);
             }
             case NUKE -> {
-                level.addFreshEntity(NukeExplosionMk5Entity.statFac(level, 35, x, y, z));
+                level.addFreshEntity(NukeExplosionMk5Entity.statFac(level, 35, x, y, z).withSmallNukeDamage());
                 spawnMush(level, x, y, z, level.random.nextInt(100) == 0);
             }
             case SALTED -> {
-                level.addFreshEntity(NukeExplosionMk5Entity.statFac(level, 25, x, y, z).moreFallout(25));
+                level.addFreshEntity(NukeExplosionMk5Entity.statFac(level, 25, x, y, z)
+                        .moreFallout(25).withSmallNukeDamage());
                 spawnMush(level, x, y, z, level.random.nextInt(100) == 0);
             }
         }

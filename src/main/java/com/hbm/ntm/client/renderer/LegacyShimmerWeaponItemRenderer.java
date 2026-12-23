@@ -13,11 +13,12 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.phys.AABB;
 
 public class LegacyShimmerWeaponItemRenderer extends BlockEntityWithoutLevelRenderer {
-    private static final RenderSpec SLEDGE_SPEC = renderSpec(ObjWeaponModels.SHIMMER_SLEDGE.boundsAll());
-    private static final RenderSpec AXE_SPEC = renderSpec(ObjWeaponModels.SHIMMER_AXE.boundsAll());
+    private static final LegacyWeaponGuiLayout SLEDGE_GUI = new LegacyWeaponGuiLayout(
+            ObjWeaponModels.SHIMMER_SLEDGE, LegacyShimmerWeaponItemRenderer::applyLegacyTransform);
+    private static final LegacyWeaponGuiLayout AXE_GUI = new LegacyWeaponGuiLayout(
+            ObjWeaponModels.SHIMMER_AXE, LegacyShimmerWeaponItemRenderer::applyLegacyTransform);
 
     public static final LegacyShimmerWeaponItemRenderer INSTANCE = new LegacyShimmerWeaponItemRenderer(
             Minecraft.getInstance().getBlockEntityRenderDispatcher(),
@@ -36,33 +37,15 @@ public class LegacyShimmerWeaponItemRenderer extends BlockEntityWithoutLevelRend
 
         LegacyWavefrontModel model = model(item.kind());
         ResourceLocation texture = texture(item.kind());
-        RenderSpec spec = spec(item.kind());
-
         poseStack.pushPose();
-        applyDisplay(displayContext, poseStack, spec);
-        applyLegacyTransform(poseStack);
+        if (displayContext == ItemDisplayContext.GUI) {
+            (item.kind() == LegacyShimmerWeaponItem.Kind.SLEDGE ? SLEDGE_GUI : AXE_GUI).apply(poseStack);
+        } else {
+            LegacyWeaponItemTransforms.applyDisplayOrigin(poseStack, displayContext, true);
+            applyLegacyTransform(poseStack);
+        }
         model.renderAll(texture, poseStack, buffer, packedLight, packedOverlay);
         poseStack.popPose();
-    }
-
-    private static void applyDisplay(ItemDisplayContext displayContext, PoseStack poseStack, RenderSpec spec) {
-        if (displayContext == ItemDisplayContext.GUI) {
-            poseStack.translate(0.5D, 0.5D, 0.5D);
-            poseStack.scale(spec.guiScale(), spec.guiScale(), spec.guiScale());
-            poseStack.translate(-spec.centerX(), -spec.centerY(), -spec.centerZ());
-            return;
-        }
-
-        if (displayContext == ItemDisplayContext.GROUND) {
-            poseStack.translate(0.5D, 0.25D, 0.5D);
-            poseStack.scale(0.45F, 0.45F, 0.45F);
-            poseStack.translate(-spec.centerX(), -spec.centerY(), -spec.centerZ());
-            return;
-        }
-
-        poseStack.translate(0.5D, 0.5D, 0.5D);
-        poseStack.scale(0.75F, 0.75F, 0.75F);
-        poseStack.translate(-spec.centerX(), -spec.centerY(), -spec.centerZ());
     }
 
     private static void applyLegacyTransform(PoseStack poseStack) {
@@ -84,19 +67,4 @@ public class LegacyShimmerWeaponItemRenderer extends BlockEntityWithoutLevelRend
                 : ObjWeaponModels.SHIMMER_AXE_TEXTURE;
     }
 
-    private static RenderSpec spec(LegacyShimmerWeaponItem.Kind kind) {
-        return kind == LegacyShimmerWeaponItem.Kind.SLEDGE ? SLEDGE_SPEC : AXE_SPEC;
-    }
-
-    private static RenderSpec renderSpec(AABB bounds) {
-        double maxSize = Math.max(bounds.getXsize(), Math.max(bounds.getYsize(), bounds.getZsize()));
-        return new RenderSpec(
-                (bounds.minX + bounds.maxX) * 0.5D,
-                (bounds.minY + bounds.maxY) * 0.5D,
-                (bounds.minZ + bounds.maxZ) * 0.5D,
-                (float) Math.max(0.45D, Math.min(0.85D, 0.72D / Math.max(1.0D, maxSize))));
-    }
-
-    private record RenderSpec(double centerX, double centerY, double centerZ, float guiScale) {
-    }
 }

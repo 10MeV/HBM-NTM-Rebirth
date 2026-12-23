@@ -170,11 +170,11 @@ public class HephaestusBlockEntity extends HbmFluidBlockEntity implements HbmSta
 
     private int heatFromBlock(Level level, BlockPos pos) {
         BlockState state = level.getBlockState(pos);
+        if (state.is(ModBlocks.VOLCANIC_LAVA_BLOCK.get()) || state.is(ModBlocks.RAD_LAVA_BLOCK.get())) {
+            return 150;
+        }
         if (state.is(Blocks.LAVA) || state.getFluidState().is(FluidTags.LAVA)) {
             return 5;
-        }
-        if (state.is(ModBlocks.VOLCANIC_LAVA_BLOCK.get())) {
-            return 150;
         }
         if (state.is(ModBlocks.ORE_VOLCANO.get())) {
             fissureScanTime = level.getGameTime();

@@ -1,0 +1,39 @@
+{
+  "type": "hbm_ntm_rebirth:ammo_press",
+  "input": [
+    {
+      "count": 3,
+      "ingredient": {
+        "tag": "forge:ingots/any_high_explosive"
+      }
+    },
+    {
+      "count": 2,
+      "ingredient": {
+        "tag": "forge:ingots/ferrouranium"
+      }
+    },
+    null,
+    null,
+    {
+      "count": 6,
+      "ingredient": {
+        "tag": "forge:dusts/any_smokeless"
+      }
+    },
+    null,
+    null,
+    {
+      "count": 2,
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:casing_large_steel"
+      }
+    },
+    null
+  ],
+  "output": {
+    "count": 8,
+    "item": "hbm_ntm_rebirth:ammo_standard_b75_exp"
+  },
+  "source_order": 91
+}

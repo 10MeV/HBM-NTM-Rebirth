@@ -34,6 +34,8 @@ public class AmsLensItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
+        // Vanilla recipe-book search also supplies the shared recipe result to tooltips.
+        stack = stack.copy();
         long damage = getLensDamage(stack);
         long remaining = Math.max(0L, maxLensDamage - damage);
         int percent = maxLensDamage <= 0L ? 0 : (int) (remaining * 100L / maxLensDamage);

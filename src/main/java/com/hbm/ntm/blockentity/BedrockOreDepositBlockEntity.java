@@ -4,6 +4,7 @@ import com.hbm.ntm.api.block.LegacyLookOverlay;
 import com.hbm.ntm.fluid.FluidType;
 import com.hbm.ntm.fluid.HbmFluidJsonUtil;
 import com.hbm.ntm.fluid.HbmFluids;
+import com.hbm.ntm.item.DrillbitItem;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.registry.ModItems;
 import com.hbm.ntm.registry.ModBlocks;
@@ -120,6 +121,11 @@ public class BedrockOreDepositBlockEntity extends BlockEntity implements com.hbm
             lines.add(resource.getHoverName());
         }
         lines.add(Component.translatable("text.hbm_ntm_rebirth.a74972bd2d4d", tier));
+        DrillbitItem.Type minimumDrill = DrillbitItem.Type.minimumForTier(tier);
+        if (minimumDrill != null) {
+            lines.add(Component.translatable("text.hbm_ntm_rebirth.bedrock_minimum_drillbit",
+                    Component.translatable(minimumDrill.translationKey())));
+        }
         if (requiredFluid != HbmFluids.NONE && requiredFluidAmount > 0) {
             MutableComponent requirement = Component.translatable("text.hbm_ntm_rebirth.192b73a38001", requiredFluidAmount);
             requirement.append(requiredFluid.getDisplayName());

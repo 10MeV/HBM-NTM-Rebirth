@@ -41,7 +41,7 @@ public final class LegacyHeldItemOwnerLayer<T extends LivingEntity, M extends En
     public void render(PoseStack poseStack, MultiBufferSource buffer, int packedLight, T entity,
             float limbSwing, float limbSwingAmount, float partialTick, float ageInTicks,
             float netHeadYaw, float headPitch) {
-        try (var scope = LegacyItemRenderContext.withMainArm(entity.getMainArm())) {
+        try (var scope = LegacyItemRenderContext.withHolder(entity)) {
             delegate.render(poseStack, buffer, packedLight, entity, limbSwing, limbSwingAmount,
                     partialTick, ageInTicks, netHeadYaw, headPitch);
         }

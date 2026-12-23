@@ -21,15 +21,22 @@ import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
-import net.minecraftforge.client.event.RenderGuiOverlayEvent;
+import net.minecraftforge.client.event.RenderGuiEvent;
 
 import java.util.ArrayList;
 import java.util.List;
 
 public final class LegacyLookOverlayRenderer {
-    public static void render(RenderGuiOverlayEvent.Post event) {
+    /**
+     * Render from the whole-HUD post event.  A per-overlay Post event is not
+     * delivered when that overlay's Pre event is cancelled (for example by a
+     * custom weapon crosshair), which used to make machine look text flicker
+     * on and off while the player changed held items.
+     */
+    public static void render(RenderGuiEvent.Post event) {
         Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.level == null || minecraft.player == null || (minecraft.screen != null && !HudLayout.editing())) {
+        if (minecraft.level == null || minecraft.player == null || minecraft.options.hideGui
+                || (minecraft.screen != null && !HudLayout.editing())) {
             return;
         }
         if (!HbmClientConfig.legacyLookOverlay()) {

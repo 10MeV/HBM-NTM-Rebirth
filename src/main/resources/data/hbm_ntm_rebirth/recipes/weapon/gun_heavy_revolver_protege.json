@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "C": {
+      "item": "hbm_ntm_rebirth:chain"
+    },
+    "G": {
+      "item": "hbm_ntm_rebirth:gun_heavy_revolver"
+    },
+    "K": {
+      "tag": "forge:gems/cinnabar"
+    },
+    "M": {
+      "tag": "forge:gun_mechanisms/saturnite"
+    },
+    "S": {
+      "tag": "forge:ingots/starmetal"
+    }
+  },
+  "pattern": [
+    "CKC",
+    "SGS",
+    " M "
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:gun_heavy_revolver_protege"
+  },
+  "show_notification": true
+}

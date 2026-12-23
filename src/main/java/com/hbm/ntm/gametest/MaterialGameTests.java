@@ -3072,6 +3072,160 @@ public final class MaterialGameTests {
         });
     }
 
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "crucibleCollision")
+    public static void crucibleCollisionSurvivesMissingClientBlockEntities(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var anchor = helper.absolutePos(new BlockPos(194000, 200, 194000)).atY(200);
+        var corePos = new BlockPos((anchor.getX() & ~15) + 15, 200, (anchor.getZ() & ~15) + 15);
+        var block = (com.hbm.ntm.block.CrucibleBlock) ModBlocks.MACHINE_CRUCIBLE.get();
+        for (var facing : Direction.Plane.HORIZONTAL) {
+            for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) level.getChunkAt(corePos.offset(x, 0, z));
+            var coreState = block.defaultBlockState().setValue(com.hbm.ntm.block.HorizontalMachineBlock.FACING, facing);
+            level.setBlock(corePos, coreState, 3);
+            var layout = block.getMultiblockLayout(coreState, level, corePos);
+            require(com.hbm.ntm.multiblock.MultiblockHelper.ensureCoreLayoutComplete(level, corePos), "place crucible cells");
+            var source = block.definition().collisionShape(coreState);
+            // A client may receive block states before any proxy NBT, or have only one of the chunks.
+            var statesOnly = new net.minecraft.world.level.BlockGetter() {
+                public net.minecraft.world.level.block.entity.BlockEntity getBlockEntity(BlockPos pos) { return null; }
+                public net.minecraft.world.level.block.state.BlockState getBlockState(BlockPos pos) {
+                    return net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
+                }
+                public net.minecraft.world.level.material.FluidState getFluidState(BlockPos pos) {
+                    return getBlockState(pos).getFluidState();
+                }
+                public int getHeight() { return level.getHeight(); }
+                public int getMinBuildHeight() { return level.getMinBuildHeight(); }
+            };
+            var upper = corePos.above();
+            require(!ModBlocks.DUMMY_BLOCK.get().defaultBlockState().getCollisionShape(statesOnly, upper).isEmpty(),
+                    "negative control: the old unsynced generic carrier seals the center");
+            require(level.getBlockState(upper).getCollisionShape(statesOnly, upper).isEmpty(),
+                    "unsynced upper center must stay open, facing=" + facing);
+            var rebuilt = net.minecraft.world.phys.shapes.Shapes.empty();
+            for (var offset : layout.offsets()) {
+                var pos = corePos.offset(offset);
+                var state = level.getBlockState(pos);
+                require(net.minecraft.nbt.NbtUtils.readBlockState(
+                        level.holderLookup(net.minecraft.core.registries.Registries.BLOCK),
+                        net.minecraft.nbt.NbtUtils.writeBlockState(state)) == state,
+                        "saved/reloaded block state preserves local collision");
+                require(Block.BLOCK_STATE_REGISTRY.byId(Block.BLOCK_STATE_REGISTRY.getId(state)) == state,
+                        "chunk packet state ID preserves local collision");
+                var expected = net.minecraft.world.phys.shapes.Shapes.joinUnoptimized(source.move(
+                        -offset.getX(), -offset.getY(), -offset.getZ()), net.minecraft.world.phys.shapes.Shapes.block(),
+                        net.minecraft.world.phys.shapes.BooleanOp.AND);
+                var actual = state.getCollisionShape(statesOnly, pos);
+                require(!net.minecraft.world.phys.shapes.Shapes.joinIsNotEmpty(expected, actual,
+                        net.minecraft.world.phys.shapes.BooleanOp.NOT_SAME), "exact local source cell " + offset);
+                rebuilt = net.minecraft.world.phys.shapes.Shapes.or(rebuilt,
+                        actual.move(offset.getX(), offset.getY(), offset.getZ()));
+            }
+            require(!net.minecraft.world.phys.shapes.Shapes.joinIsNotEmpty(source, rebuilt,
+                    net.minecraft.world.phys.shapes.BooleanOp.NOT_SAME), "all five source boxes preserved");
+            com.hbm.ntm.multiblock.MultiblockHelper.removeLayout(level, corePos, layout);
+            level.removeBlock(corePos, false);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "crucibleCollision")
+    public static void crucibleCollisionUpgradesExistingCellsAndKeepsRimAndBowlMovement(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var corePos = helper.absolutePos(new BlockPos(196000, 200, 196000)).atY(200);
+        var block = (com.hbm.ntm.block.CrucibleBlock) ModBlocks.MACHINE_CRUCIBLE.get();
+        for (var facing : Direction.Plane.HORIZONTAL) {
+            for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) level.getChunkAt(corePos.offset(x, 0, z));
+            var coreState = block.defaultBlockState().setValue(com.hbm.ntm.block.HorizontalMachineBlock.FACING, facing);
+            level.setBlock(corePos, coreState, 3);
+            var layout = block.getMultiblockLayout(coreState, level, corePos);
+            require(com.hbm.ntm.multiblock.MultiblockHelper.ensureCoreLayoutComplete(level, corePos), "place cells");
+            var proxies = new java.util.HashMap<BlockPos, net.minecraft.world.level.block.entity.BlockEntity>();
+            var tags = new java.util.HashMap<BlockPos, net.minecraft.nbt.CompoundTag>();
+            for (var offset : layout.offsets()) {
+                if (offset.equals(BlockPos.ZERO)) continue;
+                var pos = corePos.offset(offset);
+                var proxy = level.getBlockEntity(pos);
+                proxies.put(pos, proxy);
+                tags.put(pos, proxy.saveWithoutMetadata());
+                // Reproduce an existing modern save before collision state was introduced.
+                level.setBlock(pos, ModBlocks.DUMMY_BLOCK.get().defaultBlockState(), 2);
+            }
+            com.hbm.ntm.blockentity.CrucibleBlockEntity.serverTick(level, corePos, coreState,
+                    (com.hbm.ntm.blockentity.CrucibleBlockEntity) level.getBlockEntity(corePos));
+            for (var pos : proxies.keySet()) {
+                require(level.getBlockState(pos).getValue(com.hbm.ntm.multiblock.DummyBlock.CRUCIBLE_PART) != 0,
+                        "real ticker upgrades existing cells");
+                require(level.getBlockEntity(pos) == proxies.get(pos), "upgrade preserves proxy identity");
+                require(tags.get(pos).equals(level.getBlockEntity(pos).saveWithoutMetadata()), "upgrade preserves NBT");
+            }
+            for (double x : new double[] {0.5D, -0.625D, 1.625D}) {
+                var entity = new net.minecraft.world.entity.decoration.ArmorStand(level,
+                        corePos.getX() + x, corePos.getY() + 3.0D, corePos.getZ() + 0.5D);
+                entity.move(net.minecraft.world.entity.MoverType.SELF, new net.minecraft.world.phys.Vec3(0, -4, 0));
+                double expectedY = corePos.getY() + (x == 0.5D ? 0.5D : 1.5D);
+                require(Math.abs(entity.getY() - expectedY) < 1.0E-7,
+                        "actual entity movement lands on " + (x == 0.5D ? "bowl floor" : "rim") + ", facing=" + facing);
+            }
+            require(ModBlocks.DUMMY_BLOCK.get().defaultBlockState().getCollisionShape(
+                    net.minecraft.world.level.EmptyBlockGetter.INSTANCE, BlockPos.ZERO)
+                    == net.minecraft.world.phys.shapes.Shapes.block(), "ordinary unlinked dummy remains full");
+            com.hbm.ntm.multiblock.MultiblockHelper.removeLayout(level, corePos, layout);
+            level.removeBlock(corePos, false);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "multiblockCollisionAudit", timeoutTicks = 1200)
+    public static void sourceBackedMultiblockCollisionPalette(GameTestHelper helper) throws Exception {
+        var shapes = new java.util.TreeMap<String, com.google.gson.JsonArray>();
+        var owners = new java.util.TreeMap<String, Integer>();
+        for (var block : net.minecraftforge.registries.ForgeRegistries.BLOCKS) {
+            if (!(block instanceof com.hbm.ntm.multiblock.MultiblockCoreBlock core)
+                    || block instanceof com.hbm.ntm.block.GenericDoorBlock
+                    || block instanceof com.hbm.ntm.block.CargoElevatorBlock) continue;
+            int cells = 0;
+            for (var state : block.getStateDefinition().getPossibleStates()) {
+                if (!core.usesLocalDummyCollisionShape(state, net.minecraft.world.level.EmptyBlockGetter.INSTANCE, BlockPos.ZERO)) continue;
+                var layout = core.getMultiblockLayout(state, net.minecraft.world.level.EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
+                if (layout == null) continue;
+                if (block instanceof com.hbm.ntm.block.LegacyVisibleMultiblockMachineBlock visible
+                        && visible.definition().hasCollisionShapeFactory()) {
+                    require(layout.offsets().size() <= 32,
+                            "static collision profile can encode every local cell: " + block);
+                }
+                for (var offset : layout.offsets()) {
+                    var nativeState = core.getMultiblockDummyState(state, offset);
+                    if (!(nativeState.getBlock() instanceof com.hbm.ntm.multiblock.DummyBlock)
+                            || nativeState.getBlock() instanceof com.hbm.ntm.multiblock.LegacyIndependentDummyBlock) continue;
+                    var shape = core.getMultiblockDummyCollisionShape(state, net.minecraft.world.level.EmptyBlockGetter.INSTANCE,
+                            BlockPos.ZERO, offset, net.minecraft.world.phys.shapes.CollisionContext.empty());
+                    if (core.usesForwardedDummyCollisionShape(state, net.minecraft.world.level.EmptyBlockGetter.INSTANCE, BlockPos.ZERO)) {
+                        shape = net.minecraft.world.phys.shapes.Shapes.joinUnoptimized(shape,
+                                net.minecraft.world.phys.shapes.Shapes.block(), net.minecraft.world.phys.shapes.BooleanOp.AND);
+                    }
+                    var boxes = new com.google.gson.JsonArray();
+                    var boxStrings = new java.util.TreeMap<String, com.google.gson.JsonArray>();
+                    for (var box : shape.optimize().toAabbs()) {
+                        var coords = new com.google.gson.JsonArray();
+                        for (double coord : new double[] {box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ}) coords.add(coord == 0D ? 0D : coord);
+                        boxStrings.put(coords.toString(), coords);
+                    }
+                    boxStrings.values().forEach(boxes::add);
+                    shapes.put(boxes.toString(), boxes);
+                    cells++;
+                }
+            }
+            if (cells > 0) owners.put(net.minecraftforge.registries.ForgeRegistries.BLOCKS.getKey(block).toString(), cells);
+        }
+        var output = new com.google.gson.JsonObject();
+        var array = new com.google.gson.JsonArray(); shapes.values().forEach(array::add);
+        output.add("shapes", array); output.add("owners", new com.google.gson.Gson().toJsonTree(owners));
+        java.nio.file.Files.writeString(java.nio.file.Path.of("collision-source-audit.json"),
+                new com.google.gson.GsonBuilder().setPrettyPrinting().create().toJson(output));
+        helper.succeed();
+    }
+
     private static void require(boolean value, String message) { if (!value) throw new AssertionError(message); }
 
     private static void assertSingle(String subject, List<MaterialStack> stacks, NTMMaterial expectedMaterial, int expectedAmount) {

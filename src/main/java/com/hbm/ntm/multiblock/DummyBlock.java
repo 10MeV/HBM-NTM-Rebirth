@@ -4,6 +4,7 @@ import api.hbm.block.ICrucibleAcceptor;
 import com.hbm.inventory.material.Mats.MaterialStack;
 import com.hbm.ntm.block.RadarBlockSupport;
 import com.hbm.ntm.block.RadarLargeBlock;
+import com.hbm.ntm.block.CrucibleBlock;
 import com.hbm.ntm.blockentity.MultiblockDummyBlockEntity;
 import com.hbm.ntm.api.block.LegacyLookOverlay;
 import com.hbm.ntm.api.block.LegacyLookOverlayBlockProvider;
@@ -15,6 +16,7 @@ import com.hbm.ntm.api.conveyor.IEnterableBlock;
 import com.hbm.ntm.api.multiblock.DummyPart;
 import com.hbm.ntm.neutron.RBMKStructureDimensions;
 import com.hbm.ntm.registry.ModItems;
+import com.hbm.ntm.registry.ModBlocks;
 import net.minecraft.client.particle.ParticleEngine;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -33,6 +35,8 @@ import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.level.pathfinder.PathComputationType;
 import net.minecraft.world.phys.BlockHitResult;
@@ -50,9 +54,23 @@ public class DummyBlock extends Block implements EntityBlock, DummyPart, IConvey
         ICrucibleAcceptor,
         LegacyLookOverlayBlockProvider {
     private static final VoxelShape SHAPE = Shapes.block();
+    // Zero preserves every existing non-crucible dummy contract. Nonzero cells
+    // carry collision in the chunk state, before the client's proxy NBT arrives.
+    public static final IntegerProperty CRUCIBLE_PART = IntegerProperty.create("crucible_part", 0, 18);
+    public static final IntegerProperty LEGACY_COLLISION_PROFILE = IntegerProperty.create("collision_profile", 0, 31);
+    public static final IntegerProperty LEGACY_COLLISION_PART = IntegerProperty.create("collision_part", 0, 31);
 
     public DummyBlock(Properties properties) {
         super(properties);
+        if (defaultBlockState().hasProperty(CRUCIBLE_PART)) {
+            registerDefaultState(defaultBlockState().setValue(CRUCIBLE_PART, 0));
+        }
+    }
+
+    @Override
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(CRUCIBLE_PART);
+        builder.add(LEGACY_COLLISION_PROFILE, LEGACY_COLLISION_PART);
     }
 
     @Nullable
@@ -334,6 +352,14 @@ public class DummyBlock extends Block implements EntityBlock, DummyPart, IConvey
 
     @Override
     public VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        if (state.hasProperty(CRUCIBLE_PART) && state.getValue(CRUCIBLE_PART) != 0) {
+            return ((CrucibleBlock) ModBlocks.MACHINE_CRUCIBLE.get())
+                    .collisionPart(state.getValue(CRUCIBLE_PART));
+        }
+        if (state.hasProperty(LEGACY_COLLISION_PROFILE) && state.getValue(LEGACY_COLLISION_PROFILE) != 0) {
+            return LegacyCollisionProfiles.shape(state.getValue(LEGACY_COLLISION_PROFILE),
+                    state.getValue(LEGACY_COLLISION_PART));
+        }
         return forwardedShape(level, pos, context, true);
     }
 

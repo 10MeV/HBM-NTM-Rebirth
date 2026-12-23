@@ -33,6 +33,8 @@ import net.minecraftforge.registries.RegistryObject;
 import java.util.Objects;
 
 public final class ExplosionNukeGeneric {
+    public static final float SMALL_NUKE_DAMAGE = 250.0F;
+    public static final float DEFAULT_NUKE_DAMAGE = 2500.0F;
     private static final int STANDARD_SCHRAB_ORE_CHANCE = 100;
     private static final RegistryObject<? extends Block> BRICK_CONCRETE = requireLegacyBlock("brick_concrete");
     private static final RegistryObject<? extends Block> BRICK_LIGHT = requireLegacyBlock("brick_light");
@@ -61,7 +63,7 @@ public final class ExplosionNukeGeneric {
     }
 
     public static void dealDamage(Level level, double x, double y, double z, double radius) {
-        dealDamage(level, x, y, z, radius, 250.0F);
+        dealDamage(level, x, y, z, radius, DEFAULT_NUKE_DAMAGE);
     }
 
     public static void dealDamage(Level level, double x, double y, double z, double radius, float maxDamage) {

@@ -17,6 +17,8 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraftforge.common.crafting.conditions.ICondition;
+import org.jetbrains.annotations.Nullable;
 import net.minecraftforge.registries.tags.ITag;
 import net.minecraftforge.registries.tags.ITagManager;
 
@@ -115,15 +117,20 @@ public final class HbmItemOutput {
     }
 
     public static HbmItemOutput fromJson(JsonObject object) {
+        return fromJson(object, null);
+    }
+
+    /** Resolve output tags from this reload, before Forge binds them to the item registry. */
+    public static HbmItemOutput fromJson(JsonObject object, @Nullable ICondition.IContext context) {
         String type = GsonHelper.getAsString(object, "type", "single");
         if (TYPE_ONE_OF.equals(type)) {
             JsonArray array = GsonHelper.getAsJsonArray(object, "entries");
             List<Entry> entries = array.asList().stream()
-                    .map(element -> Entry.fromJson(GsonHelper.convertToJsonObject(element, "item output entry")))
+                    .map(element -> Entry.fromJson(GsonHelper.convertToJsonObject(element, "item output entry"), context))
                     .toList();
             return oneOf(entries);
         }
-        return chance(readItemStack(object, "item output"), GsonHelper.getAsFloat(object, "chance", 1.0F));
+        return chance(readItemStack(object, "item output", context), GsonHelper.getAsFloat(object, "chance", 1.0F));
     }
 
     public void toNetwork(FriendlyByteBuf buffer) {
@@ -233,8 +240,8 @@ public final class HbmItemOutput {
             return object;
         }
 
-        private static Entry fromJson(JsonObject object) {
-            ItemStack stack = readItemStack(object, "item output entry");
+        private static Entry fromJson(JsonObject object, @Nullable ICondition.IContext context) {
+            ItemStack stack = readItemStack(object, "item output entry", context);
             float chance = GsonHelper.getAsFloat(object, "chance", 1.0F);
             int weight = GsonHelper.getAsInt(object, "weight", 0);
             return new Entry(stack, chance, weight);
@@ -251,9 +258,9 @@ public final class HbmItemOutput {
         }
     }
 
-    private static ItemStack readItemStack(JsonObject object, String name) {
+    private static ItemStack readItemStack(JsonObject object, String name, @Nullable ICondition.IContext context) {
         if (!object.has("item") && object.has("tag")) {
-            return readTagStack(object, name);
+            return readTagStack(object, name, context);
         }
 
         String itemName = GsonHelper.getAsString(object, "item");
@@ -263,10 +270,16 @@ public final class HbmItemOutput {
         return stackFromItem(object, name, item);
     }
 
-    private static ItemStack readTagStack(JsonObject object, String name) {
+    private static ItemStack readTagStack(JsonObject object, String name, @Nullable ICondition.IContext context) {
         String tagName = GsonHelper.getAsString(object, "tag");
         ResourceLocation tagId = new ResourceLocation(tagName);
         TagKey<Item> tagKey = ItemTags.create(tagId);
+        if (context != null) {
+            Item item = context.getTag(tagKey).stream().findFirst()
+                    .orElseThrow(() -> new JsonSyntaxException("Empty item tag '#" + tagName + "' in " + name))
+                    .value();
+            return stackFromItem(object, name, item);
+        }
         ITagManager<Item> tags = ForgeRegistries.ITEMS.tags();
         if (tags == null) {
             throw new JsonSyntaxException("Item tags are not available while resolving output tag '#" + tagName

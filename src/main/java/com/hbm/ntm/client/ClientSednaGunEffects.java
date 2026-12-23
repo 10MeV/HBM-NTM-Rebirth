@@ -13,9 +13,12 @@ import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
@@ -27,6 +30,8 @@ import java.util.Map;
  * Rendering is intentionally supplied by the existing transient quad facades rather than a separate effect backend.
  */
 public final class ClientSednaGunEffects {
+    // Match Lego.handleStandardSmoke's 0.1 model units per degree at small turns.
+    private static final double SMOKE_RADIUS = Math.toDegrees(0.1D);
     private static final long MUZZLE_FLASH_DURATION_MILLIS = 75L;
     private static final SmokeProfile NINE_MILLIMETER_SMOKE = new SmokeProfile(2_000L, 0.05D, 1.1D);
     private static final SmokeProfile TWENTY_TWO_SMOKE = new SmokeProfile(3_000L, 0.05D, 1.1D);
@@ -99,26 +104,58 @@ public final class ClientSednaGunEffects {
         }
         // WeaponBase installs player-position brightness before drawing smoke; only its flash is fullbright.
         int packedLight = net.minecraft.client.renderer.LevelRenderer.getLightColor(player.level(), player.blockPosition());
-        var batch = LegacyUntexturedQuadRenderer.lightmappedTranslucentQuadBatch(poseStack, buffer, packedLight);
-        for (int i = 0; i < state.smokeNodes.size() - 1; i++) {
-            SmokeNode node = state.smokeNodes.get(i);
-            SmokeNode past = state.smokeNodes.get(i + 1);
-            int nodeAlpha = LegacyUntexturedQuadRenderer.alpha((float) node.alpha);
-            int pastAlpha = LegacyUntexturedQuadRenderer.alpha((float) past.alpha);
-            double nodeWidth = node.width * nodeWidthScale;
-            double pastWidth = past.width * nodeWidthScale;
-            LegacyUntexturedQuadRenderer.quadDirect(batch,
-                    node.forward, node.lift, node.side,
-                    node.forward, node.lift, node.side + nodeWidth,
-                    past.forward, past.lift, past.side + pastWidth,
-                    past.forward, past.lift, past.side,
-                    0xFFFFFF, nodeAlpha, 0, 0, pastAlpha);
-            LegacyUntexturedQuadRenderer.quadDirect(batch,
-                    node.forward, node.lift, node.side,
-                    node.forward, node.lift, node.side - nodeWidth,
-                    past.forward, past.lift, past.side - pastWidth,
-                    past.forward, past.lift, past.side,
-                    0xFFFFFF, nodeAlpha, 0, 0, pastAlpha);
+        poseStack.pushPose();
+        try {
+            // Use the animated muzzle position and projected scale, but not the model's
+            // forward axis, roll or hand reflection. Each ribbon faces the camera.
+            Matrix4f m = poseStack.last().pose();
+            float sx = Vector3f.length(m.m00(), m.m10(), m.m20());
+            float sy = Vector3f.length(m.m01(), m.m11(), m.m21());
+            float sz = Vector3f.length(m.m02(), m.m12(), m.m22());
+            if (m.m32() >= -0.05F || sz <= 0) return;
+            double depth = (-m.m32() - 0.05D) / sz;
+            m.translation(m.m30(), m.m31(), m.m32()).scale(sx, sy, sz);
+            var batch = LegacyUntexturedQuadRenderer.lightmappedTranslucentQuadBatch(poseStack, buffer, packedLight);
+            renderSmokeNodes(player, state.smokeNodes, nodeWidthScale, depth, batch);
+        } finally {
+            poseStack.popPose();
+        }
+    }
+
+    private static void renderSmokeNodes(Player player, List<SmokeNode> nodes, double widthScale, double depth,
+            LegacyUntexturedQuadRenderer.DirectQuadBatch batch) {
+        float yaw = player.getYRot() * Mth.DEG_TO_RAD;
+        float pitch = player.getXRot() * Mth.DEG_TO_RAD;
+        double cy = Mth.cos(yaw), sy = Mth.sin(yaw), cp = Mth.cos(pitch), sp = Mth.sin(pitch);
+        // The newest node stays on the socket even between ticks. Older nodes keep
+        // their emission direction in world axes, including across the +/-180 seam.
+        SmokeNode head = nodes.get(nodes.size() - 1);
+        double x = 0, y = 0, z = 0, width = head.width * widthScale;
+        int alpha = LegacyUntexturedQuadRenderer.alpha((float) head.alpha);
+        for (int i = nodes.size() - 2; i >= 0; --i) {
+            SmokeNode node = nodes.get(i);
+            double back = node.x * sy - node.z * cy;
+            double nx = -node.x * cy - node.z * sy;
+            double ny = node.y * cp - back * sp;
+            double nz = SMOKE_RADIUS + back * cp + node.y * sp;
+            // A sprint towards the previous plume must not carry quads through the eye.
+            double fade = Mth.clamp(3 - 4 * nz / depth, 0, 1);
+            nz = Math.min(nz, 0.75D * depth);
+            int na = LegacyUntexturedQuadRenderer.alpha((float) (node.alpha * fade));
+            double nw = node.width * widthScale;
+            if (alpha != 0 || na != 0) {
+                LegacyUntexturedQuadRenderer.quadDirect(batch,
+                        nx, ny, nz, nx - nw, ny, nz, x - width, y, z, x, y, z,
+                        0xFFFFFF, na, 0, 0, alpha);
+                LegacyUntexturedQuadRenderer.quadDirect(batch,
+                        nx, ny, nz, nx + nw, ny, nz, x + width, y, z, x, y, z,
+                        0xFFFFFF, na, 0, 0, alpha);
+            }
+            x = nx;
+            y = ny;
+            z = nz;
+            alpha = na;
+            width = nw;
         }
     }
 
@@ -683,23 +720,15 @@ public final class ClientSednaGunEffects {
         poseStack.popPose();
     }
 
-    /** Exact first-person ItemRenderM2 smoke and flash placement. */
+    /** Caller supplies the animated barrel socket and its forward axis. */
     public static void renderM2Effects(SednaGunItem gun, PoseStack poseStack, MultiBufferSource buffer) {
         EffectState state = stateOrNull(gun, 0);
         if (state == null) {
             return;
         }
-        poseStack.pushPose();
-        poseStack.translate(0.0D, 1.625D, 5.0D);
-        LegacyPoseRotations.rotateYDegrees(poseStack, 90.0F);
-        poseStack.scale(0.5F, 0.5F, 0.5F);
         renderSmoke(gun, 0, 0.375D, poseStack, buffer);
-        poseStack.popPose();
         poseStack.pushPose();
-        poseStack.translate(0.0D, 1.625D, 5.0D);
-        LegacyPoseRotations.rotateYDegrees(poseStack, 90.0F);
         LegacyPoseRotations.rotateXDegrees(poseStack, (float) (90.0D * state.shotRand));
-        poseStack.scale(0.5F, 0.5F, 0.5F);
         renderMuzzleFlash(gun, 0, 7.5D, poseStack, buffer);
         poseStack.popPose();
     }
@@ -999,29 +1028,24 @@ public final class ClientSednaGunEffects {
             return;
         }
         Vec3 motion = player.getDeltaMovement();
-        double x = -motion.x;
-        double y = -motion.y;
-        double z = -motion.z;
-        double yawRadians = Math.toRadians(player.getYRot());
-        double cosine = Math.cos(yawRadians);
-        double sine = Math.sin(yawRadians);
-        double rotatedX = x * cosine + z * sine;
-        double rotatedZ = z * cosine - x * sine;
-        double side = (player.getYRot() - player.yHeadRotO) * 0.1D;
-        for (SmokeNode node : state.smokeNodes) {
-            node.forward += -rotatedZ * 15.0D + player.getRandom().nextGaussian() * 0.025D;
-            node.lift += y + 1.5D;
-            node.side += rotatedX * 15.0D + player.getRandom().nextGaussian() * 0.025D + side;
-            if (node.alpha > 0.0D) {
-                node.alpha -= profile.alphaDecay();
-            }
+        List<SmokeNode> nodes = state.smokeNodes;
+        for (SmokeNode node : nodes) {
+            // Keep the original rise, movement gain and two independent horizontal
+            // perturbations. Rotate into the current view only at draw time.
+            node.x += -motion.x * 15.0D + player.getRandom().nextGaussian() * 0.025D;
+            node.y += 1.5D - motion.y;
+            node.z += -motion.z * 15.0D + player.getRandom().nextGaussian() * 0.025D;
+            if (node.alpha > 0.0D) node.alpha -= profile.alphaDecay();
             node.width *= profile.widthGrowth();
         }
         double alpha = (1.0D - (now - state.lastShotMillis) / (double) profile.durationMillis()) * 0.5D;
-        if (isReloading(stack, configIndex) || state.smokeNodes.isEmpty()) {
-            alpha = 0.0D;
+        if (isReloading(stack, configIndex) || nodes.isEmpty()) alpha = 0.0D;
+        nodes.add(new SmokeNode(alpha, player.getViewVector(1.0F)));
+        // Keep the transparent tip of the first visible segment on every receiver.
+        while (nodes.size() > 1 && LegacyUntexturedQuadRenderer.alpha((float) nodes.get(0).alpha) == 0
+                && LegacyUntexturedQuadRenderer.alpha((float) nodes.get(1).alpha) == 0) {
+            nodes.remove(0);
         }
-        state.smokeNodes.add(new SmokeNode(alpha));
     }
 
     private static boolean isReloading(ItemStack stack, int configIndex) {
@@ -1074,14 +1098,15 @@ public final class ClientSednaGunEffects {
     }
 
     private static final class SmokeNode {
-        private double forward;
-        private double side;
-        private double lift;
+        private double x, y, z;
         private double alpha;
         private double width = 1.0D;
 
-        private SmokeNode(double alpha) {
+        private SmokeNode(double alpha, Vec3 direction) {
             this.alpha = alpha;
+            this.x = SMOKE_RADIUS * direction.x;
+            this.y = SMOKE_RADIUS * direction.y;
+            this.z = SMOKE_RADIUS * direction.z;
         }
     }
 

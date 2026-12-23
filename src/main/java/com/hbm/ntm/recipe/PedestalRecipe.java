@@ -1,5 +1,7 @@
 package com.hbm.ntm.recipe;
 
+import net.minecraftforge.common.crafting.conditions.ICondition;
+
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -161,7 +163,12 @@ public class PedestalRecipe implements Recipe<Container> {
     public static class Serializer implements RecipeSerializer<PedestalRecipe> {
         @Override
         public PedestalRecipe fromJson(ResourceLocation id, JsonObject json) {
-            HbmItemOutput output = HbmItemOutput.fromJson(GsonHelper.getAsJsonObject(json, "output"));
+            return fromJson(id, json, null);
+        }
+
+        @Override
+        public PedestalRecipe fromJson(ResourceLocation id, JsonObject json, @Nullable ICondition.IContext context) {
+            HbmItemOutput output = HbmItemOutput.fromJson(GsonHelper.getAsJsonObject(json, "output"), context);
             HbmIngredient[] input = readInputArray(GsonHelper.getAsJsonArray(json, "input"), id);
             ExtraCondition extra = ExtraCondition.fromJson(GsonHelper.getAsString(json, "extra", "none"));
             int recipeSet = GsonHelper.getAsInt(json, "set", 0);

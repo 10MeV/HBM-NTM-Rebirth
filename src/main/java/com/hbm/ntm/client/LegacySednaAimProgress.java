@@ -1,5 +1,6 @@
 package com.hbm.ntm.client;
 
+import com.hbm.ntm.bullet.LegacySednaGunConfigs;
 import com.hbm.ntm.bullet.SednaWeaponModEvaluator;
 import com.hbm.ntm.item.SednaGunItem;
 
@@ -12,6 +13,8 @@ import net.minecraft.world.item.ItemStack;
 public final class LegacySednaAimProgress {
     private static float previous;
     private static float current;
+    private static boolean fromRaisedSights;
+    private static int m2Slot = -1;
 
     private LegacySednaAimProgress() {
     }
@@ -19,16 +22,27 @@ public final class LegacySednaAimProgress {
     /** Mirrors the held-gun client branch in ItemGunBaseNT#onUpdate. */
     public static void tick(Minecraft minecraft) {
         Player player = minecraft.player;
-        if (player == null) {
-            return;
+        ItemStack stack = player == null ? ItemStack.EMPTY : player.getMainHandItem();
+        int selectedM2 = player != null && stack.getItem() instanceof SednaGunItem weapon
+                && weapon.gunConfig() == LegacySednaGunConfigs.GUN_M2 ? player.getInventory().selected : -1;
+        // A newly drawn M2 begins at the folded sight pose, even after switching
+        // directly from an aimed weapon. Do not carry its long descent to other guns.
+        if (selectedM2 != m2Slot) {
+            m2Slot = selectedM2;
+            previous = current = 0;
+            fromRaisedSights = false;
         }
-        ItemStack stack = player.getMainHandItem();
         if (!(stack.getItem() instanceof SednaGunItem gun)) {
             return;
         }
+        if (m2Slot >= 0 && minecraft.isPaused()) return;
         previous = current;
-        current += gun.legacyIsAiming(stack) ? 0.25F : -0.25F;
-        current = Mth.clamp(current, 0.0F, 1.0F);
+        // The two authored paths meet at their ends. If input reverses midway,
+        // retrace the current path instead of jumping across to the other one.
+        if (previous == 0 || previous == 1) fromRaisedSights = previous == 1;
+        boolean aiming = gun.legacyIsAiming(stack);
+        current = m2Slot >= 0 ? LegacySednaGunConfigs.m2AdvanceAim(previous, aiming)
+                : Mth.clamp(previous + (aiming ? 0.25F : -0.25F), 0.0F, 1.0F);
     }
 
     public static float previous() {
@@ -37,6 +51,10 @@ public final class LegacySednaAimProgress {
 
     public static float current() {
         return current;
+    }
+
+    public static boolean fromRaisedSights() {
+        return fromRaisedSights;
     }
 
     /** Exact ItemRenderWeaponBase interpolation expression. */

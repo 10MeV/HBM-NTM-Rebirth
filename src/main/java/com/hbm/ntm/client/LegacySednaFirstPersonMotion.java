@@ -1,5 +1,6 @@
 package com.hbm.ntm.client;
 
+import com.hbm.ntm.bullet.LegacySednaGunConfigs;
 import com.hbm.ntm.client.render.LegacyPoseRotations;
 import com.hbm.ntm.item.SednaGunItem;
 import com.hbm.ntm.config.HbmClientConfig;
@@ -58,9 +59,7 @@ public final class LegacySednaFirstPersonMotion {
         if (!(stack.getItem() instanceof SednaGunItem gun)) {
             return;
         }
-        applyLegacyWeaponBaseRoot(minecraft, poseStack, partialTick,
-                turnMagnitude(gun.gunConfig().legacyName(), gun.legacyIsAiming(stack)),
-                gun.legacyIsAiming(stack) ? 0.1F : 0.5F, 0.75F, MODEL_SCREEN_UNIT);
+        applyGunRoot(minecraft, stack, gun, poseStack, partialTick, true);
         applyModelProjection(poseStack, RenderSystem.getProjectionMatrix(),
                 modelFov(minecraft, gun, partialTick),
                 (float) minecraft.getWindow().getWidth() / minecraft.getWindow().getHeight());
@@ -84,9 +83,28 @@ public final class LegacySednaFirstPersonMotion {
     /** The same source camera root, before the caller's vanilla hand matrix and projection bridge. */
     public static void applyCameraRoot(Minecraft minecraft, ItemStack stack, PoseStack poseStack, float partialTick) {
         if (minecraft.player != null && stack.getItem() instanceof SednaGunItem gun) {
-            applyLegacyCameraMotion(minecraft.player, poseStack, partialTick,
-                    turnMagnitude(gun.gunConfig().legacyName(), gun.legacyIsAiming(stack)),
-                    gun.legacyIsAiming(stack) ? 0.1F : 0.5F, 0.75F, MODEL_SCREEN_UNIT);
+            applyGunRoot(minecraft, stack, gun, poseStack, partialTick, false);
+        }
+    }
+
+    /** Keep the visible hand and its world attachment points on the same turn and walk motion. */
+    private static void applyGunRoot(Minecraft minecraft, ItemStack stack, SednaGunItem gun, PoseStack poseStack,
+            float partialTick, boolean vanillaHandPose) {
+        String name = gun.gunConfig().legacyName();
+        float turn, sway;
+        if (gun.gunConfig() == LegacySednaGunConfigs.GUN_M2) {
+            float aim = LegacySednaAimProgress.interpolated(partialTick);
+            turn = Mth.lerp(aim, turnMagnitude(name, false), turnMagnitude(name, true));
+            sway = Mth.lerp(aim, 0.5F, 0.1F);
+        } else {
+            boolean aiming = gun.legacyIsAiming(stack);
+            turn = turnMagnitude(name, aiming);
+            sway = aiming ? 0.1F : 0.5F;
+        }
+        if (vanillaHandPose) {
+            applyLegacyWeaponBaseRoot(minecraft, poseStack, partialTick, turn, sway, 0.75F, MODEL_SCREEN_UNIT);
+        } else {
+            applyLegacyCameraMotion(minecraft.player, poseStack, partialTick, turn, sway, 0.75F, MODEL_SCREEN_UNIT);
         }
     }
 

@@ -21,6 +21,14 @@ public final class LegacyBusAnimationSampler {
         return bus == null ? null : bus.sample(millis);
     }
 
+    /** Evaluate a known bus into caller-owned storage without replacing the borrowed result of sample(). */
+    public void sampleInto(String name, int millis, double[] target) {
+        Bus bus = buses.get(name);
+        if (bus == null || target.length < LegacyBusAnimationTransforms.SIZE)
+            throw new IllegalArgumentException("Invalid target or unknown bus " + name);
+        bus.evaluate(millis, target);
+    }
+
     private static final class Bus {
         private final LegacyBusAnimationSequence snapshot;
         private final LegacyBusAnimationKeyframe[][] frames = new LegacyBusAnimationKeyframe[9][];
@@ -49,15 +57,25 @@ public final class LegacyBusAnimationSampler {
 
         synchronized double[] sample(int millis) {
             if (sampled && lastTime == millis) return lastValue;
-            double[] result;
+            double[] result = new double[LegacyBusAnimationTransforms.SIZE];
+            evaluate(millis, result);
+            lastTime = millis;
+            lastValue = result;
+            sampled = true;
+            return result;
+        }
+
+        void evaluate(int millis, double[] result) {
             if (!searchable) {
                 // The original int addition/first-crossing semantics remain authoritative for malformed rails.
-                result = snapshot.getTransformation(millis);
+                System.arraycopy(snapshot.getTransformation(millis), 0, result, 0, LegacyBusAnimationTransforms.SIZE);
             } else {
-                result = LegacyBusAnimationTransforms.identity();
                 for (int dimension = 0; dimension < 9; dimension++) {
                     LegacyBusAnimationKeyframe[] rail = frames[dimension];
-                    if (rail.length == 0) continue;
+                    if (rail.length == 0) {
+                        result[dimension] = dimension < 6 ? 0 : 1;
+                        continue;
+                    }
                     int[] railEnds = ends[dimension];
                     int low = 0, high = rail.length;
                     // First end strictly greater than millis: equal/zero-duration boundaries advance as before.
@@ -79,10 +97,6 @@ public final class LegacyBusAnimationSampler {
                 System.arraycopy(snapshot.offset, 0, result, 9, 3);
                 System.arraycopy(snapshot.rotMode, 0, result, 12, 3);
             }
-            lastTime = millis;
-            lastValue = result;
-            sampled = true;
-            return result;
         }
     }
 }

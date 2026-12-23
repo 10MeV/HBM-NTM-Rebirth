@@ -411,6 +411,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
         legacyWeaponTableRecipes(consumer);
         legacyWeaponModRecipes(consumer);
         legacySednaGunRecipes(consumer);
+        specialGunRecipes(consumer);
         legacyTurretRecipes(consumer);
         legacyMissingMachineAcquisitionRecipes(consumer);
 
@@ -9360,6 +9361,36 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .unlockedBy("has_armor_polish", has(ModItems.ARMOR_POLISH.get()))
                 .save(consumer, id("armor_modules/ink"));
 
+        // ConsumableRecipes: omit the excluded boss coins, retaining the upgrade materials and layout.
+        ShapedRecipeBuilder.shaped(RecipeCategory.COMBAT, ModItems.HEART_CONTAINER.get())
+                .pattern("HAH")
+                .pattern("A A")
+                .pattern("HAH")
+                .define('H', ModItems.HEART_PIECE.get())
+                .define('A', forgeTag("ingots/aluminum"))
+                .unlockedBy("has_heart_piece", has(ModItems.HEART_PIECE.get()))
+                .save(consumer, id("armor_modules/heart_container"));
+
+        ShapedRecipeBuilder.shaped(RecipeCategory.COMBAT, ModItems.HEART_BOOSTER.get())
+                .pattern("GHG")
+                .pattern("M M")
+                .pattern("GHG")
+                .define('G', forgeTag("ingots/gold"))
+                .define('H', ModItems.HEART_CONTAINER.get())
+                .define('M', ModItems.MORNING_GLORY.get())
+                .unlockedBy("has_heart_container", has(ModItems.HEART_CONTAINER.get()))
+                .save(consumer, id("armor_modules/heart_booster"));
+
+        ShapedRecipeBuilder.shaped(RecipeCategory.COMBAT, ModItems.HEART_FAB.get())
+                .pattern("GHG")
+                .pattern("M M")
+                .pattern("GHG")
+                .define('G', forgeTag("billets/po210"))
+                .define('H', ModItems.HEART_BOOSTER.get())
+                .define('M', forgeTag("gems/any_coke"))
+                .unlockedBy("has_heart_booster", has(ModItems.HEART_BOOSTER.get()))
+                .save(consumer, id("armor_modules/heart_fab"));
+
         ShapedRecipeBuilder.shaped(RecipeCategory.COMBAT, ModItems.BLACK_DIAMOND.get())
                 .pattern("NIN")
                 .pattern("IGI")
@@ -16193,6 +16224,130 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 'P', forgeTag("ingots/any_plastic"));
         legacyGunRecipe(consumer, "gun_fireext", new String[] { "HB", " T" },
                 'H', forgeTag("pipes/steel"), 'B', forgeTag("bolts/steel"), 'T', item("tank_steel"));
+    }
+
+    /** Survival paths for special guns, independent of the old reward-only ingredients. */
+    private static void specialGunRecipes(Consumer<FinishedRecipe> consumer) {
+        var mechanism = forgeTag("gun_mechanisms/saturnite");
+        var star = forgeTag("ingots/starmetal");
+        var starBlock = forgeTag("storage_blocks/starmetal");
+        var superconductor = forgeTag("ingots/bscco");
+        var quantum = item("circuit_quantum");
+        var hardGrip = forgeTag("grips/any_hardplastic");
+        var scope = item("weapon_mod_special_scope");
+
+        // Twin guns flank the mechanism. Heavy revolvers share the same central upgrade cross.
+        legacyGunRecipe(consumer, "gun_light_revolver_dani", new String[] { " P ", "GMG", " L " },
+                'G', item("gun_light_revolver_atlas"), 'M', mechanism,
+                'P', forgeTag("plates/gold"), 'L', forgeTag("plates/lead"));
+        var revolver = item("gun_heavy_revolver");
+        legacyGunRecipe(consumer, "gun_hangman", new String[] { " M ", "SGS", " M " },
+                'G', revolver, 'M', mechanism, 'S', star);
+        legacyGunRecipe(consumer, "gun_heavy_revolver_lilmac", new String[] { " C ", "SGS", "IMI" },
+                'G', revolver, 'M', mechanism, 'S', star, 'C', scope, 'I', forgeTag("grips/bone"));
+        legacyGunRecipe(consumer, "gun_heavy_revolver_protege", new String[] { "CKC", "SGS", " M " },
+                'G', revolver, 'M', mechanism, 'S', star, 'C', ModBlocks.CHAIN.get(), 'K', forgeTag("gems/cinnabar"));
+        legacyGunRecipe(consumer, "gun_mas36", new String[] { " C ", "BRS", "PMG" },
+                'C', scope, 'B', forgeTag("light_barrels/saturnite"),
+                'R', forgeTag("light_receivers/saturnite"), 'S', forgeTag("stocks/wood"),
+                'P', star, 'M', mechanism, 'G', forgeTag("grips/wood"));
+        legacyGunRecipe(consumer, "gun_amat_subtlety", new String[] { "SCS", "BGM", "SPS" },
+                'G', item("gun_amat"), 'S', star, 'C', scope, 'B', forgeTag("heavy_barrels/saturnite"),
+                'M', mechanism, 'P', forgeTag("cast_plates/aluminium"));
+        legacyGunRecipe(consumer, "gun_amat_penance", new String[] { "SCS", "BGM", "SPS" },
+                'G', item("gun_amat"), 'S', star, 'C', item("high_performance_cpu"),
+                'B', item("weapon_mod_special_silencer"), 'M', item("weapon_mod_special_furniture_black"),
+                'P', forgeTag("cast_plates/dura_steel"));
+
+        // Match the BRM/BGS layout of the Maresleg and SPAS, with two heavy barrels.
+        legacyGunRecipe(consumer, "gun_maresleg_broken", new String[] { "WMW", "PGP", "WMW" },
+                'G', item("gun_maresleg"), 'M', mechanism, 'P', forgeTag("plates/weapon_steel"),
+                'W', ModBlocks.BARBED_WIRE.get());
+        legacyGunRecipe(consumer, "gun_double_barrel", new String[] { "BRM", "BGS" },
+                'B', forgeTag("heavy_barrels/weapon_steel"), 'R', forgeTag("heavy_receivers/weapon_steel"),
+                'M', forgeTag("gun_mechanisms/weapon_steel"), 'G', forgeTag("grips/wood"),
+                'S', forgeTag("stocks/wood"));
+        legacyGunRecipe(consumer, "gun_double_barrel_sacred_dragon", new String[] { " M ", "SGS", " M " },
+                'G', item("gun_double_barrel"), 'M', mechanism, 'S', star);
+        legacyGunRecipe(consumer, "gun_autoshotgun_sexy", new String[] { "SMS", "CGD", "SMS" },
+                'G', item("gun_autoshotgun"), 'S', star, 'M', mechanism,
+                'C', item("weapon_mod_special_choke"), 'D', item("weapon_mod_special_stack_mag"));
+        legacyGunRecipe(consumer, "gun_autoshotgun_heretic", new String[] { "SMS", "DGD", "BQB" },
+                'G', item("gun_autoshotgun_shredder"), 'D', item("gun_double_barrel_sacred_dragon"),
+                'S', starBlock, 'M', mechanism, 'B', superconductor, 'Q', quantum);
+
+        legacyGunRecipe(consumer, "gun_bolter", new String[] { " CC", "BRM", " GD" },
+                'B', forgeTag("heavy_barrels/ferrouranium"), 'R', forgeTag("heavy_receivers/ferrouranium"),
+                'M', mechanism, 'G', hardGrip, 'D', forgeTag("shells/saturnite"),
+                'C', forgeTag("plates/saturnite"));
+        legacyGunRecipe(consumer, "gun_minigun_dual", new String[] { "GMG" },
+                'G', item("gun_minigun"), 'M', mechanism);
+        legacyGunRecipe(consumer, "gun_minigun_lacunae", new String[] { "SCS", "LGL", "BQB" },
+                'G', item("gun_minigun"), 'L', item("gun_lasrifle"), 'C', item("weapon_mod_special_las_capacitor"),
+                'S', starBlock, 'B', superconductor, 'Q', quantum);
+        legacyGunRecipe(consumer, "gun_flamer_daybreaker", new String[] { "SMS", "PGP", "SNS" },
+                'G', item("gun_flamer_topaz"), 'S', star, 'M', mechanism,
+                'P', forgeTag("ingots/white_phosphorus"), 'N', item("ammo_standard_flame_napalm"));
+        legacyGunRecipe(consumer, "gun_laser_pistol_morning_glory", new String[] { " C ", "EGE", " M " },
+                'G', item("gun_laser_pistol"), 'E', forgeTag("storage_blocks/emerald"),
+                'C', item("weapon_mod_special_las_capacitor"), 'M', mechanism);
+
+        // Tesla-family coil bank, then the self-charging variant built around the coilgun.
+        legacyGunRecipe(consumer, "gun_coilgun", new String[] { "CCC", "BRB", "MGE" },
+                'C', item("coil_magnetized_tungsten"), 'B', forgeTag("heavy_barrels/saturnite"),
+                'R', forgeTag("heavy_receivers/saturnite"), 'M', mechanism, 'G', hardGrip,
+                'E', item("high_performance_cpu"));
+        legacyGunRecipe(consumer, "gun_n_i_4_n_i", new String[] { "CCC", "BGB", "MQM" },
+                'C', item("coil_gold_torus"), 'B', superconductor, 'G', item("gun_coilgun"),
+                'M', starBlock, 'Q', quantum);
+        legacyGunRecipe(consumer, "gun_aberrator", new String[] { "BQB", "CGC", "SMS" },
+                'G', item("gun_lag"), 'C', item("coil_magnetized_tungsten"), 'M', mechanism,
+                'S', starBlock, 'B', superconductor, 'Q', quantum);
+        legacyGunRecipe(consumer, "gun_aberrator_eott", new String[] { " Q ", "GMG", " Q " },
+                'G', item("gun_aberrator"), 'M', mechanism, 'Q', quantum);
+        legacyGunRecipe(consumer, "gun_folly", new String[] { "EQE", "BFB", "STS" },
+                'F', item("gun_fatman"), 'T', item("gun_tau"), 'S', starBlock, 'B', superconductor,
+                'E', forgeTag("ingots/electronium"), 'Q', item("circuit_controller_quantum"));
+
+        specialGunAmmo(consumer);
+    }
+
+    private static void specialGunAmmo(Consumer<FinishedRecipe> consumer) {
+        // Append to the press list: existing worlds store the selected recipe as an index.
+        var propellant = HbmIngredient.of(forgeTag("dusts/any_smokeless"), 6);
+        var casing = HbmIngredient.of(item("casing_large_steel"), 2);
+        var core = HbmIngredient.of(forgeTag("ingots/ferrouranium"), 2);
+        var charge = HbmIngredient.of(forgeTag("ingots/any_high_explosive"), 1);
+        var incendiary = HbmIngredient.of(forgeTag("ingots/white_phosphorus"), 1);
+        specialAmmo(consumer, "b75", "ammo_standard_b75", 12, 89, charge, core, propellant, casing);
+        specialAmmo(consumer, "b75_inc", "ammo_standard_b75_inc", 12, 90, incendiary, core, propellant, casing);
+        specialAmmo(consumer, "b75_exp", "ammo_standard_b75_exp", 8, 91,
+                HbmIngredient.of(forgeTag("ingots/any_high_explosive"), 3), core, propellant, casing);
+        specialAmmo(consumer, "p35_800", "ammo_secret_p35_800", 5, 92, null,
+                HbmIngredient.of(forgeTag("ingots/starmetal"), 1),
+                HbmIngredient.of(item("ammo_standard_capacitor_overcharge"), 2), casing);
+        specialAmmo(consumer, "p35_800_bl", "ammo_secret_p35_800_bl", 5, 93, null,
+                HbmIngredient.of(forgeTag("ingots/bscco"), 1), HbmIngredient.of(item("ammo_secret_p35_800"), 5),
+                HbmIngredient.of(item("powder_magic"), 2));
+        // Both silver bullets share their jacket and power supply. Only the payload changes.
+        follyAmmo(consumer, "folly_sm", 94, HbmIngredient.of(item("particle_strange"), 1));
+        follyAmmo(consumer, "folly_nuke", 95, HbmIngredient.of(item("ammo_standard_nuke_high"), 4));
+    }
+
+    private static void follyAmmo(Consumer<FinishedRecipe> consumer, String name, int order, HbmIngredient payload) {
+        var star = HbmIngredient.of(forgeTag("ingots/starmetal"), 1);
+        var magic = HbmIngredient.of(item("powder_magic"), 1);
+        var capacitor = HbmIngredient.of(item("ammo_standard_capacitor_overcharge"), 1);
+        var inputs = new HbmIngredient[] { star, magic, star, capacitor, payload, capacitor, star, magic, star };
+        consumer.accept(finishedCompatRecipe(id("ammo_press/" + name),
+                CompatRecipeRegistry.createAmmoPress(inputs, new ItemStack(item("ammo_secret_" + name)), order)));
+    }
+
+    private static void specialAmmo(Consumer<FinishedRecipe> consumer, String name, String result, int count,
+            int order, HbmIngredient payload, HbmIngredient tip, HbmIngredient middle, HbmIngredient base) {
+        var inputs = new HbmIngredient[] { payload, tip, null, null, middle, null, null, base, null };
+        consumer.accept(finishedCompatRecipe(id("ammo_press/" + name),
+                CompatRecipeRegistry.createAmmoPress(inputs, new ItemStack(item(result), count), order)));
     }
 
     private static void legacyGunRecipe(Consumer<FinishedRecipe> consumer, String result, String[] pattern,

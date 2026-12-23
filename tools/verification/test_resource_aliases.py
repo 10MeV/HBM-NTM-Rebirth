@@ -2,6 +2,7 @@
 import hashlib
 import importlib.util
 import json
+import lzma
 import sys
 import tempfile
 from pathlib import Path
@@ -20,6 +21,44 @@ def rejected(action, message):
     except ValueError:
         return
     raise AssertionError(message)
+
+
+def packed_model_round_trip():
+    with tempfile.TemporaryDirectory(prefix="hbm-packed-model-") as temp:
+        aliases.ROOT = root = Path(temp)
+        aliases.RESOURCES = root / "src/main/resources"
+        aliases.MANIFEST = root / "src/main/resource-aliases.json"
+        name = "assets/example/models/example.obj"
+        other = "assets/example/models/sibling.obj"
+        data = b"v 0.001 0 0\r\n"
+        for path in (name, other):
+            target = aliases.resource_path(path)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
+        manifest = {"version": 1, "groups": [], "packed": [name]}
+        aliases.write_manifest(manifest)
+        aliases.deduplicate()
+        assert aliases.read_manifest() == manifest
+        archive = root / "models.jar"
+
+        def verify(content, duplicate=False):
+            with ZipFile(archive, "w") as jar:
+                jar.writestr("META-INF/hbm-resource-aliases.json", json.dumps(manifest))
+                jar.writestr(other, data)
+                if content is not None:
+                    jar.writestr(aliases.PACKED_ROOT + name + ".xz", content)
+                if duplicate:
+                    jar.writestr(name, data)
+            aliases.verify(None, archive, None)
+
+        def encode(raw):
+            return lzma.compress(raw, filters=[{"id": lzma.FILTER_LZMA2, "dict_size": 512 * 1024}])
+
+        payload = encode(data)
+        verify(payload)
+        for invalid in (None, payload[:-1], payload + b"extra", encode(data.upper()), encode(data * 2)):
+            rejected(lambda: verify(invalid), "Missing, truncated or changed compressed model was accepted")
+        rejected(lambda: verify(payload, duplicate=True), "Original path must be virtual in a packed jar")
 
 
 def failed_writes_preserve_resources():
@@ -208,6 +247,8 @@ def main():
         print("RESOURCE_ALIAS_REGRESSION PASS: preservation, metadata, idempotence, detach, hash/conflict/path/output guards")
     failed_writes_preserve_resources()
     print("RESOURCE_ALIAS_FAILED_WRITE PASS: target/promotion/manifest failure, rollback, retry, independent-file preservation, stale-view rejection")
+    packed_model_round_trip()
+    print("PACKED_MODEL_REGRESSION PASS")
 
 
 if __name__ == "__main__":

@@ -5,6 +5,11 @@ import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.entity.HumanoidArm;
+import com.hbm.ntm.client.LegacyEquippedItemState;
+import com.hbm.ntm.item.SednaGunItem;
+import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraftforge.client.extensions.common.IClientItemExtensions;
 
 public final class SednaGunItemRendererBridge {
@@ -17,6 +22,16 @@ public final class SednaGunItemRendererBridge {
             @Override
             public BlockEntityWithoutLevelRenderer getCustomRenderer() {
                 return LegacyItemRendererBridge.withDisplayContext(SednaGunItemRenderer.INSTANCE);
+            }
+
+            @Override
+            public boolean applyForgeHandTransform(PoseStack poses, LocalPlayer player, HumanoidArm arm,
+                    ItemStack stack, float partialTick, float equipProgress, float swingProgress) {
+                if (!(stack.getItem() instanceof SednaGunItem gun)
+                        || !"gun_fireext".equals(gun.gunConfig().legacyName())) return false;
+                LegacyWeaponItemTransforms.applyFirstPerson(poses, arm,
+                        LegacyEquippedItemState.lowering(player, arm, partialTick, equipProgress), swingProgress, false);
+                return true;
             }
 
             @Override

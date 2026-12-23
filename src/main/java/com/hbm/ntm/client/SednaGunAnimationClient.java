@@ -6,6 +6,7 @@ import com.hbm.ntm.client.anim.LegacyBusAnimation;
 import com.hbm.ntm.client.anim.LegacyBusAnimationKeyframe.IType;
 import com.hbm.ntm.client.anim.LegacyBusAnimationSequence;
 import com.hbm.ntm.client.anim.LegacyHbmAnimations;
+import com.hbm.ntm.client.anim.M2Animation;
 import com.hbm.ntm.config.HbmClientConfig;
 import com.hbm.ntm.item.SednaGunItem;
 import com.hbm.ntm.item.TrenchmasterArmorItem;
@@ -116,7 +117,7 @@ public final class SednaGunAnimationClient {
             case "gun_flaregun" -> flaregun(animationType);
             case "gun_congolake" -> congolake(stack, animationType);
             case "gun_mk108" -> mk108(stack, animationType);
-            case "gun_m2" -> m2(animationType);
+            case "gun_m2" -> M2Animation.start(stack, animationType);
             case "gun_coilgun" -> coilgun(stack, animationType);
             case "gun_n_i_4_n_i" -> ni4ni(stack, animationType);
             case "gun_tau" -> tau(animationType);
@@ -1430,12 +1431,6 @@ public final class SednaGunAnimationClient {
 
     private static LegacyBusAnimationSequence turn(int wait, double angle) {
         return seq().addPos(0, 0, 0, wait).addPos(0, 0, angle, 250, IType.SIN_FULL).addPos(0, 0, angle, 400).addPos(0, 0, 0, 250, IType.SIN_FULL);
-    }
-
-    private static LegacyBusAnimation m2(int type) {
-        if (type == EQUIP) return new LegacyBusAnimation().addBus("EQUIP", seq().addPos(80, 0, 0, 0).addPos(0, 0, 0, 500, IType.SIN_FULL));
-        if (type == CYCLE) return new LegacyBusAnimation().addBus("RECOIL", seq().addPos(0, 0, -.25, 25).addPos(0, 0, 0, 75));
-        return null;
     }
 
     private static LegacyBusAnimation coilgun(ItemStack stack, int type) {

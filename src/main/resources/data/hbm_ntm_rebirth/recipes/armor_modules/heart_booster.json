@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "G": {
+      "tag": "forge:ingots/gold"
+    },
+    "H": {
+      "item": "hbm_ntm_rebirth:heart_container"
+    },
+    "M": {
+      "item": "hbm_ntm_rebirth:morning_glory"
+    }
+  },
+  "pattern": [
+    "GHG",
+    "M M",
+    "GHG"
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:heart_booster"
+  },
+  "show_notification": true
+}

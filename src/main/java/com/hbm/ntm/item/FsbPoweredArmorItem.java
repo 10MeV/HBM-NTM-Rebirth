@@ -110,6 +110,8 @@ public class FsbPoweredArmorItem extends ArmorFSB implements FsbPoweredArmor {
 
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
+        // Vanilla recipe-book search also supplies the shared recipe result to tooltips.
+        stack = stack.copy();
         tooltip.add(Component.translatable("text.hbm_ntm_rebirth.2bf57fd0878c", HbmTextUtil.shortNumber(getCharge(stack)), HbmTextUtil.shortNumber(getMaxCharge(stack))).withStyle(ChatFormatting.YELLOW));
         super.appendHoverText(stack, level, tooltip, flag);
     }

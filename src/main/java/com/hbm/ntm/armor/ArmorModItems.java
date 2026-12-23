@@ -1385,6 +1385,8 @@ public final class ArmorModItems {
 
         @Override
         public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
+            // Keep frequency lazy initialization off the recipe-book result template.
+            stack = stack.copy();
             tooltip.add(Component.translatable("satchip.frequency")
                     .append(": " + getFrequency(stack))
                     .withStyle(ChatFormatting.AQUA));

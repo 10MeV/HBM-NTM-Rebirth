@@ -1,5 +1,7 @@
 package com.hbm.ntm.recipe;
 
+import net.minecraftforge.common.crafting.conditions.ICondition;
+
 import com.google.gson.JsonObject;
 import com.google.gson.JsonSyntaxException;
 import com.hbm.ntm.registry.ModBlocks;
@@ -46,12 +48,17 @@ public record SawmillRecipe(ResourceLocation id, HbmIngredient input, @Nullable 
     public static final class Serializer implements RecipeSerializer<SawmillRecipe> {
         @Override
         public SawmillRecipe fromJson(ResourceLocation id, JsonObject json) {
+            return fromJson(id, json, null);
+        }
+
+        @Override
+        public SawmillRecipe fromJson(ResourceLocation id, JsonObject json, @Nullable ICondition.IContext context) {
             try {
                 boolean fixed = json.has("output");
                 if (fixed == json.has("crafting_result")) throw new IllegalArgumentException("Choose one output mode");
                 JsonObject scale = fixed ? new JsonObject() : GsonHelper.getAsJsonObject(json, "crafting_result");
                 return new SawmillRecipe(id, HbmIngredient.fromJson(GsonHelper.getAsJsonObject(json, "input")),
-                        fixed ? HbmItemOutput.fromJson(GsonHelper.getAsJsonObject(json, "output")) : null,
+                        fixed ? HbmItemOutput.fromJson(GsonHelper.getAsJsonObject(json, "output"), context) : null,
                         fixed ? 0 : GsonHelper.getAsInt(scale, "numerator"),
                         fixed ? 1 : GsonHelper.getAsInt(scale, "denominator"),
                         json.has("byproduct_table") ? new ResourceLocation(GsonHelper.getAsString(json, "byproduct_table")) : null,

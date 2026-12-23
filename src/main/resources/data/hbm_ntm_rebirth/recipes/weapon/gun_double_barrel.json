@@ -1,0 +1,44 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "B": [
+      {
+        "tag": "forge:heavy_barrels/weapon_steel"
+      },
+      {
+        "tag": "forge:heavy_barrels/weaponsteel"
+      }
+    ],
+    "G": {
+      "tag": "forge:grips/wood"
+    },
+    "M": [
+      {
+        "tag": "forge:gun_mechanisms/weapon_steel"
+      },
+      {
+        "tag": "forge:gun_mechanisms/weaponsteel"
+      }
+    ],
+    "R": [
+      {
+        "tag": "forge:heavy_receivers/weapon_steel"
+      },
+      {
+        "tag": "forge:heavy_receivers/weaponsteel"
+      }
+    ],
+    "S": {
+      "tag": "forge:stocks/wood"
+    }
+  },
+  "pattern": [
+    "BRM",
+    "BGS"
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:gun_double_barrel"
+  },
+  "show_notification": true
+}

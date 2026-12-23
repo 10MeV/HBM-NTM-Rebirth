@@ -306,6 +306,10 @@ public final class ClientForgeEvents {
         }
 
         event.setCanceled(true);
+        if ("gun_m2".equals(gun.gunConfig().legacyName()) && player.getItemInHand(event.getHand()).is(gun)) {
+            // The hand renderer can still hold a copy from before the last shot.
+            stack = player.getItemInHand(event.getHand());
+        }
         HumanoidArm arm = event.getHand() == InteractionHand.MAIN_HAND
                 ? player.getMainArm()
                 : player.getMainArm().getOpposite();
@@ -376,13 +380,6 @@ public final class ClientForgeEvents {
             LegacyHelmetOverlayRenderer.render(event);
             return;
         }
-        if (event.getOverlay().id().equals(VanillaGuiOverlay.CROSSHAIR.id())) {
-            LegacyLookOverlayRenderer.render(event);
-            if (ClientHbmPlayerProperties.shouldRenderHud()) {
-                LegacyItemHudRenderer.renderCrosshair(event);
-            }
-            return;
-        }
         if (!event.getOverlay().id().equals(VanillaGuiOverlay.HOTBAR.id())) {
             return;
         }
@@ -435,6 +432,15 @@ public final class ClientForgeEvents {
     @SubscribeEvent
     public static void onGuiPost(RenderGuiEvent.Post event) {
         popNukeHudShake(event.getGuiGraphics());
+        // Render these after the complete HUD pass. Forge does not emit an
+        // overlay Post event when a Pre event was cancelled, which is expected
+        // for custom weapon crosshairs. Keeping the shared look/item HUDs on
+        // the whole-HUD Post event makes their visibility independent of that
+        // replacement path.
+        LegacyLookOverlayRenderer.render(event);
+        if (ClientHbmPlayerProperties.shouldRenderHud()) {
+            LegacyItemHudRenderer.renderCrosshair(event);
+        }
     }
 
     @SubscribeEvent
@@ -597,6 +603,7 @@ public final class ClientForgeEvents {
         // Legacy ModEventHandlerRenderer advances this interpolation on WorldTick START.
         // Keep that phase separate from the other client maintenance work below, which is END-only.
         if (event.phase == TickEvent.Phase.START) {
+            RadiationHud.tick(Minecraft.getInstance());
             com.hbm.ntm.client.render.HbmChunkVertexCompatibility.ensureFullPrecision();
             LegacySednaVisualRecoil.beginTick(Minecraft.getInstance());
             LegacySednaAimProgress.tick(Minecraft.getInstance());
@@ -609,6 +616,7 @@ public final class ClientForgeEvents {
             return;
         }
         LegacySednaFirstPersonMotion.tick(Minecraft.getInstance());
+        LegacyEquippedItemState.tick(Minecraft.getInstance());
         RemoteDesktopMouseCapture.tick(Minecraft.getInstance());
         WindowsImeCharInputBridge.tick(Minecraft.getInstance());
         ClientHbmPlayerProperties.registerListener();
@@ -945,7 +953,6 @@ public final class ClientForgeEvents {
         ClientHbmPlayerProperties.clearAll();
         ClientHbmLivingProperties.clearAll();
         RadiationHud.clearSamples();
-        LegacyHevHudRenderer.clearSamples();
         if (disconnected) {
             ClientPanelData.clearAll();
         } else {

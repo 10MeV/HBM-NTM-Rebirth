@@ -743,6 +743,57 @@ public final class EnergyMk2GameTests {
     }
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "feedbackDoors")
+    public static void feedbackHbmLaddersClimbAndContinueThroughSteelTrapdoors(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        var player = gameTestPlayer(level);
+        BlockPos origin = helper.absolutePos(new BlockPos(160, 0, 0));
+        BlockPos pos = new BlockPos(origin.getX(), 240, origin.getZ());
+        forceLoadedChunks(level, pos.north().west(), pos.south().east());
+        var trapdoor = ModBlocks.TRAPDOOR_STEEL.get();
+        // Exercise the entity/Forge ladder query after real datapack tags have loaded.
+        // Inheriting LadderBlock alone does not supply the CLIMBABLE tag.
+        for (Block ladder : List.of(Blocks.LADDER, ModBlocks.LADDER_STURDY.get(), ModBlocks.LADDER_GOLD.get(),
+                ModBlocks.LADDER_COPPER.get(), ModBlocks.LADDER_TITANIUM.get(), ModBlocks.LADDER_STEEL.get())) {
+            for (Direction facing : Direction.Plane.HORIZONTAL) {
+                BlockPos support = pos.relative(facing.getOpposite());
+                level.setBlock(support, Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+                for (boolean waterlogged : new boolean[] {false, true}) {
+                    level.setBlock(pos, ladder.defaultBlockState()
+                            .setValue(net.minecraft.world.level.block.LadderBlock.FACING, facing)
+                            .setValue(net.minecraft.world.level.block.LadderBlock.WATERLOGGED, waterlogged),
+                            Block.UPDATE_CLIENTS);
+                    player.setPos(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D);
+                    assertTrue(player.onClimbable(), "entity climbs " + ladder + " " + facing + " wet=" + waterlogged);
+                    var open = trapdoor.defaultBlockState()
+                            .setValue(net.minecraft.world.level.block.TrapDoorBlock.FACING, facing)
+                            .setValue(net.minecraft.world.level.block.TrapDoorBlock.OPEN, true)
+                            .setValue(net.minecraft.world.level.block.TrapDoorBlock.WATERLOGGED, waterlogged);
+                    level.setBlock(pos.above(), open, Block.UPDATE_CLIENTS);
+                    player.setPos(pos.getX() + 0.5D, pos.getY() + 1.0D, pos.getZ() + 0.5D);
+                    assertTrue(player.onClimbable(), "entity continues through steel trapdoor above " + ladder + " " + facing);
+                    AABB bounds = open.getCollisionShape(level, pos.above()).bounds();
+                    assertTrue(Math.min(bounds.getXsize(), bounds.getZsize()) == 0.125D,
+                            "steel trapdoor retains ladder clearance above " + ladder + " " + facing);
+                    level.setBlock(pos.above(), open.setValue(net.minecraft.world.level.block.TrapDoorBlock.OPEN, false),
+                            Block.UPDATE_CLIENTS);
+                    // World edits in this one-tick test do not invalidate Entity's feet-state cache.
+                    player.setPos(pos.getX() + 0.5D, pos.getY() + 2.0D, pos.getZ() + 0.5D);
+                    player.setPos(pos.getX() + 0.5D, pos.getY() + 1.0D, pos.getZ() + 0.5D);
+                    assertTrue(!player.onClimbable(), "closed steel trapdoor is not climbable above " + ladder);
+                    level.removeBlock(pos, false);
+                    level.setBlock(pos.above(), open, Block.UPDATE_CLIENTS);
+                    player.setPos(pos.getX() + 0.5D, pos.getY() + 2.0D, pos.getZ() + 0.5D);
+                    player.setPos(pos.getX() + 0.5D, pos.getY() + 1.0D, pos.getZ() + 0.5D);
+                    assertTrue(!player.onClimbable(), "open steel trapdoor needs a ladder below");
+                    level.removeBlock(pos.above(), false);
+                }
+                level.removeBlock(support, false);
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "feedbackDoors")
     public static void feedbackGenericDoorsRetainTransitionSnapshotsAndFiniteBounds(GameTestHelper helper) {
         // TileEntityDoorGeneric divides by abs(signedAmount - 1), and closing
         // removes the boundary cell that opening includes. Cover both details
@@ -7536,6 +7587,7 @@ public final class EnergyMk2GameTests {
                 ModItems.AMMO_STANDARD_NUKE_STANDARD.get());
         int[] cooldown = {10, 5, 3, 10, 20};
         int[] mounts = {2, 1, 2, 1, 1};
+        float[] shotDamage = {8, 32, 60, 120, 100}; // .50 FMJ is 0.8x, both laser beams share a cell.
         var bullets = new java.util.ArrayList<BulletProjectileEntity>();
         java.util.function.Consumer<net.minecraftforge.event.entity.EntityJoinLevelEvent> observe = event -> {
             if (event.getLevel() == level && event.getEntity() instanceof BulletProjectileEntity bullet) bullets.add(bullet);
@@ -7571,6 +7623,7 @@ public final class EnergyMk2GameTests {
                 // Facing south, the wearer's left is +X. The two simultaneous volleys begin on the right.
                 for (int j = 0; j < bullets.size(); j++) {
                     var shot = bullets.get(j);
+                    assertNear(shotDamage[i], shot.overrideDamage, 1e-5, "mount damage " + wing + " " + j);
                     double side = (mounts[i] == 2 && j == 0 ? -1 : 1) * (wing == JetpackPart.WINGS_LASER ? 1 : 1.5);
                     Vec3 at = player.position().add(side, 0.75, wing == JetpackPart.WINGS_BOMB ? 1.8 : 0);
                     assertTrue(shot.position().distanceToSqr(at) < 1e-8, "south-facing muzzle " + wing + " " + j);
@@ -7597,10 +7650,11 @@ public final class EnergyMk2GameTests {
                 tickModularJetpack(player);
                 assertEquals(mounts[i], bullets.size(), "cooldown prevents double shot " + wing);
                 if (wing == JetpackPart.WINGS_LMG) {
-                    player.getInventory().setItem(8, new ItemStack(ammo.get(i)));
+                    player.getInventory().setItem(8, new ItemStack(ModItems.AMMO_STANDARD_R556_FMJ.get()));
                     pack.getOrCreateTag().putInt("cooldown", 1);
                     tickModularJetpack(player);
                     assertEquals(3, bullets.size(), "one remaining belt round only fires one muzzle");
+                    assertNear(6.4, bullets.get(2).overrideDamage, 1e-5, "LMG FMJ is a single unrounded round");
                     assertNear(-1.5, bullets.get(2).getX() - player.getX(), 1e-6, "last LMG round uses right wing");
                     assertTrue(player.getInventory().getItem(8).isEmpty(), "last LMG round consumed");
                 } else if (wing == JetpackPart.WINGS_HMG) {
@@ -7873,6 +7927,14 @@ public final class EnergyMk2GameTests {
             Vec3 motion = rocket ? heading : heading.scale(0.6).add(0, -i * 0.075, 0);
             Vec3 origin = rocket ? mount : mount.add(motion.scale(3));
             assertEquals(ammo, shot.config().legacyName(), "selected payload");
+            float damage = switch (ammo) {
+                case "nuke_tots" -> 35;
+                case "nuke_hive" -> 25;
+                case "nuke_standard" -> 100;
+                case "rocket_ml_he" -> 120;
+                default -> throw new AssertionError(ammo);
+            };
+            assertNear(damage, shot.overrideDamage, 1e-5, "per-projectile damage " + ammo);
             assertTrue(shot.position().distanceToSqr(origin) < 1e-8, "rotated launch position " + ammo + " " + i);
             assertTrue(shot.getDeltaMovement().distanceToSqr(motion) < 1e-8, "rotated launch motion " + ammo + " " + i);
             shot.discard();
@@ -17028,6 +17090,7 @@ public final class EnergyMk2GameTests {
             var replacement = new HashMap<>(original);
             replacement.put(gold, List.of(registry.wrapAsHolder(Items.CLAY_BALL)));
             registry.bindTags(replacement);
+            Ingredient.invalidateAll();
             assertTrue(input.test(new ItemStack(Items.CLAY_BALL, 2)),
                     "a newly bound third-party-equivalent member is accepted despite the old union cache");
             assertTrue(!input.test(new ItemStack(Items.GOLD_INGOT, 2)),
@@ -17127,6 +17190,7 @@ public final class EnergyMk2GameTests {
             members.add(registry.wrapAsHolder(Items.CLAY_BALL));
             replacement.put(tag, members);
             registry.bindTags(replacement);
+            Ingredient.invalidateAll();
             var inventory = new net.minecraftforge.items.ItemStackHandler(2);
             inventory.setStackInSlot(0, new ItemStack(Items.CLAY_BALL, input.count() + 2));
             assertTrue(GenericMachineRecipeRuntime.canProcess(recipe, inventory, new int[]{0}, new int[]{1},
@@ -23331,6 +23395,11 @@ public final class EnergyMk2GameTests {
             Method cut = AutosawBlockEntity.class.getDeclaredMethod("tryCutBlock",
                     Level.class, BlockPos.class);
             cut.setAccessible(true);
+            Method replant = AutosawBlockEntity.class.getDeclaredMethod("replant", Level.class);
+            replant.setAccessible(true);
+            var outputField = AutosawBlockEntity.class.getDeclaredField("outputs");
+            outputField.setAccessible(true);
+            var outputs = (com.hbm.ntm.util.HarvestOutputInventory) outputField.get(saw);
             Block[] logs = {Blocks.OAK_LOG, Blocks.SPRUCE_LOG, Blocks.BIRCH_LOG,
                     Blocks.JUNGLE_LOG, Blocks.ACACIA_LOG, Blocks.DARK_OAK_LOG};
             Block[] saplings = {Blocks.OAK_SAPLING, Blocks.SPRUCE_SAPLING, Blocks.BIRCH_SAPLING,
@@ -23342,6 +23411,9 @@ public final class EnergyMk2GameTests {
                 level.setBlock(tree.above(), logs[i].defaultBlockState(), Block.UPDATE_ALL);
                 level.setBlock(tree.above(2), logs[i].defaultBlockState(), Block.UPDATE_ALL);
                 assertTrue((Boolean) cut.invoke(saw, level, tree.above()), "blade cuts legacy tree " + logs[i]);
+                assertTrue(level.isEmptyBlock(tree), "A trunk without leaf drops cannot create a free sapling");
+                outputs.addDrops(List.of(new ItemStack(saplings[i])));
+                for (int tick = 0; tick < 160; tick++) replant.invoke(saw, level);
                 assertSame(saplings[i], level.getBlockState(tree).getBlock(),
                         "autosaw replants the matching sapling after felling " + logs[i]);
                 assertTrue(level.isEmptyBlock(tree.above()) && level.isEmptyBlock(tree.above(2)),

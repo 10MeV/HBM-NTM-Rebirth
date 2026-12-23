@@ -7,7 +7,6 @@ import com.hbm.ntm.itempool.HbmItemPoolDisplaySync;
 import com.hbm.ntm.block.ParticleAcceleratorBlock;
 import com.hbm.ntm.block.SemiconductorMachineKind;
 import com.hbm.ntm.blockentity.OreSlopperBlockEntity;
-import com.hbm.ntm.config.HbmClientConfig;
 import com.hbm.ntm.config.RtgConfig;
 import com.hbm.ntm.energy.HbmBatteryItem;
 import com.hbm.ntm.fluid.HbmFluidCompressorRecipes;
@@ -130,7 +129,6 @@ import com.hbm.ntm.satellite.SatelliteItem;
 import com.hbm.ntm.satellite.SoyuzRocketItem;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
-import mezz.jei.api.constants.VanillaTypes;
 import mezz.jei.api.helpers.IGuiHelper;
 import mezz.jei.api.ingredients.subtypes.IIngredientSubtypeInterpreter;
 import mezz.jei.api.ingredients.subtypes.UidContext;
@@ -328,6 +326,7 @@ public final class HbmJeiPlugin implements IModPlugin {
     private CompoundTag satelliteSnapshot = new CompoundTag();
     private List<SawmillJeiRecipe> sawmillRecipes = List.of();
     private CompoundTag sawmillSnapshot = new CompoundTag();
+    // JEI has no removeRecipes API. Retire only the obsolete snapshot before indexing the new one.
     private final ClientPanelDataListener satelliteListener = (panel, legacyType, data) -> {
         if (HbmItemPoolDisplaySync.PANEL.equals(panel) && runtime != null && !satelliteSnapshot.equals(data)) {
             runtime.getRecipeManager().hideRecipes(SATELLITE_CARGO, satelliteRecipes);
@@ -366,6 +365,16 @@ public final class HbmJeiPlugin implements IModPlugin {
 
     @Override
     public void registerExtraIngredients(IExtraIngredientRegistration registration) {
+        // JEI starts from creative tabs. Also index registered items omitted from those tabs,
+        // so recipe and usage lookup never depends on a legacy visibility list.
+        registration.addExtraItemStacks(ModItems.ITEMS.getEntries().stream()
+                .map(item -> item.get().getDefaultInstance())
+                .filter(stack -> !stack.isEmpty())
+                .toList());
+        registration.addExtraItemStacks(ModBlocks.BLOCKS.getEntries().stream()
+                .map(block -> new ItemStack(block.get()))
+                .filter(stack -> !stack.isEmpty())
+                .toList());
         // Legacy NEI enumerated ItemFluidIcon#getSubItems even though the item
         // had no creative tab. JEI needs that catalogue registered explicitly.
         registration.addExtraItemStacks(HbmFluids.niceOrder().stream()
@@ -382,12 +391,6 @@ public final class HbmJeiPlugin implements IModPlugin {
                 satelliteListener.onClientPanelData(HbmItemPoolDisplaySync.PANEL, 0, panel.data()));
         ClientPanelData.get(HbmItemPoolDisplaySync.SAWMILL_PANEL).ifPresent(panel ->
                 satelliteListener.onClientPanelData(HbmItemPoolDisplaySync.SAWMILL_PANEL, 0, panel.data()));
-        List<ItemStack> hidden = LegacyJeiVisibility.hiddenRuntimeItems(
-                jeiRuntime.getIngredientManager().getAllItemStacks());
-        if (!hidden.isEmpty()) {
-            jeiRuntime.getIngredientManager().removeIngredientsAtRuntime(VanillaTypes.ITEM_STACK, hidden);
-            HbmNtm.LOGGER.info("JEI hid {} legacy-internal item stacks.", hidden.size());
-        }
     }
 
     @Override
@@ -398,6 +401,19 @@ public final class HbmJeiPlugin implements IModPlugin {
         satelliteSnapshot = new CompoundTag();
         sawmillRecipes = List.of();
         sawmillSnapshot = new CompoundTag();
+    }
+
+    @Override
+    public void registerVanillaCategoryExtensions(mezz.jei.api.registration.IVanillaCategoryExtensionRegistration registration) {
+        // JEI's default CraftingRecipe handler lends its input/result stacks to display consumers.
+        // More specific handlers isolate only our plain vanilla recipes; custom subclasses retain their extensions.
+        var crafting = registration.getCraftingCategory();
+        crafting.addCategoryExtension(net.minecraft.world.item.crafting.ShapedRecipe.class,
+                recipe -> recipe.getClass() == net.minecraft.world.item.crafting.ShapedRecipe.class
+                        && HbmNtm.MOD_ID.equals(recipe.getId().getNamespace()), HbmCraftingCategoryExtension::new);
+        crafting.addCategoryExtension(net.minecraft.world.item.crafting.ShapelessRecipe.class,
+                recipe -> recipe.getClass() == net.minecraft.world.item.crafting.ShapelessRecipe.class
+                        && HbmNtm.MOD_ID.equals(recipe.getId().getNamespace()), HbmCraftingCategoryExtension::new);
     }
 
     @Override
@@ -904,7 +920,7 @@ public final class HbmJeiPlugin implements IModPlugin {
     }
     private static List<GenericMachineRecipe> sorted(List<GenericMachineRecipe> recipes) {
         return recipes.stream()
-                .filter(HbmJeiPlugin::isVisibleGenericRecipe)
+                .filter(HbmJeiOutputStacks::hasResolvedItems)
                 .sorted(GenericMachineRecipe.LEGACY_ORDER)
                 .toList();
     }
@@ -919,10 +935,6 @@ public final class HbmJeiPlugin implements IModPlugin {
         return sorted(recipes).stream()
                 .filter(recipe -> !recipe.getExtraData().arcMaterialOutputs().isEmpty())
                 .toList();
-    }
-
-    private static boolean isVisibleGenericRecipe(GenericMachineRecipe recipe) {
-        return LegacyJeiVisibility.isVisibleGenericRecipe(recipe);
     }
 
     private static List<ItemProcessingRecipe> sortedItemProcessing(List<ItemProcessingRecipe> recipes) {

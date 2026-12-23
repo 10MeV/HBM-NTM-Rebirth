@@ -1,5 +1,8 @@
 package com.hbm.ntm.recipe;
 
+import net.minecraftforge.common.crafting.conditions.ICondition;
+import org.jetbrains.annotations.Nullable;
+
 import com.google.gson.JsonObject;
 import com.google.gson.JsonSyntaxException;
 import com.hbm.items.machine.ItemZirnoxRod;
@@ -85,8 +88,13 @@ public record ZirnoxRecipe(ResourceLocation id, Item input, HbmItemOutput output
     public static class Serializer implements RecipeSerializer<ZirnoxRecipe> {
         @Override
         public ZirnoxRecipe fromJson(ResourceLocation id, JsonObject json) {
+            return fromJson(id, json, null);
+        }
+
+        @Override
+        public ZirnoxRecipe fromJson(ResourceLocation id, JsonObject json, @Nullable ICondition.IContext context) {
             return new ZirnoxRecipe(id, GsonHelper.getAsItem(json, "input"),
-                    HbmItemOutput.fromJson(GsonHelper.getAsJsonObject(json, "output")));
+                    HbmItemOutput.fromJson(GsonHelper.getAsJsonObject(json, "output"), context));
         }
 
         @Override

@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.ToIntFunction;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.resources.ResourceLocation;
@@ -26,9 +27,13 @@ public final class ObjAnimatedScene {
     private final int duration;
     private final Geometry geometry;
     private final boolean hasTranslucency;
+    private final Map<String, List<String>> chains;
+    private final RigidLayout rigid;
+    private boolean rigidFallback;
 
     private ObjAnimatedScene(LegacyWavefrontModel model, LegacyBusAnimation animation, List<Part> parts,
-            Map<String, MaterialRail> materials, int duration, Geometry geometry) {
+            Map<String, MaterialRail> materials, int duration, Geometry geometry, JsonObject parents,
+            LegacyWavefrontModel.PreparedReload rigidReload) {
         this.model = model;
         this.animation = new LegacyBusAnimationSampler(animation);
         this.parts = List.copyOf(parts);
@@ -36,6 +41,89 @@ public final class ObjAnimatedScene {
         if (duration <= 0) throw new IllegalArgumentException("Nonpositive animation duration");
         this.duration = duration;
         this.geometry = geometry;
+        this.chains = buildChains(animation, parents);
+        this.rigid = rigidReload == null ? null : prepareRigidRuns(rigidReload);
+    }
+
+    /** Only opt in rigid, opaque parts with a constant material and visibility. */
+    private RigidLayout prepareRigidRuns(LegacyWavefrontModel.PreparedReload reload) {
+        List<RigidRun> runs = new ArrayList<>();
+        Map<String, Joint> joints = new LinkedHashMap<>();
+        Joint[] byPart = new Joint[parts.size()];
+        for (int start = 0; start < parts.size();) {
+            MaterialRail material = parts.get(start).material;
+            int end = start;
+            List<String> names = new ArrayList<>();
+            while (end < parts.size() && end - start < LegacyWavefrontModel.RigidBatch.MAX_PARTS
+                    && parts.get(end).material == material) {
+                Part part = parts.get(end++);
+                if (part.bus == null || !chains.containsKey(part.bus) || part.visible.size() != 1
+                        || !part.visible.get(0).value || !part.geometryFrames.isEmpty() || part.uvFrames != null
+                        || material.frames.size() != 1 || material.translucent() || material.sample(0).emissive
+                        || !material.sample(0).uv.equals(LegacyWavefrontModel.UvTransform.DEFAULT)) return null;
+                Joint parent = null;
+                for (String name : chains.get(part.bus)) {
+                    if (!joints.containsKey(name)) joints.put(name, new Joint(name, parent));
+                    parent = joints.get(name);
+                }
+                names.add(part.name);
+                byPart[end - 1] = parent;
+            }
+            var mesh = new LegacyWavefrontModel.RigidBatch(reload, model.modelLocation(),
+                    material.sample(0).texture, names);
+            runs.add(new RigidRun(mesh, new int[end - start], start));
+            start = end;
+        }
+        // Chains insert parents before their children. Sample a shared ancestor only once per draw.
+        return new RigidLayout(joints.values().toArray(Joint[]::new), byPart, runs.toArray(RigidRun[]::new));
+    }
+
+    private record RigidLayout(Joint[] order, Joint[] byPart, RigidRun[] runs) {}
+    private record RigidRun(LegacyWavefrontModel.RigidBatch mesh, int[] revisions, int firstPart) {}
+
+    /** One matrix per joint on the render thread, reused across siblings, views and stationary frames. */
+    private final class Joint {
+        final String name;
+        final Joint parent;
+        final PoseStack matrix = new PoseStack();
+        final double[] local = new double[LegacyBusAnimationTransforms.SIZE];
+        int lastTime = -1, revision, parentRevision;
+
+        Joint(String name, Joint parent) {
+            this.name = name;
+            this.parent = parent;
+        }
+
+        void sample(ToIntFunction<String> clock) {
+            int time = clock.applyAsInt(name);
+            if (revision == 0 || time != lastTime) {
+                animation.sampleInto(name, time, local);
+                lastTime = time;
+            } else if (parent == null || parentRevision == parent.revision) return;
+            if (parent == null) matrix.setIdentity();
+            else {
+                matrix.last().pose().set(parent.matrix.last().pose());
+                matrix.last().normal().set(parent.matrix.last().normal());
+                parentRevision = parent.revision;
+            }
+            applyLocal(matrix, local);
+            revision++;
+        }
+    }
+
+    private static Map<String, List<String>> buildChains(LegacyBusAnimation animation, JsonObject parents) {
+        if (parents == null) return Map.of();
+        Map<String, List<String>> chains = new LinkedHashMap<>();
+        for (String bus : animation.getBusNames()) {
+            List<String> chain = new ArrayList<>();
+            for (String node = bus; node != null; node = parents.has(node) ? parents.get(node).getAsString() : null) {
+                if (chain.contains(node) || animation.getBus(node) == null)
+                    throw new IllegalArgumentException("Invalid parent " + node + " for " + bus);
+                chain.add(0, node);
+            }
+            chains.put(bus, List.copyOf(chain));
+        }
+        return Map.copyOf(chains);
     }
 
     public static ObjAnimatedScene load(ResourceManager manager, ResourceLocation manifest) {
@@ -114,25 +202,79 @@ public final class ObjAnimatedScene {
                     geometry = new Geometry(resource, MeshFrames.read(description, stream));
                 }
             }
-            return new ObjAnimatedScene(model, animation, parts, materials, json.get("duration_ms").getAsInt(), geometry);
+            return new ObjAnimatedScene(model, animation, parts, materials, json.get("duration_ms").getAsInt(), geometry,
+                    json.getAsJsonObject("parents"), json.has("rigid_item") && json.get("rigid_item").getAsBoolean()
+                            ? modelReload : null);
         } catch (Exception error) {
             throw new IllegalStateException("Unable to load animated OBJ scene " + manifest, error);
         }
     }
 
     public void render(double millis, PoseStack pose, MultiBufferSource buffer, int light, int overlay) {
-        renderFrame((int) Math.floorMod((long) millis, duration), false, false, pose, buffer, light, overlay);
+        renderFrame((int) Math.floorMod((long) millis, duration), false, false, null, pose, buffer, light, overlay, 0);
     }
 
     /** Reset all motion and visibility to the starting pose, using optional fault materials. */
     public void renderInterrupted(boolean lampLit, PoseStack pose, MultiBufferSource buffer, int light, int overlay) {
-        renderFrame(0, true, lampLit, pose, buffer, light, overlay);
+        renderFrame(0, true, lampLit, null, pose, buffer, light, overlay, 0);
     }
 
-    private void renderFrame(int time, boolean interrupted, boolean lampLit, PoseStack pose,
-            MultiBufferSource buffer, int light, int overlay) {
+    /** Sample each local joint at its own time. Visibility and materials use the part's clock. */
+    public void renderPose(ToIntFunction<String> clock, PoseStack pose, MultiBufferSource buffer, int light, int overlay) {
+        if (rigid != null) {
+            for (Joint joint : rigid.order) joint.sample(clock);
+        }
+        if (rigid != null && !rigidFallback && LegacyWavefrontModel.RigidBatch.supported(buffer)) {
+            for (RigidRun run : rigid.runs) {
+                for (int i = 0; i < run.revisions.length; i++) {
+                    Joint joint = rigid.byPart[run.firstPart + i];
+                    if (run.revisions[i] != joint.revision) {
+                        joint.matrix.last().pose().get(run.mesh.palette, i * 16);
+                        run.revisions[i] = joint.revision;
+                    }
+                }
+                if (!run.mesh.draw((MultiBufferSource.BufferSource) buffer, pose, light, overlay)) {
+                    rigidFallback = true;
+                    renderFrame(0, false, false, clock, pose, buffer, light, overlay, run.firstPart);
+                    return;
+                }
+            }
+            return;
+        }
+        renderFrame(0, false, false, clock, pose, buffer, light, overlay, 0);
+    }
+
+    /** Apply the same joint chain to an attachment as to the moving mesh. */
+    public void applyTransform(String bus, ToIntFunction<String> clock, PoseStack pose) {
+        List<String> chain = chains.get(bus);
+        if (chain == null) {
+            LegacyBusAnimationTransforms.apply(pose, animation.sample(bus, clock.applyAsInt(bus)));
+            return;
+        }
+        for (String joint : chain) applyLocal(pose, animation.sample(joint, clock.applyAsInt(joint)));
+    }
+
+    private static void applyLocal(PoseStack pose, double[] t) {
+        if (t[0] != 0 || t[1] != 0 || t[2] != 0 || t[3] != 0 || t[4] != 0 || t[5] != 0
+                || t[6] != 1 || t[7] != 1 || t[8] != 1 || t[9] != 0 || t[10] != 0 || t[11] != 0)
+            LegacyBusAnimationTransforms.apply(pose, t);
+    }
+
+    public double channel(String bus, int millis, int channel) {
+        return animation.sample(bus, millis)[channel];
+    }
+
+    /** Sample a local track into caller-owned storage for blending independent animation clocks. */
+    public void sampleInto(String bus, int millis, double[] target) {
+        animation.sampleInto(bus, millis, target);
+    }
+
+    private void renderFrame(int frame, boolean interrupted, boolean lampLit, ToIntFunction<String> clock, PoseStack pose,
+            MultiBufferSource buffer, int light, int overlay, int firstPart) {
         OrderedAlphaCollector alpha = hasTranslucency ? new OrderedAlphaCollector() : null;
-        for (Part part : parts) {
+        for (int i = firstPart; i < parts.size(); i++) {
+            Part part = parts.get(i);
+            int time = clock != null && part.bus != null ? clock.applyAsInt(part.bus) : frame;
             if (!at(part.visible, time)) continue;
             // Only the emissive fault lamp returns to its unlit starting material. Other
             // fault overrides stay in effect, including the disabled green ready lamp.
@@ -140,8 +282,15 @@ public final class ObjAnimatedScene {
                     ? part.material.interrupted : part.material.sample(time);
             pose.pushPose();
             try {
-                if (part.bus != null) LegacyBusAnimationTransforms.apply(pose,
-                        animation.sample(part.bus, time));
+                if (part.bus != null) {
+                    if (clock != null && rigid != null) {
+                        // The compatibility path uses the same evaluated pose, including shared parents.
+                        var joint = rigid.byPart[i].matrix.last();
+                        pose.last().pose().mul(joint.pose());
+                        pose.last().normal().mul(joint.normal());
+                    } else if (clock != null) applyTransform(part.bus, clock, pose);
+                    else LegacyBusAnimationTransforms.apply(pose, animation.sample(part.bus, time));
+                }
                 int packedLight = material.emissive ? LightTexture.FULL_BRIGHT : light;
                 if (part.uvFrames != null) {
                     part.uvFrames.render(material.frameIndex, material.texture, pose, buffer, packedLight, overlay);

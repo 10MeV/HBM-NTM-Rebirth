@@ -56,6 +56,14 @@ public final class TagOutputShapelessRecipe extends CustomRecipe {
     }
 
     @Override
+    public boolean isSpecial() {
+        // This is an ordinary legacy shapeless recipe with a tag-selected result.
+        // JEI's vanilla crafting extension skips special recipes; its normal
+        // output validation also keeps an empty output tag out of the display.
+        return false;
+    }
+
+    @Override
     public boolean canCraftInDimensions(int width, int height) {
         return width * height >= 1;
     }

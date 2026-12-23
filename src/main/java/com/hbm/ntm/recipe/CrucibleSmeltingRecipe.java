@@ -72,7 +72,7 @@ public final class CrucibleSmeltingRecipe implements Recipe<Container> {
 
     @Override
     public NonNullList<Ingredient> getIngredients() {
-        return NonNullList.create();
+        return NonNullList.of(Ingredient.EMPTY, input.ingredient());
     }
 
     @Override

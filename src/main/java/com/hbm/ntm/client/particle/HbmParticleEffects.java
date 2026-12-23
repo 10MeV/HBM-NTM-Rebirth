@@ -1212,7 +1212,7 @@ public final class HbmParticleEffects {
         double motionX = data.getDouble("mX");
         double motionY = data.getDouble("mY");
         double motionZ = data.getDouble("mZ");
-        Particle particle = new SpentCasingParticle(level, x, y, z, motionX, motionY, motionZ,
+        SpentCasingParticle particle = new SpentCasingParticle(level, x, y, z, motionX, motionY, motionZ,
                 getFloat(data, "yaw", 0.0F),
                 getFloat(data, "pitch", 0.0F),
                 getFloat(data, "mPitch", 5.0F),
@@ -1222,6 +1222,7 @@ public final class HbmParticleEffects {
                 getInt(data, "smokeLife", 0),
                 data.contains("smokeLift") ? data.getDouble("smokeLift") : 0.5D,
                 getInt(data, "nodeLife", 30));
+        if (data.contains("portEntity")) particle.ejectFrom(data.getInt("portEntity"));
         Minecraft.getInstance().particleEngine.add(particle);
     }
 

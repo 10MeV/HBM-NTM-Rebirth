@@ -70,9 +70,8 @@ public class ZirnoxReactorBlockEntity extends HbmFluidNetworkBlockEntity
         RORInteractive, IInfoProviderEC {
     public static final int ROD_SLOT_COUNT = 24;
     public static final int SLOT_CO2_INPUT = 24;
-    public static final int SLOT_WATER_INPUT = 25;
-    public static final int SLOT_CO2_OUTPUT = 26;
-    public static final int SLOT_WATER_OUTPUT = 27;
+    public static final int SLOT_CO2_OUTPUT = 25;
+    // Upstream keeps 28 backing slots, but exposes and processes only slots 0..25.
     public static final int SLOT_COUNT = 28;
     public static final int MAX_HEAT = 100_000;
     public static final int MAX_PRESSURE = 100_000;
@@ -86,6 +85,7 @@ public class ZirnoxReactorBlockEntity extends HbmFluidNetworkBlockEntity
     private static final String LEGACY_WATER_TANK = "water";
 
     private static final String TAG_ITEMS = "items";
+    private static final String TAG_CONTAINER_LAYOUT = "containerLayout";
     private static final String[] ROR = {
             RORInfo.PREFIX_VALUE + "heat",
             RORInfo.PREFIX_VALUE + "pressure",
@@ -124,9 +124,6 @@ public class ZirnoxReactorBlockEntity extends HbmFluidNetworkBlockEntity
             if (slot == SLOT_CO2_INPUT) {
                 return containsFluid(stack, carbonDioxideTank.getTankType());
             }
-            if (slot == SLOT_WATER_INPUT) {
-                return containsFluid(stack, waterTank.getTankType());
-            }
             return false;
         }
 
@@ -162,8 +159,7 @@ public class ZirnoxReactorBlockEntity extends HbmFluidNetworkBlockEntity
         this.allTanks = List.of(waterTank, steamTank, carbonDioxideTank);
         this.sendingTanks = List.of(steamTank);
         this.fluidItemTransfers = List.of(
-                HbmFluidItemTransfer.TankSlotTransfer.load(SLOT_CO2_INPUT, SLOT_CO2_OUTPUT, carbonDioxideTank),
-                HbmFluidItemTransfer.TankSlotTransfer.load(SLOT_WATER_INPUT, SLOT_WATER_OUTPUT, waterTank));
+                HbmFluidItemTransfer.TankSlotTransfer.load(SLOT_CO2_INPUT, SLOT_CO2_OUTPUT, carbonDioxideTank));
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, ZirnoxReactorBlockEntity reactor) {
@@ -310,6 +306,16 @@ public class ZirnoxReactorBlockEntity extends HbmFluidNetworkBlockEntity
     @Nullable
     @Override
     public AbstractContainerMenu createMenu(int containerId, Inventory inventory, Player player) {
+        if (!player.level().isClientSide) {
+            // Recover containers from retired backing slots when an existing modern save is opened.
+            for (int slot = SLOT_CO2_OUTPUT + 1; slot < SLOT_COUNT; slot++) {
+                ItemStack stack = items.getStackInSlot(slot);
+                if (!stack.isEmpty()) {
+                    items.setStackInSlot(slot, ItemStack.EMPTY);
+                    HbmInventoryMenuHelper.giveOrDrop(player, stack);
+                }
+            }
+        }
         return new ZirnoxReactorMenu(containerId, inventory, this);
     }
 
@@ -387,6 +393,7 @@ public class ZirnoxReactorBlockEntity extends HbmFluidNetworkBlockEntity
     protected void saveAdditional(CompoundTag tag) {
         super.saveAdditional(tag);
         HbmInventoryMenuHelper.saveLegacyItemsCompoundToTag(tag, TAG_ITEMS, items);
+        tag.putInt(TAG_CONTAINER_LAYOUT, 1);
         tag.putInt("heat", heat);
         tag.putInt("pressure", pressure);
         // Only manual operation latches. Powered operation resumes from the first live shell sample.
@@ -400,6 +407,12 @@ public class ZirnoxReactorBlockEntity extends HbmFluidNetworkBlockEntity
     public void load(CompoundTag tag) {
         super.load(tag);
         HbmInventoryMenuHelper.loadLegacyOrForgeItemsCompound(tag, TAG_ITEMS, items);
+        if (tag.getInt(TAG_CONTAINER_LAYOUT) == 0) {
+            // Earlier 1.20.1 saves used 25 for water input and 26 for CO2 output.
+            ItemStack waterContainer = items.getStackInSlot(25);
+            items.setStackInSlot(25, items.getStackInSlot(26));
+            items.setStackInSlot(26, waterContainer);
+        }
         heat = tag.getInt("heat");
         pressure = tag.getInt("pressure");
         on = tag.getBoolean("isOn");

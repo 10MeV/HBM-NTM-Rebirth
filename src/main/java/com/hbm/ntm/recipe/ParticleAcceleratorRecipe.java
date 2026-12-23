@@ -1,5 +1,7 @@
 package com.hbm.ntm.recipe;
 
+import net.minecraftforge.common.crafting.conditions.ICondition;
+
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -143,6 +145,11 @@ public class ParticleAcceleratorRecipe implements Recipe<Container> {
     public static class Serializer implements RecipeSerializer<ParticleAcceleratorRecipe> {
         @Override
         public ParticleAcceleratorRecipe fromJson(ResourceLocation id, JsonObject json) {
+            return fromJson(id, json, null);
+        }
+
+        @Override
+        public ParticleAcceleratorRecipe fromJson(ResourceLocation id, JsonObject json, @Nullable ICondition.IContext context) {
             JsonArray inputs = GsonHelper.getAsJsonArray(json, "inputs");
             if (inputs.size() != 2) {
                 throw new JsonSyntaxException("Particle accelerator recipe requires exactly two inputs");
@@ -157,9 +164,9 @@ public class ParticleAcceleratorRecipe implements Recipe<Container> {
             if (outputs.isEmpty() || outputs.size() > 2) {
                 throw new JsonSyntaxException("Particle accelerator recipe requires one or two outputs");
             }
-            ItemStack output1 = readOutput(outputs.get(0), "particle accelerator primary output");
+            ItemStack output1 = readOutput(outputs.get(0), "particle accelerator primary output", context);
             ItemStack output2 = outputs.size() > 1
-                    ? readOutput(outputs.get(1), "particle accelerator secondary output")
+                    ? readOutput(outputs.get(1), "particle accelerator secondary output", context)
                     : ItemStack.EMPTY;
             int momentum = GsonHelper.getAsInt(json, "momentum");
             int sourceOrder = GsonHelper.getAsInt(json, "source_order", Integer.MAX_VALUE);
@@ -188,8 +195,8 @@ public class ParticleAcceleratorRecipe implements Recipe<Container> {
             buffer.writeVarInt(recipe.sourceOrder);
         }
 
-        private static ItemStack readOutput(JsonElement element, String name) {
-            ItemStack output = HbmItemOutput.fromJson(GsonHelper.convertToJsonObject(element, name))
+        private static ItemStack readOutput(JsonElement element, String name, @Nullable ICondition.IContext context) {
+            ItemStack output = HbmItemOutput.fromJson(GsonHelper.convertToJsonObject(element, name), context)
                     .representativeStack();
             if (output.isEmpty()) {
                 throw new JsonSyntaxException("Particle accelerator output cannot be empty");

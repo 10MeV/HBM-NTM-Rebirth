@@ -1,5 +1,9 @@
 {
   "version": 1,
+  "packed": [
+    "assets/hbm_ntm_rebirth/models/weapons/m2_200.obj",
+    "assets/hbm_ntm_rebirth/models/weapons/animations/m2_200.json"
+  ],
   "groups": [
     {
       "source": "assets/hbm_ntm_rebirth/blockstates/brick_slab.json",
@@ -1207,8 +1211,6 @@
         "assets/hbm_ntm_rebirth/models/item/rpa_legs.json",
         "assets/hbm_ntm_rebirth/models/item/rpa_plate.json",
         "assets/hbm_ntm_rebirth/models/item/secure_access_door.json",
-        "assets/hbm_ntm_rebirth/models/item/shimmer_axe.json",
-        "assets/hbm_ntm_rebirth/models/item/shimmer_sledge.json",
         "assets/hbm_ntm_rebirth/models/item/silo_hatch.json",
         "assets/hbm_ntm_rebirth/models/item/silo_hatch_large.json",
         "assets/hbm_ntm_rebirth/models/item/sliding_blast_door.json",
@@ -1294,7 +1296,6 @@
         "assets/hbm_ntm_rebirth/models/item/chimney_brick.json",
         "assets/hbm_ntm_rebirth/models/item/chimney_industrial.json",
         "assets/hbm_ntm_rebirth/models/item/compact_launcher.json",
-        "assets/hbm_ntm_rebirth/models/item/crucible.json",
         "assets/hbm_ntm_rebirth/models/item/fraction_spacer.json",
         "assets/hbm_ntm_rebirth/models/item/furnace_combination.json",
         "assets/hbm_ntm_rebirth/models/item/furnace_iron.json",
@@ -1538,13 +1539,10 @@
       ]
     },
     {
-      "source": "assets/hbm_ntm_rebirth/models/item/sopsign.json",
+      "source": "assets/hbm_ntm_rebirth/models/item/deco_computer.json",
       "sha256": "4adbd0c43a5f5fcf912aef9e8d0ba5cae4550c4665ec484ebf2e7bfef97c3a08",
       "aliases": [
-        "assets/hbm_ntm_rebirth/models/item/chernobylsign.json",
-        "assets/hbm_ntm_rebirth/models/item/deco_computer.json",
-        "assets/hbm_ntm_rebirth/models/item/solar_mirror.json",
-        "assets/hbm_ntm_rebirth/models/item/stopsign.json"
+        "assets/hbm_ntm_rebirth/models/item/solar_mirror.json"
       ]
     },
     {

@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "G": {
+      "item": "hbm_ntm_rebirth:gun_aberrator"
+    },
+    "M": {
+      "tag": "forge:gun_mechanisms/saturnite"
+    },
+    "Q": {
+      "item": "hbm_ntm_rebirth:circuit_quantum"
+    }
+  },
+  "pattern": [
+    " Q ",
+    "GMG",
+    " Q "
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:gun_aberrator_eott"
+  },
+  "show_notification": true
+}

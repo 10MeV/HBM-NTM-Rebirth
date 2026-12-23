@@ -1,0 +1,38 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "B": {
+      "tag": "forge:heavy_barrels/saturnite"
+    },
+    "C": {
+      "item": "hbm_ntm_rebirth:weapon_mod_special_scope"
+    },
+    "G": {
+      "item": "hbm_ntm_rebirth:gun_amat"
+    },
+    "M": {
+      "tag": "forge:gun_mechanisms/saturnite"
+    },
+    "P": [
+      {
+        "tag": "forge:cast_plates/aluminium"
+      },
+      {
+        "tag": "forge:cast_plates/aluminum"
+      }
+    ],
+    "S": {
+      "tag": "forge:ingots/starmetal"
+    }
+  },
+  "pattern": [
+    "SCS",
+    "BGM",
+    "SPS"
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:gun_amat_subtlety"
+  },
+  "show_notification": true
+}

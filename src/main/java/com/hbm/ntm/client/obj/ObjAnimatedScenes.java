@@ -14,10 +14,12 @@ import com.google.gson.JsonObject;
 public final class ObjAnimatedScenes {
     public static final ResourceLocation EUV = new ResourceLocation(HbmNtm.MOD_ID,
             "models/machines/euv_lithography.scene.json");
+    public static final ResourceLocation M2 = new ResourceLocation(HbmNtm.MOD_ID, "models/weapons/m2_200.scene.json");
     private static final Set<ResourceLocation> SCENES;
     static {
         Set<ResourceLocation> scenes = new LinkedHashSet<>();
         scenes.add(EUV);
+        scenes.add(M2);
         for (var kind : com.hbm.ntm.block.SemiconductorMachineKind.values()) scenes.add(kind.scene());
         SCENES = Set.copyOf(scenes);
     }
@@ -25,6 +27,7 @@ public final class ObjAnimatedScenes {
     private static final Map<ResourceLocation, LegacyWavefrontModel> MODELS = new ConcurrentHashMap<>();
 
     static LegacyWavefrontModel model(ResourceLocation id) {
+        if (ObjWeaponModels.M2.modelLocation().equals(id)) return ObjWeaponModels.M2;
         return MODELS.computeIfAbsent(id, key -> new LegacyWavefrontModel(key).asVBO());
     }
 
