@@ -1,7 +1,7 @@
 package com.hbm.ntm.item;
 
 import com.hbm.ntm.api.block.Toolable;
-import com.hbm.ntm.blockentity.FluidPipeAnchorBlockEntity;
+import com.hbm.ntm.blockentity.PipeAnchor;
 import com.hbm.ntm.multiblock.MultiblockHelper;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -160,8 +160,8 @@ public class LegacyToolItem extends Item {
             if (start == null) {
                 player.sendSystemMessage(Component.translatable("text.hbm_ntm_rebirth.d249d09a0a34"));
             } else {
-                FluidPipeAnchorBlockEntity.LinkResult result =
-                        FluidPipeAnchorBlockEntity.link(start.anchor(), target.anchor());
+                PipeAnchor.LinkResult result =
+                        PipeAnchor.link(start.anchor(), target.anchor());
                 player.sendSystemMessage(Component.translatable(messageFor(result)));
             }
             clearStoredPipeStart(stack);
@@ -198,7 +198,7 @@ public class LegacyToolItem extends Item {
             return null;
         }
         BlockEntity blockEntity = MultiblockHelper.resolveOperationalCoreBlockEntity(level, pos);
-        if (blockEntity instanceof FluidPipeAnchorBlockEntity anchor
+        if (blockEntity instanceof PipeAnchor anchor
                 && isLoadedBlock(level, blockEntity.getBlockPos())) {
             return new PipeAnchorLookup(blockEntity.getBlockPos(), anchor);
         }
@@ -222,7 +222,7 @@ public class LegacyToolItem extends Item {
         return level != null && pos != null && level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4);
     }
 
-    private static String messageFor(FluidPipeAnchorBlockEntity.LinkResult result) {
+    private static String messageFor(PipeAnchor.LinkResult result) {
         return switch (result) {
             case CONNECTED -> "text.hbm_ntm_rebirth.ac1e9d1dac37";
             case INCOMPATIBLE -> "text.hbm_ntm_rebirth.122f1f857b54";
@@ -235,6 +235,6 @@ public class LegacyToolItem extends Item {
     private record ToolTarget(BlockPos pos, Toolable toolable) {
     }
 
-    private record PipeAnchorLookup(BlockPos pos, FluidPipeAnchorBlockEntity anchor) {
+    private record PipeAnchorLookup(BlockPos pos, PipeAnchor anchor) {
     }
 }

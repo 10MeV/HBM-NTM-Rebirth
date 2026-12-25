@@ -1,0 +1,35 @@
+{
+  "type": "hbm_ntm_rebirth:assembly_machine",
+  "internal_name": "ass.anvil.chimney_brick",
+  "duration": 200,
+  "power": 100,
+  "input_items": [
+    {
+      "ingredient": {
+        "tag": "forge:plates/steel"
+      },
+      "count": 4,
+      "legacy_ore": "plateSteel"
+    },
+    {
+      "ingredient": {
+        "tag": "forge:storage_blocks/brick"
+      },
+      "count": 16
+    },
+    {
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:steel_grate"
+      },
+      "count": 2
+    }
+  ],
+  "input_fluids": [],
+  "output_items": [
+    {
+      "item": "hbm_ntm_rebirth:chimney_brick"
+    }
+  ],
+  "output_fluids": [],
+  "pools": []
+}

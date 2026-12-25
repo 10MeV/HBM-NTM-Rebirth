@@ -12,7 +12,6 @@ import com.hbm.ntm.block.DfcMachineBlock;
 import com.hbm.ntm.block.FluidDuctBoxBlock;
 import com.hbm.ntm.block.FluidDuctGaugeBlock;
 import com.hbm.ntm.block.FluidPipeBlock;
-import com.hbm.ntm.block.FluidPipeAnchorBlock;
 import com.hbm.ntm.block.FluidValveBlock;
 import com.hbm.ntm.block.HeatBoilerBlock;
 import com.hbm.ntm.block.HorizontalMachineBlock;
@@ -81,6 +80,8 @@ public class HbmBlockStateProvider extends BlockStateProvider {
 
     @Override
     protected void registerStatesAndModels() {
+        existingModelWithCustomItemNoRotation(ModBlocks.NETWORK_SEPARATOR, "network_separator");
+        existingModelWithCustomItemNoRotation(ModBlocks.FLOW_CONTROL_PUMP, "flow_control_pump");
         legacyStairsWithItem(ModBlocks.CONCRETE_SMOOTH_STAIRS, "concrete");
         legacyStairsWithItem(ModBlocks.CONCRETE_STAIRS, "concrete_tile");
         legacyStairsWithItem(ModBlocks.CONCRETE_ASBESTOS_STAIRS, "concrete_asbestos");
@@ -129,7 +130,6 @@ public class HbmBlockStateProvider extends BlockStateProvider {
                         .modelFile(new ModelFile.UncheckedModelFile(modLoc("block/machine_thresher")))
                         .rotationY((360 - (int) state.getValue(HorizontalMachineBlock.FACING).toYRot()) % 360)
                         .build());
-        pistonInserterWithItemRenderer();
         sidedCubeWithItem(ModBlocks.MACHINE_ELECTRIC_FURNACE_OFF, Direction.SOUTH,
                 "machine_electric_furnace_bottom",
                 "machine_electric_furnace_top",
@@ -230,7 +230,8 @@ public class HbmBlockStateProvider extends BlockStateProvider {
         fluidDuctPaintableWithItem(ModBlocks.FLUID_DUCT_PAINTABLE, "fluid_duct_paintable");
         fluidDuctPaintableWithItem(ModBlocks.FLUID_DUCT_PAINTABLE_BLOCK_EXHAUST,
                 "fluid_duct_paintable_block_exhaust");
-        fluidPipeAnchorWithItem();
+        pipeAnchorWithItem(ModBlocks.PIPE_ANCHOR);
+        pipeAnchorWithItem(ModBlocks.PIPE_ANCHOR_PNEUMATIC);
         fluidBarrelWithItem(ModBlocks.BARREL_PLASTIC, "barrel_plastic");
         fluidBarrelWithItem(ModBlocks.BARREL_CORRODED, "barrel_corroded");
         fluidBarrelWithItem(ModBlocks.BARREL_STEEL, "barrel_steel");
@@ -2014,14 +2015,6 @@ public class HbmBlockStateProvider extends BlockStateProvider {
                         .build());
     }
 
-    private void pistonInserterWithItemRenderer() {
-        ModelFile model = new ModelFile.UncheckedModelFile(modLoc("block/piston_inserter"));
-        getVariantBuilder(ModBlocks.PISTON_INSERTER.get())
-                .forAllStates(state -> ConfiguredModel.builder().modelFile(model).build());
-        itemModels().getBuilder(ModBlocks.PISTON_INSERTER.getId().getPath())
-                .parent(new ModelFile.UncheckedModelFile("minecraft:builtin/entity"));
-    }
-
     private void spikesWithItem() {
         ModelFile model = new ModelFile.UncheckedModelFile(modLoc("block/spikes"));
         simpleBlock(ModBlocks.SPIKES.get(), model);
@@ -3193,18 +3186,15 @@ public class HbmBlockStateProvider extends BlockStateProvider {
                     .end();
     }
 
-    private void fluidPipeAnchorWithItem() {
-        ModelFile model = models().getExistingFile(new ResourceLocation(HbmNtm.MOD_ID, "block/network/pipe_anchor"));
-        getVariantBuilder(ModBlocks.PIPE_ANCHOR.get())
-                .forAllStates(state -> anchorModel(state.getValue(FluidPipeAnchorBlock.FACING), model));
-        itemModels().getBuilder(ModBlocks.PIPE_ANCHOR.getId().getPath())
-                .parent(new ModelFile.UncheckedModelFile(new ResourceLocation(HbmNtm.MOD_ID, "block/network/pipe_anchor")));
-    }
-
-    private ConfiguredModel[] anchorModel(Direction facing, ModelFile model) {
-        String suffix = facing == Direction.UP ? "" : "_" + facing.getName();
-        return ConfiguredModel.builder().modelFile(new ModelFile.UncheckedModelFile(
-                modLoc("block/network/pipe_anchor" + suffix))).build();
+    private void pipeAnchorWithItem(RegistryObject<Block> block) {
+        String path = block.getId().getPath();
+        String model = "block/network/" + path;
+        getVariantBuilder(block.get()).forAllStates(state -> {
+            Direction facing = state.getValue(BlockStateProperties.FACING);
+            String suffix = facing == Direction.UP ? "" : "_" + facing.getName();
+            return ConfiguredModel.builder().modelFile(models().getExistingFile(modLoc(model + suffix))).build();
+        });
+        itemModels().getBuilder(path).parent(models().getExistingFile(modLoc(model)));
     }
 
     private void fluidPumpWithItem() {

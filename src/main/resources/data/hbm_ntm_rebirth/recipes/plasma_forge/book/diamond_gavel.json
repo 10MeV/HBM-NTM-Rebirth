@@ -1,0 +1,44 @@
+{
+  "type": "hbm_ntm_rebirth:plasma_forge",
+  "duration": 600,
+  "ignitionTemp": 1000000,
+  "input_fluids": [],
+  "input_items": [
+    {
+      "count": 1,
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:gravel_diamond"
+      }
+    },
+    {
+      "count": 1,
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:gravel_diamond"
+      }
+    },
+    {
+      "count": 1,
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:gravel_diamond"
+      }
+    },
+    {
+      "count": 1,
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:lead_gavel"
+      },
+      "partial_nbt": "{Damage:0}"
+    }
+  ],
+  "internal_name": "plsm.book.diamond_gavel",
+  "output_fluids": [],
+  "output_items": [
+    {
+      "item": "hbm_ntm_rebirth:diamond_gavel",
+      "nbt": "{Damage:0}"
+    }
+  ],
+  "pools": [],
+  "power": 10000000,
+  "source_order": 152
+}

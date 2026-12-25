@@ -272,6 +272,7 @@ public final class HbmFluidContainerRegistry {
                 pending.add(entry);
             } else {
                 EXTERNAL_ENTRIES.add(entry);
+                com.hbm.ntm.recipe.RecipeIngredientSync.invalidateMatches();
             }
         }
         lastRegisteredContainers++;
@@ -299,6 +300,7 @@ public final class HbmFluidContainerRegistry {
                 }
                 EXTERNAL_ENTRIES.clear();
                 EXTERNAL_ENTRIES.addAll(reloadPendingEntries);
+                com.hbm.ntm.recipe.RecipeIngredientSync.invalidateMatches();
             } finally {
                 reloadPendingEntries = null;
             }

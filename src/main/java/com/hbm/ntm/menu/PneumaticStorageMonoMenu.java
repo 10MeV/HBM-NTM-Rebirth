@@ -9,13 +9,12 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
-public class PneumaticStorageMonoMenu extends AbstractContainerMenu {
+public class PneumaticStorageMonoMenu extends PneumaticFilterMenu {
     private final PneumaticStorageMonoBlockEntity blockEntity;
     private final HbmFluidGuiHelper.TankData tankData;
     private final int[] amounts = new int[PneumaticStorageMonoBlockEntity.SLOT_COUNT];
@@ -36,10 +35,15 @@ public class PneumaticStorageMonoMenu extends AbstractContainerMenu {
     public int getRangeFromPressure() { return com.hbm.ntm.uninos.networkproviders.pneumatic.PneumaticUtil.rangeForPressure(tankData.pressure()); }
     @Override public boolean stillValid(Player player) { return HbmInventoryMenuHelper.stillValidBlockEntity(player, blockEntity, HbmInventoryMenuHelper.legacyMenuUseDistanceSqr(blockEntity)); }
     @Override public ItemStack quickMoveStack(Player player, int index) { return ItemStack.EMPTY; }
+    @Override public boolean acceptsPattern(int index) {
+        if (!super.acceptsPattern(index)) return false;
+        var level = blockEntity.getLevel();
+        return (level != null && level.isClientSide ? getAmount(index) : blockEntity.getAmount(index)) == 0;
+    }
     @Override public void clicked(int slotId, int button, ClickType type, Player player) {
         if (slotId >= 0 && slotId < PneumaticStorageMonoBlockEntity.SLOT_COUNT) {
             Slot slot = slots.get(slotId);
-            if (blockEntity.getAmount(slotId) > 0 && slot.hasItem()) return;
+            if (!acceptsPattern(slotId)) return;
             slot.set(getCarried()); broadcastChanges(); return;
         }
         super.clicked(slotId, button, type, player);

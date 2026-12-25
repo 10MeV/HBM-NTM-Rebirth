@@ -80,6 +80,7 @@ final class OrdinaryLootClosureFixtures {
             "part_emitter=self",
             "pile_block=empty",
             "pipe_anchor=self",
+            "pipe_anchor_pneumatic=self",
             "plant_tall_cd2=tall_plant",
             "plant_tall_cd3=tall_plant",
             "plant_tall_cd4=tall_plant",

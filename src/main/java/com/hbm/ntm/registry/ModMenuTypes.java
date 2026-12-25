@@ -156,6 +156,9 @@ public final class ModMenuTypes {
     public static final DeferredRegister<MenuType<?>> MENUS =
             DeferredRegister.create(ForgeRegistries.MENU_TYPES, HbmNtm.MOD_ID);
 
+    public static final RegistryObject<MenuType<com.hbm.ntm.menu.BlackHoleCompressorMenu>> BLACK_HOLE_COMPRESSOR =
+            MENUS.register("machine_black_hole_compressor", () -> IForgeMenuType.create(com.hbm.ntm.menu.BlackHoleCompressorMenu::new));
+
     public static final RegistryObject<MenuType<com.hbm.ntm.menu.EuvLithographyMenu>> EUV_LITHOGRAPHY =
             MENUS.register("euv_lithography", () -> IForgeMenuType.create(com.hbm.ntm.menu.EuvLithographyMenu::new));
 
@@ -435,6 +438,11 @@ public final class ModMenuTypes {
 
     public static final RegistryObject<MenuType<FluidTankMenu>> FLUID_TANK =
             MENUS.register("fluid_tank", () -> IForgeMenuType.create(FluidTankMenu::new));
+
+    public static final RegistryObject<MenuType<FluidPumpMenu>> FLOW_CONTROL_PUMP =
+            MENUS.register("flow_control_pump", () -> IForgeMenuType.create(FluidPumpMenu::new));
+    public static final RegistryObject<MenuType<com.hbm.ntm.menu.NetworkSeparatorMenu>> NETWORK_SEPARATOR =
+            MENUS.register("network_separator", () -> IForgeMenuType.create(com.hbm.ntm.menu.NetworkSeparatorMenu::new));
 
     public static final RegistryObject<MenuType<FluidPumpMenu>> FLUID_PUMP =
             MENUS.register("fluid_pump", () -> IForgeMenuType.create(FluidPumpMenu::new));

@@ -32,6 +32,10 @@ public final class CrucibleRecipeRuntime {
     private static final List<Recipe> RECIPES = registerDefaults();
     private static final Map<String, Recipe> BY_NAME = indexByName(RECIPES);
 
+    private static final RecipeSnapshot<List<CrucibleRecipe>> ORDERED_CRUCIBLE = RecipeSnapshot.ordered(
+            () -> ModRecipes.CRUCIBLE.type().get(), Comparator.comparingInt(CrucibleRecipe::sourceOrder)
+                    .thenComparing(recipe -> recipe.getId().toString()));
+
     private CrucibleRecipeRuntime() {
     }
 
@@ -47,9 +51,7 @@ public final class CrucibleRecipeRuntime {
         if (recipeManager == null) {
             return recipes();
         }
-        return recipeManager.getAllRecipesFor(ModRecipes.CRUCIBLE.type().get()).stream()
-                .sorted(Comparator.comparingInt(CrucibleRecipe::sourceOrder)
-                        .thenComparing(recipe -> recipe.getId().toString()))
+        return ORDERED_CRUCIBLE.get(recipeManager).stream()
                 .map(CrucibleRecipe::runtimeRecipe)
                 .toList();
     }

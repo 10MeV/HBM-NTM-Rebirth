@@ -85,6 +85,15 @@ public final class HbmFluidPortLayouts {
                 FluidPort.of(1, 0, -2, Direction.NORTH));
     }
 
+    /** TileEntityMachineFluidTank#getPorts: two outlets at each end along its facing axis. */
+    public static List<FluidPort> fluidTank(Direction facing) {
+        return legacy(facing,
+                LegacyPort.of(2, 1, facing),
+                LegacyPort.of(2, -1, facing),
+                LegacyPort.of(-2, -1, facing.getOpposite()),
+                LegacyPort.of(-2, 1, facing.getOpposite()));
+    }
+
     public static FluidPort legacy(Direction facing, int forward, int side, Direction portDirection) {
         return legacy(facing, forward, side, 0, portDirection);
     }

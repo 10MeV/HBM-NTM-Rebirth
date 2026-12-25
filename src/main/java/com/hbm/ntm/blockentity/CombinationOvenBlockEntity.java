@@ -15,6 +15,8 @@ import com.hbm.ntm.pollution.PollutionType;
 import com.hbm.ntm.recipe.CombinationOvenRecipe;
 import com.hbm.ntm.recipe.HbmItemOutput;
 import com.hbm.ntm.recipe.ModRecipes;
+import com.hbm.ntm.recipe.StackRecipeCache;
+import java.util.Optional;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.sound.LegacySoundPlayer;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
@@ -50,6 +52,13 @@ import org.jetbrains.annotations.Nullable;
 
 public class CombinationOvenBlockEntity extends HbmFluidBlockEntity
         implements MenuProvider, MachineFluidSender, ProductionMachineHost {
+    private static final StackRecipeCache<Optional<CombinationOvenRecipe>> RECIPES =
+            new StackRecipeCache<>(() -> ModRecipes.COMBINATION_OVEN.type().get(), (level, stack) -> {
+                SimpleContainer container = new SimpleContainer(stack);
+                return level.getRecipeManager().getAllRecipesFor(ModRecipes.COMBINATION_OVEN.type().get())
+                        .stream().filter(recipe -> recipe.matches(container, level)).findFirst();
+            });
+
     public static final int SLOT_INPUT = 0;
     public static final int SLOT_OUTPUT = 1;
     public static final int SLOT_TANK_INPUT = 2;
@@ -88,9 +97,8 @@ public class CombinationOvenBlockEntity extends HbmFluidBlockEntity
             return isItemValid(slot, stack) ? super.insertItem(slot, stack, simulate) : stack;
         }
     };
-    private final LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> items);
-    private final LazyOptional<IItemHandler> externalItemHandler =
-            LazyOptional.of(() -> new CombinationOvenExternalItemHandler(items));
+    private LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> items);
+    private LazyOptional<IItemHandler> externalItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new CombinationOvenExternalItemHandler(items));
 
     private boolean wasOn;
     private int progress;
@@ -276,6 +284,13 @@ public class CombinationOvenBlockEntity extends HbmFluidBlockEntity
     }
 
     @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        itemHandler = LazyOptional.of(() -> items);
+        externalItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new CombinationOvenExternalItemHandler(items));
+    }
+
+    @Override
     public void invalidateCaps() {
         super.invalidateCaps();
         itemHandler.invalidate();
@@ -367,14 +382,7 @@ public class CombinationOvenBlockEntity extends HbmFluidBlockEntity
         if (input.isEmpty()) {
             return null;
         }
-        SimpleContainer container = new SimpleContainer(input);
-        for (CombinationOvenRecipe recipe : level.getRecipeManager()
-                .getAllRecipesFor(ModRecipes.COMBINATION_OVEN.type().get())) {
-            if (recipe.matches(container, level)) {
-                return recipe;
-            }
-        }
-        return null;
+        return RECIPES.get(level, input).orElse(null);
     }
 
     private boolean canSmelt(@Nullable CombinationOvenRecipe recipe) {

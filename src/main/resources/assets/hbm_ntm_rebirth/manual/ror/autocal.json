@@ -1,0 +1,21 @@
+{
+  "name": "AUTOCAL Automatic Calculator",
+  "icon": [
+    "hbm:tile.radio_autocal",
+    1,
+    0
+  ],
+  "trigger": [
+    [
+      "hbm:tile.radio_autocal"
+    ]
+  ],
+  "title": {
+    "en_us": "AUTOCAL Automatic Calculator",
+    "zh_cn": "AUTOCAL 自动计算机"
+  },
+  "content": {
+    "en_us": "The AUTOCAL can control machines automatically using readings sent over [[redstone over radio|Redstone over Radio]]. Right-click a newly placed AUTOCAL and you will find a diagram already wired up. Follow the connections from left to right to see what it does.<br><br>Node 1 reads the signal on level. Node 2 tests whether the reading is greater than 500.<br>True (green +) → Node 3 sends 15 on out.<br>False (red −) → Node 4 sends 0 on out.<br><br>Try using this diagram to light a lamp as a battery charges. Attach a [[reader|Redstone-over-Radio Reader]] to an energy storage block, enter level on the left and select fill on the right. Select Polling in the upper right and click the floppy disk to save. Use the charge in HE here, since fillpercent only goes up to 100.<br><br>Place a [[receiver|Redstone-over-Radio Receiver]] next to a redstone lamp. Set its channel to out, select Redstone Passthrough and State Change, then click the floppy disk to save.<br><br>Back at the AUTOCAL, click the disk in the upper right to write the diagram, then switch on the power. The lamp will light up above 500 HE and go out at 500 HE or less. You can also use a [[terminal|Redstone-over-Radio Terminal]] in place of the reader to test the lamp with 500 and 501. To have it light up sooner, select the Test node, lower the threshold below the canvas, write the diagram again and switch the power back on.<br><br>Click the diagram icon in the lower right to reload the example into the draft. To have a machine change modes as the charge varies, see [[Controlling a Backup Battery|AUTOCAL Wiring]]. For more on the individual nodes and how to connect them, see [[Nodes and Wiring|AUTOCAL Programming]].",
+    "zh_cn": "AUTOCAL 可以根据[[无线红石|Redstone over Radio]]传来的读数自动控制机器。右击一台新放置的 AUTOCAL，就能看到一张接好线的流程图。这张示例图可以用来控制一盏红石灯。<br><br>1 号节点读取 level 频道的信号，2 号节点判断读数是否大于 500。<br>条件成立，沿绿色加号 → 3 号节点向 out 发送 15。<br>条件不成立，沿红色减号 → 4 号节点向 out 发送 0。<br><br>要让灯随蓄电池的电量变化而亮灭，先给读取器设置频道。把[[信号读取器|Redstone-over-Radio Reader]]装在蓄电池上，在左栏填入 level，点击右栏选择“电量”。将右上角的模式切换至“轮询”，点击软盘保存。示例的阈值是 500 HE，若选了“电量百分比”，读数最高只有 100，灯就不会亮。<br><br>在红石灯旁放一个[[信号接收器|Redstone-over-Radio Receiver]]，将频道设为 out，选择“红石直通”和“状态变化”，再点击软盘保存。<br><br>回到 AUTOCAL，点击右上角的软盘写入流程图，再打开电源。现在，电量超过 500 HE 时灯就会亮起，降到 500 HE 或更低时就会熄灭。也可以用[[发信终端|Redstone-over-Radio Terminal]]代替读取器，分别发送 500 和 501 来试灯。想让灯早些亮起，选中“判断”节点，调低画布下方的阈值，重新写入并开机即可。<br><br>点击画布右下角的流程图图标，随时可以把示例重新载入草稿。若要让机器根据电量自行切换工作模式，见[[用频道库控制备用电池|AUTOCAL Wiring]]。各类节点的用法和接线时常见的问题，见[[流程图节点与接线|AUTOCAL Programming]]。"
+  }
+}

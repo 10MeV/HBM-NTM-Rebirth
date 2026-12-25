@@ -25,6 +25,254 @@ import net.minecraftforge.items.IItemHandler;
 public final class NuclearProductionIoGameTests {
     private NuclearProductionIoGameTests() { }
 
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "remainingRootPhysicalViews", timeoutTicks = 400)
+    public static void remainingRootPhysicalViewsPreserveResourceOwnersInEveryFacing(GameTestHelper helper) throws Exception {
+        var fields = java.util.List.of("BASIC_MACHINE", "ELECTRIC_PRESS", "CONVEYOR_PRESS", "SIREN", "TESLA",
+                "MACHINE_BATTERY", "MACHINE_FENSU", "MASS_STORAGE", "TURRET_CHEKHOV", "TURRET_FRIENDLY",
+                "TURRET_JEREMY", "TURRET_RICHARD", "TURRET_TAUON", "TURRET_HOWARD", "TURRET_SENTRY",
+                "TURRET_HOWARD_DAMAGED", "TURRET_SENTRY_DAMAGED", "TURRET_MAXWELL", "TURRET_ARTY", "TURRET_HIMARS", "TURRET_FRITZ",
+                "MACHINE_RADAR", "MACHINE_RADAR_LARGE", "MACHINE_SATLINKER", "SAT_DOCK", "SOYUZ_LAUNCHER",
+                "LAUNCH_PAD", "LAUNCH_PAD_LARGE", "LAUNCH_PAD_RUSTED", "LAUNCH_TABLE", "COMPACT_LAUNCHER",
+                "ASSEMBLY_MACHINE", "CHEMICAL_PLANT", "ASSEMBLY_FACTORY", "CHEMICAL_FACTORY", "FLUID_TANK",
+                "BAT9000", "BIG_ASS_TANK", "ORBUS", "BREEDING_REACTOR", "ICF_PRESS", "RADIOBOX", "TELEPORTER", "FORCE_FIELD");
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(660000, 190, 230000));
+        int instances = 0, totalViews = 0;
+        for (String field : fields) {
+            var registered = (net.minecraftforge.registries.RegistryObject<?>) com.hbm.ntm.registry.ModBlockEntities.class.getField(field).get(null);
+            var type = (net.minecraft.world.level.block.entity.BlockEntityType<?>) registered.get();
+            for (var block : net.minecraftforge.registries.ForgeRegistries.BLOCKS.getValues()) {
+                if (!type.isValid(block.defaultBlockState())) continue;
+                var property = block.getStateDefinition().getProperties().stream()
+                        .filter(p -> p.getName().equals("facing") && p instanceof net.minecraft.world.level.block.state.properties.DirectionProperty)
+                        .map(p -> (net.minecraft.world.level.block.state.properties.DirectionProperty) p).findFirst().orElse(null);
+                var facings = property == null ? java.util.List.of(Direction.SOUTH) : property.getPossibleValues();
+                for (Direction facing : facings) {
+                    var state = block.defaultBlockState();
+                    if (property != null) state = state.setValue(property, facing);
+                    var layout = block instanceof com.hbm.ntm.multiblock.MultiblockCoreBlock core ? core.getMultiblockLayout(state, level, pos) : null;
+                    level.getChunkAt(pos);
+                    if (layout != null) for (var offset : layout.checkOffsets()) {
+                        level.getChunkAt(pos.offset(offset)); level.removeBlock(pos.offset(offset), false);
+                    }
+                    level.setBlock(pos, state, Block.UPDATE_ALL);
+                    if (block instanceof com.hbm.ntm.multiblock.LegacyMultiblockPlaceable placeable)
+                        placeable.completeDirectMultiblockPlacement(level, pos, state, null, ItemStack.EMPTY);
+                    var host = level.getBlockEntity(pos);
+                    String label = field + " " + block + " " + facing;
+                    check(host != null && host.getType() == type, label + " registered host and full structure");
+                    var cells = new java.util.LinkedHashSet<BlockPos>(); cells.add(pos);
+                    if (layout != null) for (var offset : layout.offsets()) cells.add(pos.offset(offset));
+                    var itemViews = new ArrayList<IItemHandler>();
+                    var fluidViews = new ArrayList<net.minecraftforge.fluids.capability.IFluidHandler>();
+                    var energyViews = new ArrayList<net.minecraftforge.energy.IEnergyStorage>();
+                    net.minecraftforge.items.ItemStackHandler raw = null;
+                    try {
+                        try { if (host.getClass().getMethod("getItems").invoke(host) instanceof net.minecraftforge.items.ItemStackHandler handler) raw = handler; }
+                        catch (NoSuchMethodException ignored) { }
+                        if (raw != null) for (int slot = 0; slot < raw.getSlots(); slot++) {
+                            var seed = new ItemStack(Items.DIAMOND, Math.min(7, Math.max(1, raw.getSlotLimit(slot))));
+                            seed.getOrCreateTag().putString("root_physical_io_owner", label); raw.setStackInSlot(slot, seed);
+                        }
+                        if (host instanceof com.hbm.ntm.energy.HbmEnergyHandler energy) energy.setPower(Math.min(100, energy.getMaxPower()));
+                        if (host instanceof com.hbm.ntm.fluid.HbmFluidUser user) for (var tank : user.getAllTanks()) {
+                            if (tank.getTankType() == com.hbm.ntm.fluid.HbmFluids.NONE) tank.setTankType(com.hbm.ntm.fluid.HbmFluids.WATER);
+                            tank.setFill(Math.min(100, tank.getMaxFill()));
+                        }
+                        for (var cell : cells) {
+                            var target = level.getBlockEntity(cell); if (target == null) continue;
+                            for (Direction face : Direction.values()) {
+                                target.getCapability(ForgeCapabilities.ITEM_HANDLER, face).ifPresent(itemViews::add);
+                                target.getCapability(ForgeCapabilities.FLUID_HANDLER, face).ifPresent(fluidViews::add);
+                                target.getCapability(ForgeCapabilities.ENERGY, face).ifPresent(energyViews::add);
+                            }
+                        }
+                        totalViews += itemViews.size() + fluidViews.size() + energyViews.size();
+                        var offer = new ItemStack(Items.IRON_INGOT, 3);
+                        var water = new net.minecraftforge.fluids.FluidStack(net.minecraft.world.level.material.Fluids.WATER, 3);
+                        var before = host.saveWithoutMetadata().copy();
+                        for (var view : itemViews) for (int slot = 0; slot < view.getSlots(); slot++) {
+                            view.insertItem(slot, offer.copy(), true); view.extractItem(slot, 3, true);
+                        }
+                        for (var view : fluidViews) {
+                            view.fill(water.copy(), net.minecraftforge.fluids.capability.IFluidHandler.FluidAction.SIMULATE);
+                            view.drain(3, net.minecraftforge.fluids.capability.IFluidHandler.FluidAction.SIMULATE);
+                        }
+                        for (var view : energyViews) { view.receiveEnergy(3, true); view.extractEnergy(3, true); }
+                        check(before.equals(host.saveWithoutMetadata()), label + " simulated core/proxy IO never moves resources");
+                        host.setRemoved();
+                        before = host.saveWithoutMetadata().copy();
+                        for (var view : itemViews) for (int slot = 0; slot < view.getSlots(); slot++) {
+                            check(ItemStack.matches(offer, view.insertItem(slot, offer.copy(), false)) && view.extractItem(slot, 3, false).isEmpty(), label + " retired proxy item refusal");
+                        }
+                        for (var view : fluidViews) check(view.fill(water.copy(), net.minecraftforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE) == 0
+                                && view.drain(3, net.minecraftforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE).isEmpty(), label + " retired proxy fluid refusal");
+                        for (var view : energyViews) check(view.receiveEnergy(3, false) == 0 && view.extractEnergy(3, false) == 0, label + " retired proxy FE refusal");
+                        check(before.equals(host.saveWithoutMetadata()), label + " retirement preserves exact owned resources");
+                        instances++;
+                    } finally {
+                        if (raw != null) for (int slot = 0; slot < raw.getSlots(); slot++) raw.setStackInSlot(slot, ItemStack.EMPTY);
+                        if (host instanceof com.hbm.ntm.fluid.HbmFluidUser user) for (var tank : user.getAllTanks()) tank.setFill(0);
+                        level.removeBlock(pos, false);
+                        if (layout != null) for (var offset : layout.offsets()) level.removeBlock(pos.offset(offset), false);
+                    }
+                }
+            }
+        }
+        System.out.println("REMAINING_ROOT_PHYSICAL_INSTANCES=" + instances + " VIEWS=" + totalViews);
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "remainingRootCapabilityLifecycle", timeoutTicks = 400)
+    public static void remainingRootExternalViewsStayRetiredAndFreshViewsReopen(GameTestHelper helper) throws Exception {
+        var level = helper.getLevel();
+        var pos = new BlockPos(helper.absolutePos(BlockPos.ZERO).getX() + 610000,
+                level.getMaxBuildHeight() - 100, helper.absolutePos(BlockPos.ZERO).getZ() + 210000);
+        var fields = java.util.List.of("BASIC_MACHINE", "ELECTRIC_PRESS", "CONVEYOR_PRESS", "SIREN",
+                "MK2_PILE_DEVICE", "MACHINE_BATTERY", "MACHINE_FENSU", "MASS_STORAGE", "TURRET_CHEKHOV",
+                "TURRET_FRIENDLY", "TURRET_JEREMY", "TURRET_RICHARD", "TURRET_TAUON", "TURRET_HOWARD",
+                "TURRET_SENTRY", "TURRET_MAXWELL", "TURRET_ARTY", "TURRET_HIMARS", "TURRET_FRITZ",
+                "MACHINE_SATLINKER", "SAT_DOCK", "LAUNCH_PAD", "LAUNCH_PAD_LARGE", "LAUNCH_PAD_RUSTED",
+                "LAUNCH_TABLE", "COMPACT_LAUNCHER", "ASSEMBLY_MACHINE", "CHEMICAL_PLANT", "ASSEMBLY_FACTORY",
+                "CHEMICAL_FACTORY", "FLUID_TANK", "BAT9000", "BIG_ASS_TANK", "ORBUS", "BREEDING_REACTOR",
+                "ICF_PRESS", "FORCE_FIELD", "LEGACY_LIGHT", "PNEUMATIC_STORAGE_CLUTTER", "PNEUMATIC_STORAGE_MONO");
+        var failures = new java.util.TreeSet<String>();
+        int variants = 0;
+        for (String field : fields) {
+            var registered = (net.minecraftforge.registries.RegistryObject<?>) com.hbm.ntm.registry.ModBlockEntities.class.getField(field).get(null);
+            var type = (net.minecraft.world.level.block.entity.BlockEntityType<?>) registered.get();
+            for (var block : net.minecraftforge.registries.ForgeRegistries.BLOCKS.getValues()) {
+                if (!type.isValid(block.defaultBlockState())) continue;
+                variants++;
+                var state = block.defaultBlockState();
+                var layout = block instanceof com.hbm.ntm.multiblock.MultiblockCoreBlock core ? core.getMultiblockLayout(state, level, pos) : null;
+                for (int x = -32; x <= 32; x += 16) for (int z = -32; z <= 32; z += 16) level.getChunkAt(pos.offset(x, 0, z));
+                if (layout != null) for (var offset : layout.offsets()) level.removeBlock(pos.offset(offset), false);
+                level.setBlock(pos, state, Block.UPDATE_ALL);
+                if (block instanceof com.hbm.ntm.multiblock.LegacyMultiblockPlaceable placeable)
+                    placeable.completeDirectMultiblockPlacement(level, pos, state, null, ItemStack.EMPTY);
+                var host = level.getBlockEntity(pos);
+                String label = field + ":" + net.minecraftforge.registries.ForgeRegistries.BLOCKS.getKey(block);
+                if (host == null && field.equals("LEGACY_LIGHT")) {
+                    // LegacyLight's shared type accepts several state-only spotlights; only floodlight owns HE.
+                    System.out.println("REMAINING_ROOT_NO_TILE_VARIANT " + label);
+                    level.removeBlock(pos, false);
+                    continue;
+                }
+                check(host != null, label + " current registered host exists");
+                net.minecraftforge.items.ItemStackHandler raw = null;
+                try {
+                    try {
+                        var value = host.getClass().getMethod("getItems").invoke(host);
+                        if (value instanceof net.minecraftforge.items.ItemStackHandler handler) raw = handler;
+                    } catch (NoSuchMethodException ignored) { }
+                    if (raw != null) for (int slot = 0; slot < raw.getSlots(); slot++) {
+                        var seed = new ItemStack(Items.DIAMOND, Math.min(7, Math.max(1, raw.getSlotLimit(slot))));
+                        seed.getOrCreateTag().putString("root_io_owner", label);
+                        raw.setStackInSlot(slot, seed);
+                    }
+                    if (host instanceof com.hbm.ntm.energy.HbmEnergyHandler energy) energy.setPower(Math.min(100, energy.getMaxPower()));
+                    if (host instanceof com.hbm.ntm.fluid.HbmFluidUser user) for (var tank : user.getAllTanks()) {
+                        if (tank.getTankType() == com.hbm.ntm.fluid.HbmFluids.NONE) tank.setTankType(com.hbm.ntm.fluid.HbmFluids.WATER);
+                        tank.setFill(Math.min(100, tank.getMaxFill()));
+                    }
+                    var itemViews = new java.util.EnumMap<Direction, IItemHandler>(Direction.class);
+                    var energyViews = new java.util.EnumMap<Direction, net.minecraftforge.energy.IEnergyStorage>(Direction.class);
+                    var fluidViews = new java.util.EnumMap<Direction, net.minecraftforge.fluids.capability.IFluidHandler>(Direction.class);
+                    for (Direction side : Direction.values()) {
+                        host.getCapability(ForgeCapabilities.ITEM_HANDLER, side).ifPresent(v -> itemViews.put(side, v));
+                        host.getCapability(ForgeCapabilities.ENERGY, side).ifPresent(v -> energyViews.put(side, v));
+                        host.getCapability(ForgeCapabilities.FLUID_HANDLER, side).ifPresent(v -> fluidViews.put(side, v));
+                    }
+                    host.invalidateCaps();
+                    for (int phase = 0; phase < 2; phase++) {
+                        if (phase == 1) host.reviveCaps();
+                        var before = host.saveWithoutMetadata().copy();
+                        for (var view : itemViews.values()) for (int slot = 0; slot < view.getSlots(); slot++) {
+                            var offer = new ItemStack(Items.IRON_INGOT, 3);
+                            if (!ItemStack.matches(offer, view.insertItem(slot, offer.copy(), true))
+                                    || !ItemStack.matches(offer, view.insertItem(slot, offer.copy(), false))
+                                    || !view.extractItem(slot, 1, true).isEmpty() || !view.extractItem(slot, 1, false).isEmpty())
+                                failures.add(label + " old item view active phase=" + phase);
+                        }
+                        for (var view : energyViews.values()) if (view.receiveEnergy(3, true) != 0 || view.receiveEnergy(3, false) != 0
+                                || view.extractEnergy(3, true) != 0 || view.extractEnergy(3, false) != 0)
+                            failures.add(label + " old FE view active phase=" + phase);
+                        for (var view : fluidViews.values()) {
+                            var sample = new net.minecraftforge.fluids.FluidStack(net.minecraft.world.level.material.Fluids.WATER, 3);
+                            if (view.fill(sample, net.minecraftforge.fluids.capability.IFluidHandler.FluidAction.SIMULATE) != 0
+                                    || view.fill(sample, net.minecraftforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE) != 0
+                                    || !view.drain(3, net.minecraftforge.fluids.capability.IFluidHandler.FluidAction.SIMULATE).isEmpty()
+                                    || !view.drain(3, net.minecraftforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE).isEmpty())
+                                failures.add(label + " old fluid view active phase=" + phase);
+                        }
+                        if (!before.equals(host.saveWithoutMetadata())) failures.add(label + " retired actions changed resources phase=" + phase);
+                    }
+                    for (Direction side : itemViews.keySet()) if (!host.getCapability(ForgeCapabilities.ITEM_HANDLER, side).isPresent()) failures.add(label + " no fresh item view");
+                    for (Direction side : energyViews.keySet()) if (!host.getCapability(ForgeCapabilities.ENERGY, side).isPresent()) failures.add(label + " no fresh FE view");
+                    for (Direction side : fluidViews.keySet()) if (!host.getCapability(ForgeCapabilities.FLUID_HANDLER, side).isPresent()) failures.add(label + " no fresh fluid view");
+                } finally {
+                    if (raw != null) for (int slot = 0; slot < raw.getSlots(); slot++) raw.setStackInSlot(slot, ItemStack.EMPTY);
+                    if (host instanceof com.hbm.ntm.fluid.HbmFluidUser user) for (var tank : user.getAllTanks()) tank.setFill(0);
+                    level.removeBlock(pos, false);
+                    if (layout != null) for (var offset : layout.offsets()) level.removeBlock(pos.offset(offset), false);
+                }
+                System.out.println("REMAINING_ROOT_LIFECYCLE " + label);
+            }
+        }
+        for (String failure : failures) System.out.println("REMAINING_ROOT_LIFECYCLE_FAILURE " + failure);
+        System.out.println("REMAINING_ROOT_LIFECYCLE_VARIANTS=" + variants);
+        check(failures.isEmpty(), "Root external lifecycle failures: " + failures);
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "remainingMachineEnergyLifetime")
+    public static void sharedMachineEnergyViewsRetireAcrossInvalidationAndRevival(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var origin = helper.absolutePos(new BlockPos(16, 8, 16));
+        var failures = new ArrayList<String>();
+        int index = 0;
+        for (var block : java.util.List.of(ModBlocks.MACHINE_EPRESS.get(), ModBlocks.MACHINE_PYROOVEN.get(),
+                ModBlocks.MACHINE_TURBINEGAS.get())) {
+            var pos = origin.east(index++ * 20);
+            level.getChunkAt(pos);
+            level.setBlock(pos, block.defaultBlockState(), Block.UPDATE_ALL);
+            var host = level.getBlockEntity(pos);
+            var energy = (com.hbm.ntm.energy.HbmEnergyHandler) host;
+            boolean input = block != ModBlocks.MACHINE_TURBINEGAS.get();
+            energy.setPower(input ? 0 : 100);
+            var old = host.getCapability(ForgeCapabilities.ENERGY, Direction.NORTH).orElseThrow(AssertionError::new);
+            long before = energy.getPower();
+            int simulated = input ? old.receiveEnergy(7, true) : old.extractEnergy(7, true);
+            check(simulated == 7 && energy.getPower() == before, "live FE simulation keeps authority " + block);
+            int transferred = input ? old.receiveEnergy(7, false) : old.extractEnergy(7, false);
+            check(transferred == 7 && energy.getPower() == before + (input ? 7 : -7), "live FE transfer " + block);
+            try {
+                host.invalidateCaps();
+                before = energy.getPower();
+                int retiredSimulation = input ? old.receiveEnergy(11, true) : old.extractEnergy(11, true);
+                int retiredActual = input ? old.receiveEnergy(11, false) : old.extractEnergy(11, false);
+                if (retiredSimulation != 0 || retiredActual != 0 || energy.getPower() != before
+                        || (input ? old.canReceive() : old.canExtract())) failures.add(block + " cached FE remains active after invalidation");
+                energy.setPower(input ? 20 : 100);
+                host.reviveCaps();
+                before = energy.getPower();
+                int revivedOld = input ? old.receiveEnergy(13, false) : old.extractEnergy(13, false);
+                if (revivedOld != 0 || energy.getPower() != before) failures.add(block + " retired FE reopens after reviveCaps");
+                var fresh = host.getCapability(ForgeCapabilities.ENERGY, Direction.NORTH).orElse(null);
+                if (fresh == null) failures.add(block + " fresh FE is absent after reviveCaps");
+                else {
+                    int freshAmount = input ? fresh.receiveEnergy(17, false) : fresh.extractEnergy(17, false);
+                    if (freshAmount != 17) failures.add(block + " fresh FE rejects live transfer after reviveCaps");
+                }
+            } finally {
+                level.removeBlock(pos, false);
+            }
+        }
+        check(failures.isEmpty(), "Machine FE lifecycle: " + failures);
+        helper.succeed();
+    }
+
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "classifiedVolcanoFinite")
     public static void classifiedVolcanoTenModesKeepSourceLavaShellTimerTransitionsAndGlassMelting(GameTestHelper helper) throws Exception {
         var level=helper.getLevel();int index=0;var particles=new java.util.ArrayList<com.hbm.ntm.entity.projectile.ShrapnelEntity>();java.util.function.Consumer<net.minecraftforge.event.entity.EntityJoinLevelEvent> observer=e->{if(e.getLevel()==level&&e.getEntity() instanceof com.hbm.ntm.entity.projectile.ShrapnelEntity debris)particles.add(debris);};net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(observer);var type=com.hbm.ntm.blockentity.LegacyVolcanoCoreBlockEntity.class;var surround=type.getDeclaredMethod("surroundLava",net.minecraft.world.level.Level.class,BlockPos.class,net.minecraft.world.level.block.state.BlockState.class);surround.setAccessible(true);var blobs=type.getDeclaredMethod("spawnBlobs",net.minecraft.world.level.Level.class,BlockPos.class,net.minecraft.world.level.block.state.BlockState.class);blobs.setAccessible(true);var melt=type.getDeclaredMethod("meltSurface",net.minecraft.world.level.Level.class,BlockPos.class,net.minecraft.world.level.block.state.BlockState.class,int.class,double.class,double.class);melt.setAccessible(true);

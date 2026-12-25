@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "B": {
+      "item": "hbm_ntm_rebirth:steel_helmet"
+    },
+    "P": {
+      "tag": "forge:plates/steel"
+    },
+    "K": {
+      "tag": "forge:plates/kevlar"
+    },
+    "T": {
+      "item": "hbm_ntm_rebirth:plate_armor_titanium"
+    }
+  },
+  "pattern": [
+    "PKP",
+    "TBT"
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:taurun_helmet"
+  },
+  "show_notification": true
+}

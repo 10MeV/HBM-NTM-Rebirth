@@ -6,6 +6,7 @@ import net.minecraft.world.item.ItemStack;
 
 public class ArcElectrodeItem extends Item {
     private static final String DURABILITY_TAG = "durability";
+    private static final String USED_TAG = "used";
 
     private final Type type;
     private final boolean burnt;
@@ -25,10 +26,23 @@ public class ArcElectrodeItem extends Item {
     }
 
     public static int getDurability(ItemStack stack) {
+        // Old Saturnite wear no longer affects its lifetime.
+        if (isInfiniteDurability(stack)) {
+            return 0;
+        }
         return stack.hasTag() ? stack.getOrCreateTag().getInt(DURABILITY_TAG) : 0;
     }
 
+    public static boolean isInfiniteDurability(ItemStack stack) {
+        return stack.getItem() instanceof ArcElectrodeItem electrode
+                && !electrode.burnt
+                && electrode.type == Type.SATURNITE;
+    }
+
     public static int getMaxDurability(ItemStack stack) {
+        if (isInfiniteDurability(stack)) {
+            return Integer.MAX_VALUE;
+        }
         if (stack.getItem() instanceof ArcElectrodeItem electrode) {
             return electrode.type.durability();
         }
@@ -36,14 +50,23 @@ public class ArcElectrodeItem extends Item {
     }
 
     public static boolean damage(ItemStack stack) {
+        if (isInfiniteDurability(stack)) {
+            stack.getOrCreateTag().putBoolean(USED_TAG, true);
+            return false;
+        }
         int durability = getDurability(stack) + 1;
         stack.getOrCreateTag().putInt(DURABILITY_TAG, durability);
         return durability >= getMaxDurability(stack);
     }
 
+    public static boolean hasBeenUsed(ItemStack stack) {
+        return stack.hasTag() && (stack.getTag().getBoolean(USED_TAG)
+                || stack.getTag().getInt(DURABILITY_TAG) > 0);
+    }
+
     @Override
     public boolean isBarVisible(ItemStack stack) {
-        return !burnt && getDurability(stack) > 0;
+        return !burnt && !isInfiniteDurability(stack) && getDurability(stack) > 0;
     }
 
     @Override

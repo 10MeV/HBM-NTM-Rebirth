@@ -55,7 +55,7 @@ public class DfcInjectorBlockEntity extends HbmFluidNetworkBlockEntity
             setChanged();
         }
     };
-    private final LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> items);
+    private LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> items);
     private int beam;
 
     public DfcInjectorBlockEntity(BlockPos pos, BlockState state) {
@@ -201,6 +201,12 @@ public class DfcInjectorBlockEntity extends HbmFluidNetworkBlockEntity
     public void handleClientSyncTag(CompoundTag tag) {
         super.handleClientSyncTag(tag);
         beam = tag.getInt("beam");
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        itemHandler = LazyOptional.of(() -> items);
     }
 
     @Override

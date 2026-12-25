@@ -6,10 +6,7 @@ import com.hbm.ntm.client.ClientGeometryInvalidationBridge;
 import com.hbm.ntm.fluid.FluidType;
 import com.hbm.ntm.fluid.HbmFluidConnectionUtil;
 import com.hbm.ntm.fluid.HbmFluidSideMode;
-import com.hbm.ntm.fluid.HbmFluidTank;
-import com.hbm.ntm.fluid.HbmFluidUtil.FluidPort;
 import com.hbm.ntm.fluid.HbmFluids;
-import com.hbm.ntm.fluid.HbmStandardFluidReceiver;
 import com.hbm.ntm.menu.PneumaticTubeMenu;
 import com.hbm.ntm.network.HbmLegacyControlReceiver;
 import com.hbm.ntm.registry.ModBlockEntities;
@@ -17,8 +14,6 @@ import com.hbm.ntm.sound.LegacySoundPlayer;
 import com.hbm.ntm.uninos.networkproviders.pneumatic.PneumaticEndpoint;
 import com.hbm.ntm.uninos.networkproviders.pneumatic.PneumaticItemAccess;
 import com.hbm.ntm.uninos.networkproviders.pneumatic.PneumaticNetwork;
-import com.hbm.ntm.uninos.networkproviders.pneumatic.PneumaticNode;
-import com.hbm.ntm.uninos.networkproviders.pneumatic.PneumaticNodespace;
 import com.hbm.ntm.uninos.networkproviders.pneumatic.PneumaticUtil;
 import com.hbm.ntm.util.HbmItemStackUtil;
 import com.hbm.ntm.util.LegacyPatternMatcher;
@@ -42,15 +37,12 @@ import net.minecraftforge.client.model.data.ModelProperty;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 
-public class PneumaticTubeBlockEntity extends HbmFluidNetworkBlockEntity implements MenuProvider,
-        HbmStandardFluidReceiver, PneumaticEndpoint, PneumaticConnector, HbmLegacyControlReceiver {
+public class PneumaticTubeBlockEntity extends PneumaticAirBlockEntity
+        implements MenuProvider, PneumaticEndpoint, HbmLegacyControlReceiver, PneumaticFilterSettings {
     public static final ModelProperty<PneumaticTubeRenderData> RENDER_DATA_PROPERTY = new ModelProperty<>();
     public static final int FILTER_SLOTS = 15;
-    public static final int AIR_CAPACITY = 4_000;
     public static final int AIR_COST_PER_SEND = 50;
     public static final int SEND_INTERVAL_TICKS = 5;
     public static final int RECEIVER_INTERVAL_TICKS = 10;
@@ -77,7 +69,6 @@ public class PneumaticTubeBlockEntity extends HbmFluidNetworkBlockEntity impleme
             setChangedAndUpdate();
         }
     };
-    private PneumaticNode pneumaticNode;
     private Direction insertionDirection;
     private Direction ejectionDirection;
     private boolean whitelist;
@@ -92,16 +83,14 @@ public class PneumaticTubeBlockEntity extends HbmFluidNetworkBlockEntity impleme
     }
 
     protected PneumaticTubeBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
-        super(type, pos, state, List.of(new HbmFluidTank(HbmFluids.AIR, AIR_CAPACITY).withPressure(1)));
-        getAllTanks().get(0).withPressure(1);
+        super(type, pos, state);
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, PneumaticTubeBlockEntity tube) {
+        if (level.isClientSide || !tube.isLoaded()) return;
         HbmFluidNetworkBlockEntity.serverTick(level, pos, state, tube);
         tube.serverTick();
-        if (!level.isClientSide) {
-            tube.networkPackNT(15);
-        }
+        tube.networkPackNT(15);
     }
 
     private void serverTick() {
@@ -110,7 +99,8 @@ public class PneumaticTubeBlockEntity extends HbmFluidNetworkBlockEntity impleme
             soundDelay--;
         }
 
-        if (level == null || level.isClientSide || pneumaticNode == null || pneumaticNode.getPneumaticNet() == null) {
+        var network = getPneumaticNet();
+        if (network == null) {
             return;
         }
 
@@ -122,7 +112,7 @@ public class PneumaticTubeBlockEntity extends HbmFluidNetworkBlockEntity impleme
                 && compair().getFill() >= AIR_COST_PER_SEND) {
             Optional<PneumaticItemAccess> source = PneumaticUtil.sourceAccess(level, worldPosition, insertionDirection);
             if (source.isPresent()) {
-                boolean sent = pneumaticNode.getPneumaticNet().send(
+                boolean sent = network.send(
                         source.get(),
                         this,
                         sendOrder,
@@ -133,7 +123,7 @@ public class PneumaticTubeBlockEntity extends HbmFluidNetworkBlockEntity impleme
                 if (sent) {
                     compair().drain(AIR_COST_PER_SEND, false);
                     setChanged();
-                    if (soundDelay <= 0) {
+                    if (soundDelay <= 0 && !isMuffled()) {
                         LegacySoundPlayer.playLegacyTubeFwoomp(level, worldPosition, 0.25F, 0.9F, 0.2F);
                         soundDelay = 20;
                     }
@@ -141,38 +131,10 @@ public class PneumaticTubeBlockEntity extends HbmFluidNetworkBlockEntity impleme
             }
         }
 
-        if (isEndpoint() && level.getGameTime() % RECEIVER_INTERVAL_TICKS == 0L) {
+        if (network.isValid() && isEndpoint() && level.getGameTime() % RECEIVER_INTERVAL_TICKS == 0L) {
             PneumaticUtil.receiver(level, worldPosition, ejectionDirection, this)
-                    .ifPresent(receiver -> pneumaticNode.getPneumaticNet().addReceiver(receiver));
+                    .ifPresent(network::addReceiver);
         }
-    }
-
-    public void refreshPneumaticNode() {
-        if (level == null || level.isClientSide) {
-            return;
-        }
-        // TileEntityPneumoTube creates every PneumaticNode with all six legacy
-        // DirPos endpoints. Nodespace still requires a real reverse node at an
-        // endpoint before joining, so this is not a connection to arbitrary blocks.
-        Set<Direction> connections = PneumaticUtil.allConnections();
-        if (pneumaticNode != null && !pneumaticNode.isExpired()
-                && !pneumaticNode.getConnections().equals(connections)) {
-            removePneumaticNode();
-        }
-        if (pneumaticNode == null || pneumaticNode.isExpired()) {
-            pneumaticNode = PneumaticNodespace.createNode(level, new PneumaticNode(worldPosition, connections));
-        }
-    }
-
-    public void removePneumaticNode() {
-        if (level != null && !level.isClientSide) {
-            PneumaticNodespace.destroyNode(level, worldPosition);
-        }
-        pneumaticNode = null;
-    }
-
-    public PneumaticNetwork getPneumaticNet() {
-        return pneumaticNode == null ? null : pneumaticNode.getPneumaticNet();
     }
 
     public Direction getInsertionDirection() {
@@ -212,10 +174,6 @@ public class PneumaticTubeBlockEntity extends HbmFluidNetworkBlockEntity impleme
     protected ModelData.Builder tubeModelData() {
         return ModelData.builder().with(RENDER_DATA_PROPERTY, new PneumaticTubeRenderData(
                 collectPneumaticConnectionMask(), collectAirConnectionMask(), insertionDirection, ejectionDirection));
-    }
-
-    public HbmFluidTank compair() {
-        return getAllTanks().get(0);
     }
 
     public boolean isRedstoneEnabled() {
@@ -275,6 +233,20 @@ public class PneumaticTubeBlockEntity extends HbmFluidNetworkBlockEntity impleme
         filter.setStackInSlot(slot, HbmItemStackUtil.carefulCopyWithSize(stack, 1));
     }
 
+    @Override
+    public CompoundTag getSettings(Level level, BlockPos pos) {
+        return PneumaticFilterSettings.copy(filter);
+    }
+
+    @Override
+    public void pasteSettings(CompoundTag tag, int index, Level level, Player player, BlockPos pos) {
+        PneumaticFilterSettings.paste(tag, index, FILTER_SLOTS, (slot, pattern) -> {
+            setFilterStack(slot, pattern);
+            // The target advances its own mode instead of copying the source mode.
+            nextMode(slot);
+        });
+    }
+
     public int getModeIndex(int slot) {
         return pattern.getModeIndex(getFilterStack(slot), slot);
     }
@@ -322,11 +294,6 @@ public class PneumaticTubeBlockEntity extends HbmFluidNetworkBlockEntity impleme
     }
 
     @Override
-    public List<HbmFluidTank> getReceivingTanks() {
-        return List.of(compair());
-    }
-
-    @Override
     public long getReceiverSpeed(FluidType type, int pressure) {
         return type == HbmFluids.AIR && pressure == compair().getPressure()
                 ? Math.max(1L, Math.min(100L, compair().getSpace() / 25L))
@@ -334,44 +301,8 @@ public class PneumaticTubeBlockEntity extends HbmFluidNetworkBlockEntity impleme
     }
 
     @Override
-    protected boolean shouldSubscribeAsFluidReceiver(FluidType type) {
-        return type == HbmFluids.AIR && isCompressor();
-    }
-
-    @Override
-    protected Iterable<FluidPort> getNetworkFluidPorts(FluidType type) {
-        if (type != HbmFluids.AIR || !isCompressor()) {
-            return List.of();
-        }
-        // TileEntityPneumoTube called trySubscribe(AIR, neighbor, side) for
-        // every adjacent side except its two item endpoints. These are
-        // subscription-only ports: AIR must not create an ordinary Fluid Mk2
-        // node at the tube itself.
-        List<FluidPort> ports = new java.util.ArrayList<>();
-        for (Direction side : Direction.values()) {
-            if (side != insertionDirection && side != ejectionDirection) {
-                ports.add(FluidPort.of(side.getStepX(), side.getStepY(), side.getStepZ(), side));
-            }
-        }
-        return ports;
-    }
-
-    @Override
     protected boolean shouldCreateFluidNode() {
-        // TileEntityPneumoTube only called trySubscribe for AIR. Its only
-        // UNINOS node was the dedicated PneumaticNode, never a Fluid MK2 core
-        // node at the tube position.
-        return false;
-    }
-
-    @Override
-    protected boolean shouldRefreshFluidNetworkSubscriptionsNow() {
-        // Legacy compressor AIR subscriptions were refreshed precisely in the
-        // world-time % 10 branch. Do not let the generic dirty/signature
-        // policy subscribe this remote endpoint ahead of that source-backed
-        // cadence.
-        return level != null && isCompressor() && !isRedstoneBlocked()
-                && Math.floorMod(level.getGameTime(), RECEIVER_INTERVAL_TICKS) == 0L;
+        return isCompressor();
     }
 
     @Override
@@ -381,11 +312,6 @@ public class PneumaticTubeBlockEntity extends HbmFluidNetworkBlockEntity impleme
                 && side != insertionDirection
                 && side != ejectionDirection
                 && type == HbmFluids.AIR;
-    }
-
-    @Override
-    public boolean canConnectPneumatic(Direction side) {
-        return side != null;
     }
 
     public boolean hasPneumaticConnection(Direction side) {
@@ -432,7 +358,6 @@ public class PneumaticTubeBlockEntity extends HbmFluidNetworkBlockEntity impleme
     @Override
     public void load(CompoundTag tag) {
         super.load(tag);
-        normalizeAirTank();
         insertionDirection = byteToDirection(tag.getByte(TAG_INSERTION));
         ejectionDirection = byteToDirection(tag.getByte(TAG_EJECTION));
         invalidateFluidHandlers();
@@ -479,10 +404,7 @@ public class PneumaticTubeBlockEntity extends HbmFluidNetworkBlockEntity impleme
 
     @Override
     public boolean hasPermission(ServerPlayer player) {
-        return player.distanceToSqr(
-                worldPosition.getX() + 0.5D,
-                worldPosition.getY() + 0.5D,
-                worldPosition.getZ() + 0.5D) <= 128.0D;
+        return com.hbm.ntm.network.HbmGuiControlSecurity.hasLegacyMachineUsePermission(player, this);
     }
 
     @Override
@@ -520,19 +442,7 @@ public class PneumaticTubeBlockEntity extends HbmFluidNetworkBlockEntity impleme
     @Override
     public void onLoad() {
         super.onLoad();
-        refreshPneumaticNode();
         refreshTubeModelData();
-    }
-
-    @Override
-    public void setRemoved() {
-        removePneumaticNode();
-        super.setRemoved();
-    }
-
-    @Override
-    public void onChunkUnloaded() {
-        super.onChunkUnloaded();
     }
 
     private Direction nextValidInventoryDirection(@Nullable Direction current, @Nullable Direction other) {
@@ -554,26 +464,14 @@ public class PneumaticTubeBlockEntity extends HbmFluidNetworkBlockEntity impleme
         return null;
     }
 
-    private Set<Direction> collectPneumaticConnections() {
-        if (level == null) {
-            return Set.of();
-        }
-        java.util.EnumSet<Direction> connections = java.util.EnumSet.noneOf(Direction.class);
-        for (Direction direction : Direction.values()) {
-            if (hasPneumaticConnection(direction)) {
-                connections.add(direction);
-            }
-        }
-        return connections;
-    }
-
     private boolean isRedstoneBlocked() {
         return level != null && NetworkBlockUpdates.hasNeighborSignal(level, worldPosition) != redstone;
     }
 
     private void onEndpointDirectionChanged() {
         invalidateFluidHandlers();
-        removePneumaticNode();
+        // Inventory endpoint configuration does not change the tube's fixed
+        // six-way pneumatic topology. Retain its network and live caches.
         refreshPneumaticNode();
         setChanged();
         if (level != null) {
@@ -618,16 +516,6 @@ public class PneumaticTubeBlockEntity extends HbmFluidNetworkBlockEntity impleme
             case SOUTH -> 2;
             case NORTH -> 1;
         };
-    }
-
-    private void normalizeAirTank() {
-        HbmFluidTank tank = compair();
-        if (tank.getTankType() != HbmFluids.AIR) {
-            tank.setTankType(HbmFluids.AIR);
-        }
-        if (tank.getPressure() <= 0) {
-            tank.withPressure(1);
-        }
     }
 
     private static byte directionToByte(@Nullable Direction direction) {

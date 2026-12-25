@@ -97,7 +97,9 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.network.chat.Component;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.TagKey;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.util.RandomSource;
 import net.minecraft.util.Mth;
@@ -108,6 +110,7 @@ import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.biome.Biome;
@@ -143,6 +146,8 @@ import java.util.UUID;
 
 @Mod.EventBusSubscriber(modid = HbmNtm.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
 public final class ClientForgeEvents {
+    private static final TagKey<Item> LEGACY_DFC = TagKey.create(Registries.ITEM,
+            new ResourceLocation(HbmNtm.MOD_ID, "legacy_dfc"));
     private static final ResourceLocation OVERLAY_MISC_TEXTURE =
             new ResourceLocation(HbmNtm.MOD_ID, "textures/gui/overlay_misc.png");
     private static final UUID PU_238 = UUID.fromString(HbmShadyUtil.PU_238);
@@ -161,6 +166,11 @@ public final class ClientForgeEvents {
 
     @SubscribeEvent
     public static void onTooltip(ItemTooltipEvent event) {
+        if (event.getItemStack().is(LEGACY_DFC)) {
+            event.getToolTip().add(Component.translatable("tooltip.hbm_ntm_rebirth.dfc.legacy")
+                    .withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
+        }
+        ClientMachineUpgradeTooltip.appendForcefieldInfo(event.getItemStack(), event.getToolTip());
         com.hbm.ntm.util.BlockBlastInformation.appendTooltip(event.getItemStack(), event.getToolTip());
         HazardTooltipUtil.addHazardInformation(event.getItemStack(), event.getToolTip(), event.getEntity());
         DamageResistanceTooltipUtil.addResistanceInformation(event.getItemStack(), event.getToolTip());

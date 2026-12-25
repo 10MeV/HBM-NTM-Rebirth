@@ -94,11 +94,11 @@ public class RadiolysisBlockEntity extends HbmFluidBlockEntity
             return isItemValid(slot, stack) ? super.insertItem(slot, stack, simulate) : stack;
         }
     };
-    private final LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> items);
-    private final LazyOptional<IItemHandler> externalItemHandler =
-            LazyOptional.of(() -> new AccessibleItemHandler(items));
-    private final LazyOptional<IEnergyStorage> energyHandler =
-            LazyOptional.of(() -> new ForgeEnergyAdapter(this, false, true));
+    private LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> items);
+    private LazyOptional<IItemHandler> externalItemHandler =
+            com.hbm.ntm.util.MachineItemCapability.create(() -> new AccessibleItemHandler(items));
+    private LazyOptional<IEnergyStorage> energyHandler =
+            com.hbm.ntm.util.MachineCapabilityLease.create(live -> new ForgeEnergyAdapter(this, false, true, live));
 
     private long power;
     private int heat;
@@ -282,6 +282,14 @@ public class RadiolysisBlockEntity extends HbmFluidBlockEntity
             return side == Direction.DOWN ? LazyOptional.empty() : energyHandler.cast();
         }
         return super.getCapability(capability, side);
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        internalItemHandler = LazyOptional.of(() -> items);
+        externalItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new AccessibleItemHandler(items));
+        energyHandler = com.hbm.ntm.util.MachineCapabilityLease.create(live -> new ForgeEnergyAdapter(this, false, true, live));
     }
 
     @Override

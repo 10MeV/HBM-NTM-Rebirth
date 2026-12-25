@@ -71,7 +71,7 @@ public class DfcCoreBlockEntity extends HbmFluidNetworkBlockEntity implements Me
             };
         }
     };
-    private final LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> items);
+    private LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> items);
 
     private int field;
     private int heat;
@@ -378,6 +378,12 @@ public class DfcCoreBlockEntity extends HbmFluidNetworkBlockEntity implements Me
         heat = tag.getInt("heat");
         color = tag.getInt("color");
         meltdownTick = tag.getBoolean("meltdownTick");
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        itemHandler = LazyOptional.of(() -> items);
     }
 
     @Override

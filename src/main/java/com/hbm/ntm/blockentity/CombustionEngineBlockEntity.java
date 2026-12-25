@@ -103,8 +103,8 @@ public class CombustionEngineBlockEntity extends HbmEnergyAndFluidBlockEntity
             return isItemValid(slot, stack) ? super.insertItem(slot, stack, simulate) : stack;
         }
     };
-    private final LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> items);
-    private final LazyOptional<IItemHandler> externalItemHandler = LazyOptional.of(() -> EmptyExternalItemHandler.INSTANCE);
+    private LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> items);
+    private LazyOptional<IItemHandler> externalItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> EmptyExternalItemHandler.INSTANCE);
 
     private boolean on;
     private boolean wasOn;
@@ -656,6 +656,13 @@ public class CombustionEngineBlockEntity extends HbmEnergyAndFluidBlockEntity
     @Override
     public ClientboundBlockEntityDataPacket getUpdatePacket() {
         return ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        itemHandler = LazyOptional.of(() -> items);
+        externalItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> EmptyExternalItemHandler.INSTANCE);
     }
 
     @Override

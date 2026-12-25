@@ -1,0 +1,22 @@
+{
+  "parent": "hbm_ntm_rebirth:block/network/pipe_anchor_pneumatic",
+  "display": {
+    "gui": {
+      "rotation": [30, 45, 0],
+      "translation": [0, -0.7, 0.75],
+      "scale": [0.625, 0.625, 0.625]
+    },
+    "firstperson_righthand": {
+      "rotation": [0, 90, 0],
+      "scale": [0.25, 0.25, 0.25]
+    },
+    "thirdperson_righthand": {
+      "scale": [0.25, 0.25, 0.25]
+    },
+    "ground": {
+      "rotation": [0, 90, 0],
+      "translation": [0, 3, 0],
+      "scale": [0.375, 0.375, 0.375]
+    }
+  }
+}

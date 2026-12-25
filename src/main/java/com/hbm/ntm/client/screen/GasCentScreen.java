@@ -78,6 +78,10 @@ public class GasCentScreen extends AbstractContainerScreen<GasCentMenu> {
             LegacyGuiElements.renderCustomInfoTooltip(graphics, font, mouseX, mouseY,
                     leftPos - 12, topPos + 32, 16, 16, leftPos - 8, topPos + 48,
                     splitLegacyInfo(Component.translatable("desc.gui.gasCent.output")));
+        } else if (!LegacyGuiElements.hasItemTooltip(hoveredSlot, menu.getCarried())
+                && isLegacyHovering(69, 15, 16, 16, mouseX, mouseY)) {
+            LegacyGuiElements.renderUpgradeInfoTooltip(graphics, font, mouseX, mouseY,
+                    leftPos + 69, topPos + 15, 16, 16, menu);
         }
         renderTooltip(graphics, mouseX, mouseY);
     }

@@ -34,7 +34,7 @@ public class BigAssTankBlockEntity extends LegacyBigTankBlockEntity {
     private static final long TRANSFER_SPEED_FLOOR = 50_000L;
     private static final int FLOOR_COUNT = 4 * 4;
     /** Full six-slot inventory for the menu and internal callers (Forge side == null). */
-    private final LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(this::getItems);
+    private LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(this::getItems);
     private int tiltBlocksChecked;
     private int tiltBlocksValid;
 
@@ -50,6 +50,12 @@ public class BigAssTankBlockEntity extends LegacyBigTankBlockEntity {
         // TileEntityBarrel#isItemValidForSlot governs automation. The legacy
         // container's ordinary Slots bypass it through plainMachineSlot.
         return getTankContainerAutomationItemHandler().isItemValid(slot, stack);
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        internalItemHandler = LazyOptional.of(this::getItems);
     }
 
     @Override

@@ -1,0 +1,34 @@
+{
+  "parent": "minecraft:recipes/root",
+  "rewards": {
+    "recipes": [
+      "hbm_ntm_rebirth:smelting/crystal_plutonium_to_ingot_plutonium"
+    ]
+  },
+  "criteria": {
+    "has_crystal_plutonium_to_ingot_plutonium": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "hbm_ntm_rebirth:crystal_plutonium"
+            ]
+          }
+        ]
+      }
+    },
+    "has_the_recipe": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": {
+        "recipe": "hbm_ntm_rebirth:smelting/crystal_plutonium_to_ingot_plutonium"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_crystal_plutonium_to_ingot_plutonium",
+      "has_the_recipe"
+    ]
+  ]
+}

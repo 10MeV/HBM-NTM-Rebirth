@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:smelting",
+  "category": "misc",
+  "cookingtime": 200,
+  "experience": 10.0,
+  "ingredient": {
+    "item": "hbm_ntm_rebirth:ore_meteor_cobalt"
+  },
+  "result": {
+    "item": "hbm_ntm_rebirth:ingot_cobalt",
+    "count": 4
+  }
+}

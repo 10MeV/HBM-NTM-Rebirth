@@ -87,7 +87,7 @@ import java.util.zip.CRC32;
 
 public final class ModMessages {
     // Removing registered packets changes discriminator order.  Refuse mixed client/server jars.
-    private static final String PROTOCOL_VERSION = "2";
+    private static final String PROTOCOL_VERSION = "3";
     private static final String LEGACY_CHANNEL_NAME = "hbm";
     private static final ResourceLocation CHANNEL_NAME = new ResourceLocation(HbmNtm.MOD_ID, "main");
     private static final int EXPECTED_LEGACY_PACKET_COUNT = 27;
@@ -2269,11 +2269,18 @@ public final class ModMessages {
 
     public static boolean networkPackNT(HbmTileBinarySyncProvider provider, BlockEntity blockEntity, double range,
                                         HbmTileBinarySyncState syncState) {
-        return syncTileBinaryAroundThreadedIfChanged(provider, blockEntity, range, syncState);
+        return networkPackNT(provider, blockEntity, provider.getClientTileBinarySyncChannel(), range, syncState);
     }
 
     public static boolean networkPackNT(HbmTileBinarySyncProvider provider, BlockEntity blockEntity,
                                         ResourceLocation channel, double range, HbmTileBinarySyncState syncState) {
+        if (provider == blockEntity && blockEntity instanceof com.hbm.ntm.blockentity.HbmFluidBlockEntity fluidTile) {
+            if (!(blockEntity.getLevel() instanceof ServerLevel level)
+                    || !hasPlayerInRange(level, blockEntity.getBlockPos(), range)) {
+                return false;
+            }
+            return HbmFluidTileSync.schedule(fluidTile, channel, range, syncState);
+        }
         return syncTileBinaryAroundThreadedIfChanged(provider, blockEntity, channel, range, syncState);
     }
 

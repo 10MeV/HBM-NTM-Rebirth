@@ -7,7 +7,6 @@ import com.hbm.ntm.client.render.LegacyMachineEffectPresenter;
 import com.hbm.ntm.client.render.shader.HbmIrisExtendedShaderAccess;
 import com.hbm.ntm.client.render.HbmBakedObjModelDiagnostics;
 import com.hbm.ntm.client.render.HbmRenderFrameLight;
-import com.hbm.ntm.client.renderer.LegacyRecipeIconRenderer;
 import com.hbm.ntm.registry.ModBlocks;
 import java.util.List;
 import java.util.Map;
@@ -85,7 +84,6 @@ public final class LegacyModelReloadListener implements PreparableReloadListener
         HbmIrisExtendedShaderAccess.invalidateShaderCache();
         HbmRenderFrameLight.invalidateCaches();
         LegacyTexturedQuadRenderer.clearSpriteCache();
-        LegacyRecipeIconRenderer.clearModelCache();
         LegacyWavefrontModel.applyReload(prepared.models(), resourceManager);
         ObjDoorModels.TRANSITION_SEAL.apply(prepared.transitionSeal());
         HbmBakedObjModelDiagnostics.apply(prepared.diagnostics());

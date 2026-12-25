@@ -8,6 +8,7 @@ import net.minecraft.world.level.Level;
 
 public class RTTYReaderState {
     public static final int SLOT_COUNT = 8;
+    public static final int MAX_NAME_LENGTH = 25;
 
     private static final String TAG_POLLING = "p";
     private static final String TAG_CHANNEL_PREFIX = "c";
@@ -18,6 +19,7 @@ public class RTTYReaderState {
     private final String[] channels = new String[SLOT_COUNT];
     private final String[] names = new String[SLOT_COUNT];
     private final String[] previous = new String[SLOT_COUNT];
+    private final boolean[] forceUpdate = new boolean[SLOT_COUNT];
 
     public RTTYReaderState() {
         clear();
@@ -45,8 +47,11 @@ public class RTTYReaderState {
 
     public void setSlot(int slot, String channel, String name) {
         if (valid(slot)) {
-            channels[slot] = RTTYDeviceState.clean(channel);
-            names[slot] = RTTYDeviceState.clean(name);
+            String nextChannel = RTTYDeviceState.clean(channel);
+            String nextName = cleanName(name);
+            forceUpdate[slot] |= !nextChannel.equals(channels[slot]) || !nextName.equals(names[slot]);
+            channels[slot] = nextChannel;
+            names[slot] = nextName;
         }
     }
 
@@ -55,6 +60,7 @@ public class RTTYReaderState {
             channels[i] = "";
             names[i] = "";
             previous[i] = "";
+            forceUpdate[i] = true;
         }
     }
 
@@ -76,9 +82,10 @@ public class RTTYReaderState {
         if (value == null) {
             return false;
         }
-        if (polling || !value.equals(previous[slot])) {
+        if (polling || forceUpdate[slot] || !value.equals(previous[slot])) {
             RTTYSystem.broadcast(level, channels[slot], value);
             previous[slot] = value;
+            forceUpdate[slot] = false;
             return true;
         }
         return false;
@@ -96,9 +103,10 @@ public class RTTYReaderState {
     public void load(CompoundTag tag) {
         polling = tag.getBoolean(TAG_POLLING);
         for (int i = 0; i < SLOT_COUNT; i++) {
-            channels[i] = tag.getString(TAG_CHANNEL_PREFIX + i);
-            names[i] = tag.getString(TAG_NAME_PREFIX + i);
+            channels[i] = RTTYDeviceState.clean(tag.getString(TAG_CHANNEL_PREFIX + i));
+            names[i] = cleanName(tag.getString(TAG_NAME_PREFIX + i));
             previous[i] = tag.getString(TAG_PREVIOUS_PREFIX + i);
+            forceUpdate[i] = true;
         }
     }
 
@@ -114,13 +122,13 @@ public class RTTYReaderState {
             if (tag.contains(channelKey, Tag.TAG_STRING)) {
                 String value = RTTYDeviceState.clean(tag.getString(channelKey));
                 changed |= !channels[i].equals(value);
-                channels[i] = value;
+                setSlot(i, value, names[i]);
             }
             String nameKey = TAG_NAME_PREFIX + i;
             if (tag.contains(nameKey, Tag.TAG_STRING)) {
-                String value = RTTYDeviceState.clean(tag.getString(nameKey));
+                String value = cleanName(tag.getString(nameKey));
                 changed |= !names[i].equals(value);
-                names[i] = value;
+                setSlot(i, channels[i], value);
             }
         }
         return changed;
@@ -141,11 +149,18 @@ public class RTTYReaderState {
     public void readLegacyWire(FriendlyByteBuf buffer) {
         polling = buffer.readBoolean();
         for (int index = 0; index < SLOT_COUNT; index++) {
-            channels[index] = BufferUtil.readString(buffer);
+            channels[index] = RTTYDeviceState.clean(BufferUtil.readString(buffer));
         }
         for (int index = 0; index < SLOT_COUNT; index++) {
-            names[index] = BufferUtil.readString(buffer);
+            names[index] = cleanName(BufferUtil.readString(buffer));
         }
+    }
+
+    private static String cleanName(String name) {
+        if (name == null) {
+            return "";
+        }
+        return name.length() <= MAX_NAME_LENGTH ? name : name.substring(0, MAX_NAME_LENGTH);
     }
 
     private static boolean valid(int slot) {

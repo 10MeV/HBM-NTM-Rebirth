@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "L": {
+      "item": "hbm_ntm_rebirth:parts_legendary_tier2"
+    },
+    "I": {
+      "item": "hbm_ntm_rebirth:ink"
+    },
+    "P": {
+      "tag": "forge:paper"
+    },
+    "H": {
+      "item": "hbm_ntm_rebirth:heart_container"
+    },
+    "S": {
+      "tag": "forge:ingots/starmetal"
+    }
+  },
+  "pattern": [
+    "SHS",
+    "ILI",
+    "SPS"
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:card_qos"
+  },
+  "show_notification": true
+}

@@ -19,6 +19,10 @@ import java.util.Optional;
  * Runtime helpers for legacy anvil construction recipes.
  */
 public final class AnvilConstructionRecipeRuntime {
+    private static final RecipeSnapshot<List<AnvilConstructionRecipe>> ORDERED_ANVIL_CONSTRUCTION = RecipeSnapshot.ordered(
+            () -> ModRecipes.ANVIL_CONSTRUCTION.type().get(), Comparator.comparingInt(AnvilConstructionRecipe::sourceOrder)
+                    .thenComparing(recipe -> recipe.getId().toString()));
+
     private AnvilConstructionRecipeRuntime() {
     }
 
@@ -26,10 +30,7 @@ public final class AnvilConstructionRecipeRuntime {
         if (level == null) {
             return List.of();
         }
-        return level.getRecipeManager().getAllRecipesFor(ModRecipes.ANVIL_CONSTRUCTION.type().get()).stream()
-                .sorted(Comparator.comparingInt(AnvilConstructionRecipe::sourceOrder)
-                        .thenComparing(recipe -> recipe.getId().toString()))
-                .toList();
+        return ORDERED_ANVIL_CONSTRUCTION.get(level.getRecipeManager());
     }
 
     public static List<AnvilConstructionRecipe> recipesForTier(Level level, int tier) {

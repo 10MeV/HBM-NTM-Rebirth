@@ -78,9 +78,7 @@ public final class SilexRecipeRuntime {
 
     private static List<SilexRecipe> recipes(@Nullable RecipeManager recipeManager) {
         if (recipeManager != null) {
-            return recipeManager.getAllRecipesFor(ModRecipes.SILEX.type().get()).stream()
-                    .sorted(RECIPE_ORDER)
-                    .toList();
+            return ORDERED_SILEX.get(recipeManager);
         }
         return FALLBACK_RECIPES;
     }
@@ -215,6 +213,9 @@ public final class SilexRecipeRuntime {
                     recipe, true);
         }
     }
+
+    private static final RecipeSnapshot<List<SilexRecipe>> ORDERED_SILEX = RecipeSnapshot.ordered(
+            () -> ModRecipes.SILEX.type().get(), RECIPE_ORDER);
 
     private SilexRecipeRuntime() {
     }

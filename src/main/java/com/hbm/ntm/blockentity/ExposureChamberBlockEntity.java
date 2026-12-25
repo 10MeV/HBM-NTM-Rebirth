@@ -41,7 +41,7 @@ import net.minecraftforge.items.ItemStackHandler;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-public class ExposureChamberBlockEntity extends HbmEnergyBlockEntity implements com.hbm.ntm.energy.HbmEnergyReceiver, MenuProvider {
+public class ExposureChamberBlockEntity extends HbmEnergyBlockEntity implements com.hbm.ntm.energy.HbmEnergyReceiver, MenuProvider, com.hbm.ntm.api.tile.LegacyUpgradeInfoProvider {
     public static final int SLOT_PARTICLE = 0;
     public static final int SLOT_PARTICLE_CACHE = 1;
     public static final int SLOT_CONTAINER = 2;
@@ -90,8 +90,8 @@ public class ExposureChamberBlockEntity extends HbmEnergyBlockEntity implements 
             return isItemValid(slot, stack) ? super.insertItem(slot, stack, simulate) : stack;
         }
     };
-    private final LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> items);
-    private final LazyOptional<IItemHandler> externalItemHandler = LazyOptional.of(AccessibleItemHandler::new);
+    private LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> items);
+    private LazyOptional<IItemHandler> externalItemHandler = com.hbm.ntm.util.MachineItemCapability.create(AccessibleItemHandler::new);
 
     private int progress;
     private int processTime = PROCESS_TIME_BASE;
@@ -479,6 +479,13 @@ public class ExposureChamberBlockEntity extends HbmEnergyBlockEntity implements 
     }
 
     @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        itemHandler = LazyOptional.of(() -> items);
+        externalItemHandler = com.hbm.ntm.util.MachineItemCapability.create(AccessibleItemHandler::new);
+    }
+
+    @Override
     public void invalidateCaps() {
         super.invalidateCaps();
         itemHandler.invalidate();
@@ -551,5 +558,10 @@ public class ExposureChamberBlockEntity extends HbmEnergyBlockEntity implements 
                 default -> -1;
             };
         }
+    }
+
+    @Override
+    public java.util.Map<UpgradeType, Integer> getValidUpgrades() {
+        return VALID_UPGRADES;
     }
 }

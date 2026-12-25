@@ -5,12 +5,10 @@ import com.hbm.ntm.block.LegacyVisibleMultiblockMachineBlock;
 import com.hbm.ntm.blockentity.SolderingStationBlockEntity;
 import com.hbm.ntm.client.render.LegacyPoseRotations;
 import com.mojang.blaze3d.vertex.PoseStack;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
@@ -75,15 +73,8 @@ public class SolderingStationRenderer implements BlockEntityRenderer<SolderingSt
         LegacyPoseRotations.rotateYDegrees(poseStack, 90.0F);
         LegacyPoseRotations.rotateXDegrees(poseStack, -90.0F);
         poseStack.scale(1.5F, 1.5F, 1.5F);
-        Minecraft.getInstance().getItemRenderer().renderStatic(
-                stack,
-                ItemDisplayContext.FIXED,
-                packedLight,
-                OverlayTexture.NO_OVERLAY,
-                poseStack,
-                buffer,
-                blockEntity.getLevel(),
-                0);
+        LegacyDecoItemRenderer.renderFramedItem(stack, blockEntity.getLevel(), poseStack, buffer,
+                packedLight, OverlayTexture.NO_OVERLAY);
         poseStack.popPose();
     }
 }

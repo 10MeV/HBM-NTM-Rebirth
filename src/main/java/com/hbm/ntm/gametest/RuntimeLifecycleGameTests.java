@@ -525,27 +525,28 @@ public final class RuntimeLifecycleGameTests {
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "runtimeLifecycle")
     public static void rttyStateTruncatesEveryPersistedAndWireStringIngress(GameTestHelper helper) {
-        String overlong = "0123456789abcdef";
+        String expectedMapping = "0123456789abcdef0123456789abcdef";
+        String overlong = expectedMapping + "!";
         String expected = "0123456789abcde";
         RTTYDeviceState state = new RTTYDeviceState();
         state.setChannel(overlong);
         state.setMapping(3, overlong);
         assertEquals(expected, state.channel(), "setter truncates channel");
-        assertEquals(expected, state.mapping(3), "setter truncates mapping");
+        assertEquals(expectedMapping, state.mapping(3), "setter truncates mapping");
 
         CompoundTag saved = new CompoundTag();
         saved.putString("c", overlong);
         saved.putString("m3", overlong);
         state.load(saved);
         assertEquals(expected, state.channel(), "NBT load truncates channel");
-        assertEquals(expected, state.mapping(3), "NBT load truncates mapping");
+        assertEquals(expectedMapping, state.mapping(3), "NBT load truncates mapping");
 
         CompoundTag control = new CompoundTag();
         control.putString("c", overlong);
         control.putString("m3", overlong);
         state.applyControl(control);
         assertEquals(expected, state.channel(), "control tag truncates channel");
-        assertEquals(expected, state.mapping(3), "control tag truncates mapping");
+        assertEquals(expectedMapping, state.mapping(3), "control tag truncates mapping");
 
         FriendlyByteBuf wire = new FriendlyByteBuf(Unpooled.buffer());
         wire.writeBoolean(false);
@@ -556,7 +557,7 @@ public final class RuntimeLifecycleGameTests {
         }
         state.readLegacyWire(wire);
         assertEquals(expected, state.channel(), "legacy wire truncates channel");
-        assertEquals(expected, state.mapping(3), "legacy wire truncates mapping");
+        assertEquals(expectedMapping, state.mapping(3), "legacy wire truncates mapping");
         helper.succeed();
     }
 

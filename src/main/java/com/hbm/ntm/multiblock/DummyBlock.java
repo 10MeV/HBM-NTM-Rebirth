@@ -315,8 +315,22 @@ public class DummyBlock extends Block implements EntityBlock, DummyPart, IConvey
     }
 
     @Override
+    public boolean canConnectRedstone(BlockState state, BlockGetter level, BlockPos pos, @Nullable Direction side) {
+        if (side == null) return false;
+        MultiblockHelper.CoreLookup core = MultiblockHelper.findCore(level, pos);
+        if (core != null && core.state().getBlock() instanceof MultiblockCoreBlock.RedstonePorts ports) {
+            return ports.canConnectAt(core.state(), pos.subtract(core.pos()), side)
+                    && MultiblockHelper.isOperationalCoreLayoutComplete(level, core.pos());
+        }
+        return super.canConnectRedstone(state, level, pos, side);
+    }
+
+    @Override
     public int getSignal(BlockState state, BlockGetter level, BlockPos pos, Direction direction) {
         MultiblockHelper.CoreLookup core = operationalCore(level, pos);
+        if (core != null && core.state().getBlock() instanceof MultiblockCoreBlock.RedstonePorts ports) {
+            return ports.signalAt(core.state(), level, core.pos(), pos.subtract(core.pos()), direction);
+        }
         if (core == null || !core.state().isSignalSource()) {
             return 0;
         }

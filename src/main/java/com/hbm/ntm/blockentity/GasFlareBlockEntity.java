@@ -63,7 +63,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 public class GasFlareBlockEntity extends HbmEnergyAndFluidBlockEntity
-        implements com.hbm.ntm.energy.HbmEnergyProvider, HbmStandardFluidReceiver, HbmLegacyButtonReceiver, MenuProvider {
+        implements com.hbm.ntm.energy.HbmEnergyProvider, HbmStandardFluidReceiver, HbmLegacyButtonReceiver, MenuProvider, com.hbm.ntm.api.tile.LegacyUpgradeInfoProvider {
     private static final int FLOOR_COUNT = 2 * 2;
     public static final int SLOT_ENERGY_OUTPUT = 0;
     public static final int SLOT_FLUID_INPUT = 1;
@@ -116,9 +116,8 @@ public class GasFlareBlockEntity extends HbmEnergyAndFluidBlockEntity
             return isItemValid(slot, stack) ? super.insertItem(slot, stack, simulate) : stack;
         }
     };
-    private final LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> items);
-    private final LazyOptional<IItemHandler> externalItemHandler =
-            LazyOptional.of(() -> new EmptyExternalItemHandler(items));
+    private LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> items);
+    private LazyOptional<IItemHandler> externalItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new EmptyExternalItemHandler(items));
 
     private boolean on;
     private boolean burn;
@@ -634,6 +633,13 @@ public class GasFlareBlockEntity extends HbmEnergyAndFluidBlockEntity
     }
 
     @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        itemHandler = LazyOptional.of(() -> items);
+        externalItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new EmptyExternalItemHandler(items));
+    }
+
+    @Override
     public void invalidateCaps() {
         super.invalidateCaps();
         itemHandler.invalidate();
@@ -705,5 +711,10 @@ public class GasFlareBlockEntity extends HbmEnergyAndFluidBlockEntity
         public boolean isItemValid(int slot, ItemStack stack) {
             return false;
         }
+    }
+
+    @Override
+    public java.util.Map<UpgradeType, Integer> getValidUpgrades() {
+        return VALID_UPGRADES;
     }
 }

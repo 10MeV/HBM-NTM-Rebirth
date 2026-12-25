@@ -1,0 +1,114 @@
+{
+  "title": "cannery.black_hole_compressor",
+  "icon": {"id": "hbm_ntm_rebirth:machine_black_hole_compressor", "count": 1, "meta": 0},
+  "triggers": [{"id": "hbm_ntm_rebirth:machine_black_hole_compressor", "count": 1, "meta": 0}],
+  "see_also": [],
+  "world": [7, 5, 7],
+  "reference_size": [400, 270],
+  "scenes": [
+    [
+      {"kind": "zoom", "args": [2.65, 0]},
+      {"kind": "offset", "args": [0, 0.51, 0, 0]},
+      {"kind": "rotate", "args": [45, 30, 0]},
+      {"kind": "create", "args": [0, {"renderer": "black_hole_compressor", "data": {"x": 0, "y": 0, "z": 0}}]},
+      {"kind": "create", "args": [1, {
+        "renderer": "panel", "highlight": [5.1, 0.1, 0, 5.9, 0.9, 0], "orientation": "RIGHT", "wrap": 80,
+        "colors": [-21846, -1351070, -5755334, -15065310],
+        "lines": [[{"translate": "cannery.black_hole_compressor.red"}]]
+      }]},
+      {"kind": "create", "args": [2, {
+        "renderer": "panel", "highlight": [1.1, 0.1, 0, 1.9, 0.9, 0], "orientation": "LEFT", "wrap": 80,
+        "colors": [-4262522, -10898864, -14323657, -15065310],
+        "lines": [[{"translate": "cannery.black_hole_compressor.green"}]]
+      }]},
+      {"kind": "wait", "args": [76]},
+      {"kind": "remove", "args": [1]},
+      {"kind": "remove", "args": [2]},
+      {"kind": "zoom", "args": [1.21, 14]},
+      {"kind": "wait", "args": [2]}
+    ],
+    [
+      {"kind": "create", "args": [1, {
+        "renderer": "panel", "highlight": [5.1, 0.1, 0, 5.9, 0.9, 0], "orientation": "BOTTOM", "wrap": 111,
+        "colors": [-21846, -1351070, -5755334, -15065310],
+        "lines": [[{"translate": "cannery.black_hole_compressor.pulse"}], [{"id": "minecraft:redstone", "count": 1, "meta": 0}]]
+      }]},
+      {"kind": "create", "args": [2, {
+        "renderer": "panel", "highlight": [1.1, 0.1, 0, 1.9, 0.9, 0], "orientation": "BOTTOM", "wrap": 111,
+        "colors": [-4262522, -10898864, -14323657, -15065310],
+        "lines": [[{"translate": "cannery.black_hole_compressor.restart"}], [{"id": "minecraft:lever", "count": 1, "meta": 0}]]
+      }]},
+      {"kind": "wait", "args": [136]},
+      {"kind": "remove", "args": [1]},
+      {"kind": "remove", "args": [2]},
+      {"kind": "zoom", "args": [-1.21, 14]},
+      {"kind": "rotate", "args": [-90, 0, 24]},
+      {"kind": "wait", "args": [2]}
+    ],
+    [
+      {"kind": "create", "args": [1, {
+        "renderer": "panel", "highlight": [0, 0.03, 2.03, 0, 0.97, 2.97], "orientation": "RIGHT", "wrap": 87,
+        "colors": [-144760, -2786225, -5553629, -15065310],
+        "lines": [[{"translate": "cannery.black_hole_compressor.right"}], [{"translate": "cannery.black_hole_compressor.third"}], [{"id": "hbm_ntm_rebirth:red_cable", "count": 1, "meta": 0}, {"id": "minecraft:iron_block", "count": 1, "meta": 0}, {"id": "hbm_ntm_rebirth:electron_degenerate_matter", "count": 1, "meta": 0}]]
+      }]},
+      {"kind": "create", "args": [2, {
+        "renderer": "panel", "highlight": [0, 0.03, 4.03, 0, 0.97, 4.97], "orientation": "LEFT", "wrap": 87,
+        "colors": [-144760, -2786225, -5553629, -15065310],
+        "lines": [[{"translate": "cannery.black_hole_compressor.right"}], [{"translate": "cannery.black_hole_compressor.fifth"}], [{"id": "hbm_ntm_rebirth:red_cable", "count": 1, "meta": 0}, {"id": "minecraft:iron_block", "count": 1, "meta": 0}, {"id": "hbm_ntm_rebirth:electron_degenerate_matter", "count": 1, "meta": 0}]]
+      }]},
+      {"kind": "wait", "args": [90]},
+      {"kind": "remove", "args": [1]},
+      {"kind": "remove", "args": [2]},
+      {"kind": "zoom", "args": [0.53, 9]},
+      {"kind": "wait", "args": [2]}
+    ],
+    [
+      {"kind": "create", "args": [1, {
+        "renderer": "panel", "highlight": [0, 0.03, 2.03, 0, 0.97, 2.97], "orientation": "RIGHT", "wrap": 98,
+        "colors": [-144760, -2786225, -5553629, -15065310],
+        "lines": [[{"translate": "cannery.black_hole_compressor.shared"}], [{"id": "hbm_ntm_rebirth:red_cable", "count": 1, "meta": 0}, {"id": "minecraft:copper_block", "count": 1, "meta": 0}, {"id": "hbm_ntm_rebirth:particle_digamma", "count": 1, "meta": 0}, {"id": "hbm_ntm_rebirth:electron_degenerate_matter", "count": 1, "meta": 0}]]
+      }]},
+      {"kind": "wait", "args": [116]},
+      {"kind": "remove", "args": [1]},
+      {"kind": "zoom", "args": [-0.53, 9]},
+      {"kind": "rotate", "args": [-90, 0, 24]},
+      {"kind": "wait", "args": [2]}
+    ],
+    [
+      {"kind": "create", "args": [1, {
+        "renderer": "panel", "anchor": [2.5, 0.5, 7], "orientation": "RIGHT", "wrap": 115,
+        "colors": [-5907969, -12997377, -15045465, -15065310],
+        "lines": [[{"translate": "cannery.black_hole_compressor.radio"}], [{"id": "hbm_ntm_rebirth:radio_torch_reader", "count": 1, "meta": 0}, {"id": "hbm_ntm_rebirth:radio_torch_controller", "count": 1, "meta": 0}]]
+      }]},
+      {"kind": "wait", "args": [125]},
+      {"kind": "remove", "args": [1]},
+      {"kind": "rotate", "args": [-90, 0, 24]},
+      {"kind": "wait", "args": [2]}
+    ],
+    [
+      {"kind": "create", "args": [1, {
+        "renderer": "panel", "highlight": [7, 0.03, 2.03, 7, 0.97, 2.97], "orientation": "LEFT", "wrap": 87,
+        "colors": [-144760, -2786225, -5553629, -15065310],
+        "lines": [[{"translate": "cannery.black_hole_compressor.left"}], [{"translate": "cannery.black_hole_compressor.third"}], [{"id": "hbm_ntm_rebirth:red_cable", "count": 1, "meta": 0}, {"id": "minecraft:iron_block", "count": 1, "meta": 0}, {"id": "hbm_ntm_rebirth:electron_degenerate_matter", "count": 1, "meta": 0}]]
+      }]},
+      {"kind": "create", "args": [2, {
+        "renderer": "panel", "highlight": [7, 0.03, 4.03, 7, 0.97, 4.97], "orientation": "RIGHT", "wrap": 87,
+        "colors": [-144760, -2786225, -5553629, -15065310],
+        "lines": [[{"translate": "cannery.black_hole_compressor.left"}], [{"translate": "cannery.black_hole_compressor.fifth"}], [{"id": "hbm_ntm_rebirth:red_cable", "count": 1, "meta": 0}, {"id": "minecraft:iron_block", "count": 1, "meta": 0}, {"id": "hbm_ntm_rebirth:electron_degenerate_matter", "count": 1, "meta": 0}]]
+      }]},
+      {"kind": "wait", "args": [76]},
+      {"kind": "remove", "args": [1]},
+      {"kind": "remove", "args": [2]},
+      {"kind": "zoom", "args": [0.53, 9]},
+      {"kind": "wait", "args": [2]}
+    ],
+    [
+      {"kind": "create", "args": [1, {
+        "renderer": "panel", "highlight": [7, 0.03, 2.03, 7, 0.97, 2.97], "orientation": "LEFT", "wrap": 98,
+        "colors": [-144760, -2786225, -5553629, -15065310],
+        "lines": [[{"translate": "cannery.black_hole_compressor.unlock"}], [{"translate": "cannery.black_hole_compressor.protect"}], [{"id": "hbm_ntm_rebirth:screwdriver", "count": 1, "meta": 0}]]
+      }]},
+      {"kind": "wait", "args": [168]}
+    ]
+  ]
+}

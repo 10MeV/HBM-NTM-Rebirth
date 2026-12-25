@@ -88,6 +88,7 @@ public class RBMKPanelScreen extends AbstractContainerScreen<RBMKPanelMenu> {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        RadioTooltips.beginFrame(this);
         if (panelType != RBMKPanelPlanner.PanelType.TERMINAL) {
             renderBackground(graphics);
         }
@@ -96,6 +97,79 @@ public class RBMKPanelScreen extends AbstractContainerScreen<RBMKPanelMenu> {
             renderTerminalHelp(graphics);
         }
         renderTooltip(graphics, mouseX, mouseY);
+        renderPanelTooltips(graphics, mouseX, mouseY);
+    }
+
+    private void renderPanelTooltips(GuiGraphics graphics, int mouseX, int mouseY) {
+        if (panelType == RBMKPanelPlanner.PanelType.TERMINAL) {
+            renderTerminalTooltips(graphics, mouseX, mouseY);
+            return;
+        }
+        RBMKPanelScreenPlanner.SaveButtonPlan save = RBMKPanelScreenPlanner.saveButton(panelType);
+        if (save.present() && hovering(mouseX, mouseY, save.x(), save.y(), save.width(), save.height())) {
+            RadioTooltips.show(graphics, font, mouseX, mouseY, RadioTooltips.text("panel.save"));
+            return;
+        }
+        for (RBMKPanelScreenPlanner.TogglePlan plan : RBMKPanelScreenPlanner.toggles(panelType)) {
+            if (!hovering(mouseX, mouseY, plan.x(), plan.y(), plan.width(), plan.height())) continue;
+            boolean enabled = (masks.getOrDefault(plan.maskKey(), 0) & (1 << plan.unit())) != 0;
+            String description = switch (plan.maskKey()) {
+                case "polling" -> panelType == RBMKPanelPlanner.PanelType.KEYPAD ? "polling.keypad"
+                        : panelType == RBMKPanelPlanner.PanelType.LEVER ? "polling.lever" : "polling.receive";
+                default -> plan.maskKey();
+            };
+            RadioTooltips.show(graphics, font, mouseX, mouseY,
+                    RadioTooltips.text("panel.unit", plan.unit() + 1),
+                    RadioTooltips.text("panel." + description),
+                    RadioTooltips.text(enabled ? "panel.enabled" : "panel.disabled"),
+                    RadioTooltips.text("panel.saveRequired"));
+            return;
+        }
+        for (RBMKPanelScreenPlanner.TextFieldPlan plan : RBMKPanelScreenPlanner.textFields(panelType)) {
+            // Include the original recessed border, so the tooltip also explains its icon.
+            if (!hovering(mouseX, mouseY, plan.x() - 4, plan.y() - 4, plan.width() + 8, plan.height() + 4)) continue;
+            String description = switch (plan.name()) {
+                case "rtty" -> sendsSignals() ? "channel.send" : "channel.receive";
+                case "min", "max" -> switch (panelType) {
+                    case GRAPH -> "graph." + plan.name();
+                    case INDICATOR -> "indicator." + plan.name();
+                    default -> "gauge." + plan.name();
+                };
+                default -> plan.name();
+            };
+            EditBox box = fields.get(plan.packetKey());
+            String value = box == null ? "" : box.getValue();
+            RadioTooltips.show(graphics, font, mouseX, mouseY,
+                    RadioTooltips.text("panel.unit", plan.unit() + 1),
+                    RadioTooltips.text("panel." + description),
+                    RadioTooltips.text("panel.value", value.isEmpty() ? RadioTooltips.text("panel.empty") : value),
+                    RadioTooltips.text("panel.limit", plan.maxLength()),
+                    RadioTooltips.text("panel.saveRequired"));
+            return;
+        }
+    }
+
+    private void renderTerminalTooltips(GuiGraphics graphics, int mouseX, int mouseY) {
+        var help = RBMKPanelScreenPlanner.terminalScreenPlan(false).helpLines();
+        String[] keys = {"exit", "channel", "send", "start", "stop", "clear"};
+        for (int i = 0; i < help.size(); i++) {
+            var line = help.get(i);
+            Component label = com.hbm.ntm.neutron.RBMKTerminalText.help(line.text());
+            if (!LegacyGuiElements.isMouseOver(mouseX, mouseY, line.x() / 2, line.y() / 2,
+                    (font.width(label) + 1) / 2, (font.lineHeight + 1) / 2)) continue;
+            RadioTooltips.show(graphics, font, mouseX, mouseY,
+                    label, RadioTooltips.text("panel.terminal." + keys[i]),
+                    RadioTooltips.text("panel.terminal.input", RBMKPanelScreenPlanner.TERMINAL_LINE_MAX_LENGTH));
+            return;
+        }
+    }
+
+    private boolean sendsSignals() {
+        return panelType == RBMKPanelPlanner.PanelType.KEYPAD || panelType == RBMKPanelPlanner.PanelType.LEVER;
+    }
+
+    private boolean hovering(int mouseX, int mouseY, int x, int y, int width, int height) {
+        return LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, x, y, width, height);
     }
 
     @Override

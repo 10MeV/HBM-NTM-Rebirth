@@ -263,6 +263,7 @@ public class LegacyVisibleMachineItemRenderer extends BlockEntityWithoutLevelRen
                 || blockItem.getBlock() instanceof ParticleAcceleratorBlock
                 || blockItem.getBlock() instanceof CargoElevatorBlock
                 || blockItem.getBlock() instanceof ChargerBlock
+                || blockItem.getBlock() instanceof com.hbm.ntm.block.NetworkControlBlock
                 || blockItem.getBlock() instanceof CraneSplitterBlock
                 || blockItem.getBlock() instanceof com.hbm.ntm.block.GenericDoorBlock
                 || blockItem.getBlock() instanceof com.hbm.ntm.block.BlastDoorBlock
@@ -391,6 +392,8 @@ public class LegacyVisibleMachineItemRenderer extends BlockEntityWithoutLevelRen
         } else if (blockItem.getBlock() instanceof RadioboxBlock || blockItem.getBlock() instanceof RadioReceiverBlock) {
             RadioDecoRenderer.renderItem(itemState(blockItem.getBlock().defaultBlockState()), displayContext, poseStack,
                     buffer, packedLight, packedOverlay);
+        } else if (blockItem.getBlock() instanceof com.hbm.ntm.block.NetworkControlBlock block) {
+            NetworkSeparatorRenderer.renderItem(block.isPump(), displayContext, poseStack, buffer, packedLight, packedOverlay);
         } else if (blockItem.getBlock() instanceof RefuelerBlock block) {
             RefuelerRenderer.renderItem(itemState(block.defaultBlockState()), displayContext, poseStack, buffer,
                     packedLight, packedOverlay);
@@ -1677,6 +1680,7 @@ public class LegacyVisibleMachineItemRenderer extends BlockEntityWithoutLevelRen
         String texture = torch instanceof RadioTorchReceiverBlock ? "rtty_rec_off"
                 : torch instanceof RadioTorchLogicBlock ? "rtty_logic_off"
                 : torch instanceof RadioTorchReaderBlock ? "rtty_reader"
+                : torch instanceof com.hbm.ntm.block.RadioTorchRelayBlock ? "rtty_relay"
                 : torch instanceof RadioTorchCounterBlock ? "rtty_counter"
                 : torch instanceof RadioTorchControllerBlock ? "rtty_controller"
                 : "rtty_sender_off";

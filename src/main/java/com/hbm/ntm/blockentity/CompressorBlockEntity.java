@@ -26,7 +26,6 @@ import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.registry.ModBlocks;
 import com.hbm.ntm.sound.LegacySoundPlayer;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
-import com.hbm.ntm.util.HbmMathUtil;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -108,7 +107,7 @@ public class CompressorBlockEntity extends HbmEnergyAndFluidBlockEntity
             return isItemValid(slot, stack) ? super.insertItem(slot, stack, simulate) : stack;
         }
     };
-    private final LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> items);
+    private LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> items);
 
     private int progress;
     private int processTime = 100;
@@ -534,6 +533,7 @@ public class CompressorBlockEntity extends HbmEnergyAndFluidBlockEntity
 
     @Override
     public void provideInfo(UpgradeType type, int level, List<Component> info, boolean extendedInfo) {
+        if (!canProvideInfo(type, level, extendedInfo)) return;
         info.add(Component.literal(">>> ")
                 .append(Component.translatable(getBlockState().getBlock().getDescriptionId()))
                 .append(" <<<")
@@ -551,8 +551,11 @@ public class CompressorBlockEntity extends HbmEnergyAndFluidBlockEntity
             }
             case POWER -> info.add(Component.translatableWithFallback(KEY_CONSUMPTION, "Consumption %s",
                     "-" + (100 - 100 / (level + 1)) + "%").withStyle(ChatFormatting.GREEN));
-            case OVERDRIVE -> info.add(Component.translatable("text.hbm_ntm_rebirth.f91711645937")
-                    .withStyle(HbmMathUtil.getBlink() ? ChatFormatting.RED : ChatFormatting.DARK_GRAY));
+            case OVERDRIVE -> {
+                info.add(Component.translatable(KEY_SPEED, "x" + (level + 1)).withStyle(ChatFormatting.GREEN));
+                info.add(Component.translatable(KEY_CONSUMPTION, "x" + (level * 2 + 1))
+                        .withStyle(ChatFormatting.RED));
+            }
             default -> {
             }
         }
@@ -657,6 +660,12 @@ public class CompressorBlockEntity extends HbmEnergyAndFluidBlockEntity
     @Override
     public ClientboundBlockEntityDataPacket getUpdatePacket() {
         return ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        itemHandler = LazyOptional.of(() -> items);
     }
 
     @Override

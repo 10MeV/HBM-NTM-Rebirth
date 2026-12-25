@@ -64,6 +64,13 @@ public final class JarActorRenderer {
         try {
             double x = actor.number("x"), y = actor.number("y"), z = actor.number("z");
             float interp = timeline.interpolation();
+            if (actor.renderer.equals("black_hole_compressor")) {
+                // The static scene starts at the north-west corner of the 7 x 5 x 7 housing.
+                pose.translate(x, y, z);
+                ObjAnimatedScenes.get(ObjAnimatedScenes.BLACK_HOLE_COMPRESSOR_STATIC)
+                        .render(0, pose, buffer, LIGHT, OVERLAY);
+                return;
+            }
             if (actor.renderer.equals("semiconductor")) {
                 // North-facing scene origins are block corners, before the legacy half-block pivot.
                 pose.translate(x, y, z);

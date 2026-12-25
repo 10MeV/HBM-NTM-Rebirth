@@ -27,10 +27,11 @@ public class HbmBlockTagsProvider extends BlockTagsProvider {
         addSourceHarvestMaterialTags();
         // User-supplied modern machines retain their published tool requirements;
         // these are separate from the audited legacy harvest-tier list below.
-        Block[] semiconductorMachines = {ModBlocks.SILICON_CRYSTAL_GROWER.get(), ModBlocks.WAFER_SAW.get(),
+        Block[] modernMachines = {ModBlocks.BLACK_HOLE_COMPRESSOR.get(),
+                ModBlocks.SILICON_CRYSTAL_GROWER.get(), ModBlocks.WAFER_SAW.get(),
                 ModBlocks.WAFER_DICER.get(), ModBlocks.ULTRAPURE_WATER_MACHINE.get()};
-        tag(BlockTags.MINEABLE_WITH_PICKAXE).add(semiconductorMachines);
-        tag(BlockTags.NEEDS_IRON_TOOL).add(semiconductorMachines);
+        tag(BlockTags.MINEABLE_WITH_PICKAXE).add(modernMachines);
+        tag(BlockTags.NEEDS_IRON_TOOL).add(modernMachines);
         // Vanilla pickaxe recursively includes #rails; source wooden rail declares only axe.
         tag(BlockTags.MINEABLE_WITH_PICKAXE).remove(ModBlocks.RAIL_WOOD.get());
         tag(BlockTags.RAILS).add(ModBlocks.RAIL_WOOD.get(), ModBlocks.RAIL_NARROW.get(),
@@ -165,7 +166,7 @@ public class HbmBlockTagsProvider extends BlockTagsProvider {
                 "block_aluminium", "block_australium", "block_bakelite", "block_beryllium", "block_bismuth",
                 "block_boron", "block_cadmium", "block_cap_fritz", "block_cap_korl", "block_cap_nuka",
                 "block_cap_quantum", "block_cap_rad", "block_cap_sparkle", "block_cdalloy", "block_cobalt",
-                "block_coke", "block_coltan", "block_combine_steel", "block_copper", "block_corium",
+                "block_coke", "block_coltan", "block_combine_steel", "block_corium",
                 "block_corium_cobble", "block_desh", "block_dineutronium", "block_dura_steel", "block_electrical_scrap",
                 "block_euphemium", "block_euphemium_cluster", "block_fluorite", "block_graphite", "block_lanthanium",
                 "block_lead", "block_lithium", "block_magnetized_tungsten", "block_meteor", "block_meteor_broken",
@@ -184,7 +185,7 @@ public class HbmBlockTagsProvider extends BlockTagsProvider {
                 "brick_concrete_mossy", "brick_concrete_mossy_stairs", "brick_concrete_stairs", "brick_double_slab", "brick_ducrete",
                 "brick_ducrete_stairs", "brick_fire", "brick_fire_stairs", "brick_light", "brick_light_stairs",
                 "brick_obsidian", "brick_obsidian_stairs", "brick_slab", "broadcaster_pc", "cable_detector",
-                "cable_diode", "cable_switch", "capacitor_bus", "capacitor_copper", "capacitor_gold",
+                "cable_diode", "network_separator", "flow_control_pump", "cable_switch", "capacitor_bus", "capacitor_copper", "capacitor_gold",
                 "capacitor_niobium", "capacitor_schrabidate", "capacitor_tantalium", "cargo_door", "cargo_elevator",
                 "chain", "charger", "chimney_brick", "chimney_industrial", "cluster_aluminium",
                 "cluster_copper", "cluster_depth_iron", "cluster_depth_titanium", "cluster_depth_tungsten", "cluster_iron",
@@ -269,7 +270,7 @@ public class HbmBlockTagsProvider extends BlockTagsProvider {
                 "ore_titanium", "ore_tungsten", "ore_uranium", "ore_uranium_scorched", "ore_volcano",
                 "pa_beamline", "pa_detector", "pa_dipole", "pa_quadrupole", "pa_rfc",
                 "pa_source", "part_emitter", "pedestal", "pile_block", "pile_brick",
-                "pile_device", "pink_barrel", "pipe_anchor", "piston_inserter", "platemetal",
+                "pile_device", "pink_barrel", "pipe_anchor", "pipe_anchor_pneumatic", "platemetal",
                 "pneumatic_storage_access", "pneumatic_storage_clutter", "pneumatic_storage_exporter", "pneumatic_storage_importer", "pneumatic_storage_mono",
                 "pneumatic_tube", "pneumatic_tube_paintable", "pole_satellite_receiver", "pole_top", "press_preheater",
                 "pribris", "pribris_burning", "pribris_digamma", "pribris_radiating", "pump_electric",

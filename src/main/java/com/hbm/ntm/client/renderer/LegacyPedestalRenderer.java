@@ -8,11 +8,8 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.BlockItem;
-import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 
@@ -47,7 +44,7 @@ public class LegacyPedestalRenderer implements BlockEntityRenderer<LegacyPedesta
         poseStack.translate(0.5D, 1.0D, 0.5D);
         poseStack.scale(1.5F, 1.5F, 1.5F);
 
-        if (isLegacy3dBlockItem(stack)) {
+        if (LegacyDecoItemRenderer.isThreeDimensionalBlock(stack, blockEntity.getLevel())) {
             poseStack.translate(0.0D, bob + 0.0625D, 0.0D);
         } else {
             poseStack.translate(0.0D, 0.125D + bob, 0.0D);
@@ -57,24 +54,9 @@ public class LegacyPedestalRenderer implements BlockEntityRenderer<LegacyPedesta
             }
         }
 
-        Minecraft.getInstance().getItemRenderer().renderStatic(
-                stack,
-                ItemDisplayContext.FIXED,
-                packedLight,
-                OverlayTexture.NO_OVERLAY,
-                poseStack,
-                buffer,
-                blockEntity.getLevel(),
-                0);
+        LegacyDecoItemRenderer.renderFramedEntityItem(stack, blockEntity.getLevel(), poseStack, buffer,
+                packedLight, OverlayTexture.NO_OVERLAY);
         poseStack.popPose();
     }
 
-    private static boolean isLegacy3dBlockItem(ItemStack stack) {
-        if (!(stack.getItem() instanceof BlockItem blockItem)) {
-            return false;
-        }
-        Minecraft minecraft = Minecraft.getInstance();
-        BakedModel model = minecraft.getBlockRenderer().getBlockModel(blockItem.getBlock().defaultBlockState());
-        return model.isGui3d();
-    }
 }

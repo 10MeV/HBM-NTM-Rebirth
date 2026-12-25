@@ -1,5 +1,6 @@
 package com.hbm.ntm.api.redstoneoverradio;
 
+import com.hbm.ntm.config.ServerConfig;
 import com.hbm.ntm.util.NoteBuilder;
 import com.hbm.ntm.util.NoteBuilder.Instrument;
 import com.hbm.ntm.util.NoteBuilder.Note;
@@ -43,7 +44,12 @@ public final class RTTYSystem {
         if (level == null || channelName == null || channelName.isEmpty()) {
             return null;
         }
-        return BROADCAST.get(new ChannelKey(level.dimension(), channelName));
+        RTTYChannel channel = BROADCAST.get(new ChannelKey(level.dimension(), channelName));
+        if (channel != null && channel.timeStamp() >= level.getGameTime() - 1
+                && ServerConfig.rorAllowPing() && "ping".equalsIgnoreCase(channel.signalString())) {
+            broadcast(level, channelName, "pong");
+        }
+        return channel;
     }
 
     public static void updateBroadcastQueue(MinecraftServer server) {

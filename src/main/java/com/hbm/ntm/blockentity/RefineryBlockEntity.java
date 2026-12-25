@@ -124,8 +124,8 @@ public class RefineryBlockEntity extends HbmEnergyAndFluidBlockEntity
             return isItemValid(slot, stack) ? super.insertItem(slot, stack, simulate) : stack;
         }
     };
-    private final LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> items);
-    private final LazyOptional<IItemHandler> externalItemHandler = LazyOptional.of(() -> new RefineryExternalItemHandler(items));
+    private LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> items);
+    private LazyOptional<IItemHandler> externalItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new RefineryExternalItemHandler(items));
 
     public RefineryBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.REFINERY.get(), pos, state, new HbmEnergyStorage(1_000L, 1_000L, 0L),
@@ -445,6 +445,13 @@ public class RefineryBlockEntity extends HbmEnergyAndFluidBlockEntity
             return side == null ? itemHandler.cast() : externalItemHandler.cast();
         }
         return super.getCapability(capability, side);
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        itemHandler = LazyOptional.of(() -> items);
+        externalItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new RefineryExternalItemHandler(items));
     }
 
     @Override

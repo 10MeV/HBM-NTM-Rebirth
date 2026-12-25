@@ -1,0 +1,36 @@
+{
+  "type": "hbm_ntm_rebirth:assembly_machine",
+  "internal_name": "ass.anvil.heater_oven",
+  "duration": 200,
+  "power": 100,
+  "input_items": [
+    {
+      "ingredient": {
+        "tag": "forge:ingots/firebrick"
+      },
+      "count": 16
+    },
+    {
+      "ingredient": {
+        "tag": "forge:plates/steel"
+      },
+      "count": 4,
+      "legacy_ore": "plateSteel"
+    },
+    {
+      "ingredient": {
+        "tag": "forge:ingots/copper"
+      },
+      "count": 8,
+      "legacy_ore": "ingotCopper"
+    }
+  ],
+  "input_fluids": [],
+  "output_items": [
+    {
+      "item": "hbm_ntm_rebirth:heater_oven"
+    }
+  ],
+  "output_fluids": [],
+  "pools": []
+}

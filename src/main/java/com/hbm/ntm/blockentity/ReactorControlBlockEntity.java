@@ -65,7 +65,7 @@ public class ReactorControlBlockEntity extends BlockEntity
             return isItemValid(slot, stack) ? super.insertItem(slot, stack, simulate) : stack;
         }
     };
-    private final LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> items);
+    private LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> items);
 
     private boolean linked;
     private int flux;
@@ -375,6 +375,12 @@ public class ReactorControlBlockEntity extends BlockEntity
     @Override
     public AbstractContainerMenu createMenu(int containerId, Inventory inventory, Player player) {
         return new ReactorControlMenu(containerId, inventory, this);
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        itemHandler = LazyOptional.of(() -> items);
     }
 
     @Override

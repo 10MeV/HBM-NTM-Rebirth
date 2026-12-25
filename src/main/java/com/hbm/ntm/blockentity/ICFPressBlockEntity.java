@@ -90,12 +90,10 @@ public class ICFPressBlockEntity extends HbmFluidNetworkBlockEntity
             if (!isRemoved()) super.setStackInSlot(slot, stack);
         }
     };
-    private final LazyOptional<IItemHandler> topBottomItemHandler =
-            LazyOptional.of(() -> new AccessibleItemHandler(TOP_BOTTOM_SLOTS));
-    private final LazyOptional<IItemHandler> sideItemHandler =
-            LazyOptional.of(() -> new AccessibleItemHandler(SIDE_SLOTS));
+    private LazyOptional<IItemHandler> topBottomItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new AccessibleItemHandler(TOP_BOTTOM_SLOTS));
+    private LazyOptional<IItemHandler> sideItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new AccessibleItemHandler(SIDE_SLOTS));
     // The null side is the existing eight-slot internal bridge, including the two identifier slots.
-    private final LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> items);
+    private LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> items);
     private int muon;
 
     public ICFPressBlockEntity(BlockPos pos, BlockState state) {
@@ -269,6 +267,14 @@ public class ICFPressBlockEntity extends HbmFluidNetworkBlockEntity
             tritiumTank.readFromNbt(tag, "t1");
         }
         muon = tag.getByte("muon");
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        topBottomItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new AccessibleItemHandler(TOP_BOTTOM_SLOTS));
+        sideItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new AccessibleItemHandler(SIDE_SLOTS));
+        internalItemHandler = LazyOptional.of(() -> items);
     }
 
     @Override

@@ -19,6 +19,7 @@ import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
@@ -28,6 +29,7 @@ import org.joml.Matrix4f;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
@@ -46,6 +48,8 @@ public final class HbmBlackHoleEffects {
     private static final RenderLevelStageEvent.Stage RENDER_STAGE = RenderLevelStageEvent.Stage.AFTER_LEVEL;
     private static final List<BlackHole> ACTIVE = new ArrayList<>();
     private static final Map<Integer, TrackedBlackHole> TRACKED = new ConcurrentHashMap<>();
+    // BER submissions last for this world frame only. They cannot outlive a removed/replaced machine.
+    private static final Map<BlockEntity, FrameBlackHole> FRAME_MACHINES = new LinkedHashMap<>();
     private static final List<RenderJob> RENDER_JOBS = new ArrayList<>();
     private static final Matrix4f WORLD_VIEW_MATRIX = new Matrix4f();
 
@@ -115,11 +119,18 @@ public final class HbmBlackHoleEffects {
         TRACKED.remove(key);
     }
 
+    /** Main-world BER only; inventory, previews and shadow passes must not submit here. */
+    public static void submitMachineBlackHole(BlockEntity owner, double x, double y, double z, BlackHoleSpec spec) {
+        if (owner == null || spec == null || spec.scale <= 0.0F || spec.intensity <= 0.0F) return;
+        FRAME_MACHINES.put(owner, new FrameBlackHole(x, y, z, spec));
+    }
+
     public static boolean isRenderStage(RenderLevelStageEvent.Stage stage) {
         return stage == RENDER_STAGE;
     }
 
     public static void tick() {
+        FRAME_MACHINES.clear();
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.level == null) {
             clearAll();
@@ -144,13 +155,15 @@ public final class HbmBlackHoleEffects {
     }
 
     public static void render(RenderLevelStageEvent event) {
-        if ((ACTIVE.isEmpty() && TRACKED.isEmpty()) || blackHoleShader == null
-                || event.getStage() != RENDER_STAGE) {
+        if (event.getStage() != RENDER_STAGE) return;
+        if ((ACTIVE.isEmpty() && TRACKED.isEmpty() && FRAME_MACHINES.isEmpty()) || blackHoleShader == null) {
+            FRAME_MACHINES.clear();
             return;
         }
 
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.level == null || minecraft.player == null) {
+            FRAME_MACHINES.clear();
             return;
         }
 
@@ -214,6 +227,17 @@ public final class HbmBlackHoleEffects {
                 addRenderJob(count++, blackHole.x, blackHole.y, blackHole.z, blackHole.spec, alpha, cameraPos);
             }
         }
+        var level = Minecraft.getInstance().level;
+        for (var entry : FRAME_MACHINES.entrySet()) {
+            BlockEntity owner = entry.getKey();
+            FrameBlackHole hole = entry.getValue();
+            if (level != null && owner.getLevel() == level && !owner.isRemoved()
+                    && level.getBlockEntity(owner.getBlockPos()) == owner
+                    && owner.getBlockPos().distToCenterSqr(cameraPos) < 262144.0D) {
+                addRenderJob(count++, hole.x, hole.y, hole.z, hole.spec, 1.0F, cameraPos);
+            }
+        }
+        FRAME_MACHINES.clear();
         return count;
     }
 
@@ -258,6 +282,7 @@ public final class HbmBlackHoleEffects {
     public static void clearAll() {
         ACTIVE.clear();
         TRACKED.clear();
+        FRAME_MACHINES.clear();
     }
 
     private static void ensureSceneCopy(RenderTarget mainTarget) {
@@ -704,6 +729,8 @@ public final class HbmBlackHoleEffects {
             return fadeIn * fadeOut * fadeOut;
         }
     }
+
+    private record FrameBlackHole(double x, double y, double z, BlackHoleSpec spec) { }
 
     private static final class TrackedBlackHole {
         private double x;

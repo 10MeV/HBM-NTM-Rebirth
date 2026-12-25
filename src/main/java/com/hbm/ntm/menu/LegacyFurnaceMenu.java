@@ -14,7 +14,7 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
-public class LegacyFurnaceMenu extends AbstractContainerMenu {
+public class LegacyFurnaceMenu extends AbstractContainerMenu implements com.hbm.ntm.api.tile.LegacyUpgradeInfoMenu {
     private final LegacyFurnaceBlockEntity blockEntity;
     private int maxBurnTime;
     private int burnTime;
@@ -189,5 +189,10 @@ public class LegacyFurnaceMenu extends AbstractContainerMenu {
             return furnace;
         }
         throw new IllegalStateException("Expected legacy furnace block entity at " + pos);
+    }
+
+    @Override
+    public com.hbm.ntm.api.tile.LegacyUpgradeInfoProvider getUpgradeInfoProvider() {
+        return blockEntity;
     }
 }

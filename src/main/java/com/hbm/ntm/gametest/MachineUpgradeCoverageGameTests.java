@@ -765,6 +765,47 @@ public final class MachineUpgradeCoverageGameTests {
         check(Objects.equals(effect.apply(host), baseline), host.getClass().getSimpleName() + " must end without residual effects");
     }
 
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "machineUpgradeTooltips")
+    public static void oilburnerOverdriveSlotsLimitsControlsAndSync(GameTestHelper helper) {
+        var host = (com.hbm.ntm.blockentity.OilburnerBlockEntity) machine(helper, ModBlocks.HEATER_OILBURNER.get());
+        var player = FakePlayerFactory.getMinecraft(helper.getLevel());
+        for (int tier = 0; tier <= 3; tier++) {
+            host.getItems().setStackInSlot(3, tier == 0 ? ItemStack.EMPTY : upgrade(UpgradeType.OVERDRIVE, tier));
+            host.getTank().setTankType(HbmFluids.HEATINGOIL);
+            host.getTank().setFill(16000);
+            com.hbm.ntm.blockentity.OilburnerBlockEntity.serverTick(helper.getLevel(), host.getBlockPos(), host.getBlockState(), host);
+            check(host.getMaxBurnRate() == 10 * (tier + 1), "oilburner burn limit follows installed overdrive");
+            check(host.getMaxHeatEnergy() == 500000 * (tier + 1), "oilburner heat limit follows installed overdrive");
+            host.handleLegacyButton(player, 100, com.hbm.ntm.blockentity.OilburnerBlockEntity.CONTROL_BURN_RATE);
+            check(host.getSetting() == host.getMaxBurnRate(), "slider control uses current overdrive cap");
+            var menu = new com.hbm.ntm.menu.OilburnerMenu(0, player.getInventory(), host);
+            check(menu.slots.size() == 40, "oilburner exposes fourth source upgrade slot");
+            var client = new com.hbm.ntm.blockentity.OilburnerBlockEntity(host.getBlockPos(), host.getBlockState());
+            client.handleClientSyncTag(host.getClientSyncTag());
+            check(client.getMaxBurnRate() == host.getMaxBurnRate() && client.getMaxHeatEnergy() == host.getMaxHeatEnergy()
+                    && client.getSetting() == host.getSetting(), "initial tag carries upgraded bounds before clamping setting");
+            var wire = new FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+            host.serializeLegacyBufPacket(wire);
+            client.deserializeLegacyBufPacket(wire);
+            check(wire.readableBytes() == 0 && client.getMaxBurnRate() == host.getMaxBurnRate()
+                    && client.getMaxHeatEnergy() == host.getMaxHeatEnergy(), "binary packet carries source max heat and burn values");
+            wire.release();
+            var restored = new com.hbm.ntm.blockentity.OilburnerBlockEntity(host.getBlockPos(), host.getBlockState());
+            restored.load(host.saveWithoutMetadata());
+            check(restored.getMaxBurnRate() == host.getMaxBurnRate() && restored.getSetting() == host.getSetting(),
+                    "reload restores upgrade before clamping saved setting");
+        }
+        host.toggleOn();
+        host.getTank().setFill(16000);
+        com.hbm.ntm.blockentity.OilburnerBlockEntity.serverTick(helper.getLevel(), host.getBlockPos(), host.getBlockState(), host);
+        check(host.getLastBurned() == 40, "level three overdrive really burns forty millibuckets per tick");
+        host.getItems().setStackInSlot(3, ItemStack.EMPTY);
+        com.hbm.ntm.blockentity.OilburnerBlockEntity.serverTick(helper.getLevel(), host.getBlockPos(), host.getBlockState(), host);
+        check(host.getSetting() == 10 && host.getMaxHeatEnergy() == 500000 && host.getLastBurned() == 10,
+                "removing overdrive restores source baseline and caps active burn rate");
+        helper.succeed();
+    }
+
     private static BlockEntity machine(GameTestHelper helper, Block block) {
         BlockPos pos = helper.absolutePos(new BlockPos(1, 4, 1));
         BlockEntity host = ((EntityBlock) block).newBlockEntity(pos, block.defaultBlockState());

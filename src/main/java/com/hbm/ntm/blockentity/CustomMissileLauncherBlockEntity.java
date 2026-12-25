@@ -99,7 +99,7 @@ public abstract class CustomMissileLauncherBlockEntity extends HbmEnergyAndFluid
         }
     };
 
-    private final LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> new EmptyExternalItemHandler());
+    private LazyOptional<IItemHandler> itemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new EmptyExternalItemHandler());
     private MissileMultipartSnapshot clientMultipart = MissileMultipartSnapshot.EMPTY;
     private boolean redstonePowered;
     private int solidFuel;
@@ -699,6 +699,12 @@ public abstract class CustomMissileLauncherBlockEntity extends HbmEnergyAndFluid
                 ? block.getMultiblockLayout(state, level, worldPosition).renderBoundingBox(worldPosition, 0.5D)
                 : new AABB(worldPosition).inflate(0.5D);
         return structureBounds.minmax(launcherVisibleBounds(state));
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        itemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new EmptyExternalItemHandler());
     }
 
     @Override

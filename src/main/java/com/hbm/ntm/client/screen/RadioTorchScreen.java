@@ -1,22 +1,18 @@
 package com.hbm.ntm.client.screen;
 
 import com.hbm.ntm.HbmNtm;
-import com.hbm.ntm.api.redstoneoverradio.RORInfo;
 import com.hbm.ntm.api.redstoneoverradio.RTTYCounterState;
-import com.hbm.ntm.api.redstoneoverradio.RTTYReaderState;
-import com.hbm.ntm.api.redstoneoverradio.RORValueProvider;
 import com.hbm.ntm.blockentity.RadioTorchBlockEntity;
 import com.hbm.ntm.blockentity.RadioTorchControllerBlockEntity;
 import com.hbm.ntm.blockentity.RadioTorchCounterBlockEntity;
 import com.hbm.ntm.blockentity.RadioTorchDeviceBlockEntity;
 import com.hbm.ntm.blockentity.RadioTorchLogicBlockEntity;
 import com.hbm.ntm.blockentity.RadioTorchReaderBlockEntity;
+import com.hbm.ntm.blockentity.RadioTorchRelayBlockEntity;
+import com.hbm.ntm.api.redstoneoverradio.RTTYDeviceState;
 import com.hbm.ntm.blockentity.RadioTorchSenderBlockEntity;
 import com.hbm.ntm.menu.RadioTorchMenu;
-import com.hbm.ntm.multiblock.MultiblockHelper;
 import com.hbm.ntm.network.ModMessages;
-import net.minecraft.ChatFormatting;
-import net.minecraft.core.BlockPos;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -25,7 +21,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.entity.BlockEntity;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -37,33 +32,37 @@ public class RadioTorchScreen extends AbstractContainerScreen<RadioTorchMenu> {
             new ResourceLocation(HbmNtm.MOD_ID, "textures/gui/machine/gui_rtty_receiver.png");
     private static final ResourceLocation LOGIC_TEXTURE =
             new ResourceLocation(HbmNtm.MOD_ID, "textures/gui/machine/gui_rtty_logic_receiver.png");
-    private static final ResourceLocation READER_TEXTURE =
-            new ResourceLocation(HbmNtm.MOD_ID, "textures/gui/machine/gui_rtty_reader.png");
-    private static final ResourceLocation CONTROLLER_TEXTURE =
-            new ResourceLocation(HbmNtm.MOD_ID, "textures/gui/machine/gui_rtty_controller.png");
     private static final ResourceLocation COUNTER_TEXTURE =
             new ResourceLocation(HbmNtm.MOD_ID, "textures/gui/machine/gui_rtty_counter.png");
 
+    private static final ResourceLocation RELAY_TEXTURE =
+            new ResourceLocation(HbmNtm.MOD_ID, "textures/gui/machine/gui_rtty_relay.png");
+
+    private EditBox expressionField;
     private EditBox channelField;
     private final List<EditBox> mappingFields = new ArrayList<>();
-    private final List<EditBox> readerChannelFields = new ArrayList<>();
-    private final List<EditBox> readerNameFields = new ArrayList<>();
     private final List<EditBox> counterChannelFields = new ArrayList<>();
     private final int[] conditions = new int[16];
     private boolean polling;
     private boolean customMap;
     private boolean descending;
 
+    public static AbstractContainerScreen<RadioTorchMenu> create(RadioTorchMenu menu, Inventory inventory, Component title) {
+        if (menu.getBlockEntity() instanceof RadioTorchReaderBlockEntity
+                || menu.getBlockEntity() instanceof RadioTorchControllerBlockEntity) {
+            return new RadioPortScreen(menu, inventory, title);
+        }
+        return new RadioTorchScreen(menu, inventory, title);
+    }
+
     public RadioTorchScreen(RadioTorchMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
         if (menu.getBlockEntity() instanceof RadioTorchCounterBlockEntity) {
             imageWidth = 218;
             imageHeight = 238;
-        } else if (menu.getBlockEntity() instanceof RadioTorchControllerBlockEntity) {
-            // GUIScreenRadioTorchController deliberately used the compact
-            // 256x42 strip, not the 256x204 device/reader texture sheet.
+        } else if (menu.getBlockEntity() instanceof RadioTorchRelayBlockEntity) {
             imageWidth = 256;
-            imageHeight = 42;
+            imageHeight = 78;
         } else {
             imageWidth = 256;
             imageHeight = 204;
@@ -76,19 +75,18 @@ public class RadioTorchScreen extends AbstractContainerScreen<RadioTorchMenu> {
     protected void init() {
         super.init();
         mappingFields.clear();
-        readerChannelFields.clear();
-        readerNameFields.clear();
         counterChannelFields.clear();
 
         RadioTorchBlockEntity torch = menu.getBlockEntity();
         if (torch instanceof RadioTorchDeviceBlockEntity device) {
             initDevice(device);
+        } else if (torch instanceof RadioTorchRelayBlockEntity relay) {
+            polling = relay.relayState().polling();
+            customMap = relay.relayState().concat();
+            channelField = addTextBox(29, 21, 82, 14, 15, relay.relayState().channel());
+            expressionField = addTextBox(11, 57, 212, 14, 100, relay.relayState().expression());
         } else if (torch instanceof RadioTorchLogicBlockEntity logic) {
             initLogic(logic);
-        } else if (torch instanceof RadioTorchReaderBlockEntity reader) {
-            initReader(reader);
-        } else if (torch instanceof RadioTorchControllerBlockEntity controller) {
-            initController(controller);
         } else if (torch instanceof RadioTorchCounterBlockEntity counter) {
             initCounter(counter);
         }
@@ -116,7 +114,10 @@ public class RadioTorchScreen extends AbstractContainerScreen<RadioTorchMenu> {
             graphics.blit(texture, leftPos, topPos, 0, 0, imageWidth, imageHeight);
         }
 
-        if (torch instanceof RadioTorchLogicBlockEntity logic) {
+        if (torch instanceof RadioTorchRelayBlockEntity) {
+            if (polling) graphics.blit(texture, leftPos + 173, topPos + 17, 0, 78, 18, 18);
+            if (customMap) graphics.blit(texture, leftPos + 137, topPos + 17, 18, 78, 18, 18);
+        } else if (torch instanceof RadioTorchLogicBlockEntity logic) {
             if (descending) {
                 graphics.blit(texture, leftPos + 137, topPos + 17, 0, 204, 18, 18);
             }
@@ -139,12 +140,6 @@ public class RadioTorchScreen extends AbstractContainerScreen<RadioTorchMenu> {
                             198, 204, 14, 10);
                 }
             }
-        } else if (torch instanceof RadioTorchReaderBlockEntity && polling) {
-            graphics.blit(texture, leftPos + 173, topPos + 17, 0, 204, 18, 18);
-        } else if (torch instanceof RadioTorchControllerBlockEntity && polling) {
-            // GUIScreenRadioTorchController drew its checked polling glyph
-            // from the second 18px strip of the same legacy texture.
-            graphics.blit(CONTROLLER_TEXTURE, leftPos + 173, topPos + 17, 0, 42, 18, 18);
         } else if (torch instanceof RadioTorchCounterBlockEntity && polling) {
             graphics.blit(COUNTER_TEXTURE, leftPos + 193, topPos + 8, 218, 0, 18, 18);
         }
@@ -162,18 +157,21 @@ public class RadioTorchScreen extends AbstractContainerScreen<RadioTorchMenu> {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        RadioTooltips.beginFrame(this);
         renderBackground(graphics);
         super.render(graphics, mouseX, mouseY, partialTick);
-        renderTooltip(graphics, mouseX, mouseY);
+        if (!(menu.getBlockEntity() instanceof RadioTorchCounterBlockEntity)
+                || hoveredSlot == null || hoveredSlot.index >= RadioTorchCounterBlockEntity.FILTER_SLOT_COUNT) {
+            renderTooltip(graphics, mouseX, mouseY);
+        }
         renderControlTooltips(graphics, mouseX, mouseY);
-        renderLegacyRorInfoTooltip(graphics, mouseX, mouseY);
     }
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         LegacyGuiElements.unfocusTextFieldOutside(this, mouseX, mouseY);
         RadioTorchBlockEntity torch = menu.getBlockEntity();
-        if (torch instanceof RadioTorchDeviceBlockEntity) {
+        if (torch instanceof RadioTorchDeviceBlockEntity || torch instanceof RadioTorchRelayBlockEntity) {
             if (hovering(137, 17, 18, 18, mouseX, mouseY)) {
                 LegacyGuiElements.playClickSound();
                 toggleCustom();
@@ -209,18 +207,6 @@ public class RadioTorchScreen extends AbstractContainerScreen<RadioTorchMenu> {
             if (condition >= 0) {
                 conditions[condition] = (conditions[condition] + 1) % 10;
                 LegacyGuiElements.playClickSound();
-                return true;
-            }
-        } else if (torch instanceof RadioTorchReaderBlockEntity
-                || torch instanceof RadioTorchControllerBlockEntity) {
-            if (hovering(173, 17, 18, 18, mouseX, mouseY)) {
-                LegacyGuiElements.playClickSound();
-                togglePolling();
-                return true;
-            }
-            if (hovering(209, 17, 18, 18, mouseX, mouseY)) {
-                LegacyGuiElements.playClickSound();
-                save();
                 return true;
             }
         } else if (torch instanceof RadioTorchCounterBlockEntity) {
@@ -266,7 +252,7 @@ public class RadioTorchScreen extends AbstractContainerScreen<RadioTorchMenu> {
             int column = i / 8;
             int row = i % 8;
             EditBox field = addTextBox((sender ? 29 : 11) + column * 130, 57 + row * 18,
-                    82, 14, 15, device.radioState().mapping(i));
+                    82, 14, RTTYDeviceState.MAX_MAPPING_LENGTH, device.radioState().mapping(i));
             field.visible = customMap;
             field.active = customMap;
             mappingFields.add(field);
@@ -284,21 +270,6 @@ public class RadioTorchScreen extends AbstractContainerScreen<RadioTorchMenu> {
                     logic.logicState().mapping(i)));
             conditions[i] = logic.logicState().condition(i);
         }
-    }
-
-    private void initReader(RadioTorchReaderBlockEntity reader) {
-        polling = reader.readerState().polling();
-        for (int i = 0; i < RTTYReaderState.SLOT_COUNT; i++) {
-            // GUIScreenRadioTorchReader: (25 + 4, 53 + 4), 72 - 8;
-            // (119 + 4, 53 + 4), 126 - 8.
-            readerChannelFields.add(addTextBox(29, 57 + i * 18, 64, 14, 15, reader.readerState().channel(i)));
-            readerNameFields.add(addTextBox(123, 57 + i * 18, 118, 14, 25, reader.readerState().name(i)));
-        }
-    }
-
-    private void initController(RadioTorchControllerBlockEntity controller) {
-        polling = controller.controllerState().polling();
-        channelField = addTextBox(29, 21, 82, 14, 15, controller.controllerState().channel());
     }
 
     private void initCounter(RadioTorchCounterBlockEntity counter) {
@@ -345,19 +316,15 @@ public class RadioTorchScreen extends AbstractContainerScreen<RadioTorchMenu> {
         if (torch instanceof RadioTorchDeviceBlockEntity) {
             tag.putString("c", text(channelField));
             putMapping(tag);
+        } else if (torch instanceof RadioTorchRelayBlockEntity) {
+            tag.putString("c", text(channelField));
+            tag.putString("e", text(expressionField));
         } else if (torch instanceof RadioTorchLogicBlockEntity) {
             tag.putString("c", text(channelField));
             putMapping(tag);
             for (int i = 0; i < conditions.length; i++) {
                 tag.putInt("c" + i, conditions[i]);
             }
-        } else if (torch instanceof RadioTorchReaderBlockEntity) {
-            for (int i = 0; i < readerChannelFields.size(); i++) {
-                tag.putString("c" + i, text(readerChannelFields.get(i)));
-                tag.putString("n" + i, text(readerNameFields.get(i)));
-            }
-        } else if (torch instanceof RadioTorchControllerBlockEntity) {
-            tag.putString("c", text(channelField));
         } else if (torch instanceof RadioTorchCounterBlockEntity) {
             for (int i = 0; i < counterChannelFields.size(); i++) {
                 tag.putString("c" + i, text(counterChannelFields.get(i)));
@@ -383,21 +350,61 @@ public class RadioTorchScreen extends AbstractContainerScreen<RadioTorchMenu> {
         if (torch instanceof RadioTorchLogicBlockEntity) {
             return LOGIC_TEXTURE;
         }
-        if (torch instanceof RadioTorchReaderBlockEntity) {
-            return READER_TEXTURE;
-        }
-        if (torch instanceof RadioTorchControllerBlockEntity) {
-            return CONTROLLER_TEXTURE;
+        if (torch instanceof RadioTorchRelayBlockEntity) {
+            return RELAY_TEXTURE;
         }
         return COUNTER_TEXTURE;
     }
 
     private void renderControlTooltips(GuiGraphics graphics, int mouseX, int mouseY) {
         RadioTorchBlockEntity torch = menu.getBlockEntity();
+        if (channelField != null && channelField.isMouseOver(mouseX, mouseY)) {
+            RadioTooltips.show(graphics, font, mouseX, mouseY, RadioTooltips.text(
+                    torch instanceof RadioTorchSenderBlockEntity || torch instanceof RadioTorchRelayBlockEntity
+                            ? "channel.send" : "channel.receive", 15), Component.literal(channelField.getValue()),
+                    RadioTooltips.text("save.required"));
+            return;
+        }
+        if (expressionField != null && expressionField.isMouseOver(mouseX, mouseY)) {
+            RadioTooltips.show(graphics, font, mouseX, mouseY, RadioTooltips.text("relay.expression"),
+                    Component.literal(expressionField.getValue()), RadioTooltips.text(customMap ? "relay.concat" : "relay.calculate"),
+                    RadioTooltips.text("save.required"));
+            return;
+        }
+        for (int i = 0; i < mappingFields.size(); i++) {
+            EditBox field = mappingFields.get(i);
+            if (!field.visible || !field.isMouseOver(mouseX, mouseY)) continue;
+            RadioTooltips.show(graphics, font, mouseX, mouseY, RadioTooltips.text(
+                    torch instanceof RadioTorchSenderBlockEntity ? "mapping.send"
+                            : torch instanceof RadioTorchLogicBlockEntity ? "mapping.logic" : "mapping.receive", i),
+                    Component.literal(field.getValue()), RadioTooltips.text("save.required"));
+            return;
+        }
+        for (int i = 0; i < counterChannelFields.size(); i++) {
+            if (counterChannelFields.get(i).isMouseOver(mouseX, mouseY)) {
+                RadioTooltips.show(graphics, font, mouseX, mouseY, RadioTooltips.text("counter.channel", i + 1),
+                        RadioTooltips.text("channel.send", 10), Component.literal(counterChannelFields.get(i).getValue()),
+                        RadioTooltips.text("save.required"));
+                return;
+            }
+            if (hovering(137, 17 + 44 * i, 18, 18, mouseX, mouseY)
+                    && torch instanceof RadioTorchCounterBlockEntity counter) {
+                ItemStack stack = counter.getFilterItems().getStackInSlot(i);
+                List<Component> help = stack.isEmpty() ? new ArrayList<>()
+                        : new ArrayList<>(getTooltipFromContainerItem(stack));
+                help.add(RadioTooltips.text("counter.filter", i + 1));
+                RadioTooltips.show(graphics, font, mouseX, mouseY, help.toArray(Component[]::new));
+                return;
+            }
+        }
         Component line = null;
-        if (torch instanceof RadioTorchDeviceBlockEntity) {
+        if (torch instanceof RadioTorchDeviceBlockEntity || torch instanceof RadioTorchRelayBlockEntity) {
             if (hovering(137, 17, 18, 18, mouseX, mouseY)) {
-                line = (customMap ? Component.translatable("text.hbm_ntm_rebirth.a48e426ea310") : Component.translatable("text.hbm_ntm_rebirth.fa020ea30e6e"));
+                if (torch instanceof RadioTorchRelayBlockEntity) {
+                    line = Component.translatable(customMap ? "autocal.relay.concat" : "autocal.relay.calculate");
+                } else {
+                    line = Component.translatable(customMap ? "text.hbm_ntm_rebirth.a48e426ea310" : "text.hbm_ntm_rebirth.fa020ea30e6e");
+                }
             } else if (hovering(173, 17, 18, 18, mouseX, mouseY)) {
                 line = (polling ? Component.translatable("text.hbm_ntm_rebirth.78736a93beda") : Component.translatable("text.hbm_ntm_rebirth.36d137fbf90e"));
             } else if (hovering(209, 17, 18, 18, mouseX, mouseY)) {
@@ -416,13 +423,6 @@ public class RadioTorchScreen extends AbstractContainerScreen<RadioTorchMenu> {
                     line = Component.translatable("desc.gui.rttyLogic.cond" + conditions[condition]);
                 }
             }
-        } else if (torch instanceof RadioTorchReaderBlockEntity
-                || torch instanceof RadioTorchControllerBlockEntity) {
-            if (hovering(173, 17, 18, 18, mouseX, mouseY)) {
-                line = (polling ? Component.translatable("text.hbm_ntm_rebirth.78736a93beda") : Component.translatable("text.hbm_ntm_rebirth.36d137fbf90e"));
-            } else if (hovering(209, 17, 18, 18, mouseX, mouseY)) {
-                line = Component.translatable("text.hbm_ntm_rebirth.ec92e1dc9bb3");
-            }
         } else if (torch instanceof RadioTorchCounterBlockEntity) {
             if (hovering(193, 8, 18, 18, mouseX, mouseY)) {
                 line = (polling ? Component.translatable("text.hbm_ntm_rebirth.78736a93beda") : Component.translatable("text.hbm_ntm_rebirth.36d137fbf90e"));
@@ -431,7 +431,18 @@ public class RadioTorchScreen extends AbstractContainerScreen<RadioTorchMenu> {
             }
         }
         if (line != null) {
-            graphics.renderTooltip(font, line, mouseX, mouseY);
+            Component detail = RadioTooltips.text("save.text");
+            if (hovering(173, 17, 18, 18, mouseX, mouseY) || hovering(193, 8, 18, 18, mouseX, mouseY)) {
+                detail = RadioTooltips.text(torch instanceof RadioTorchSenderBlockEntity
+                        || torch instanceof RadioTorchCounterBlockEntity ? "polling.send"
+                        : torch instanceof RadioTorchRelayBlockEntity ? "polling.relay" : "polling.receive");
+            } else if (hovering(137, 17, 18, 18, mouseX, mouseY)) {
+                detail = RadioTooltips.text(torch instanceof RadioTorchLogicBlockEntity ? "logic.order"
+                        : torch instanceof RadioTorchRelayBlockEntity ? "relay.expression" : "mapping.mode");
+            } else if (torch instanceof RadioTorchLogicBlockEntity && conditionAt(mouseX, mouseY) >= 0) {
+                detail = RadioTooltips.text("logic.condition");
+            }
+            RadioTooltips.show(graphics, font, mouseX, mouseY, line, detail);
         }
     }
 
@@ -472,51 +483,6 @@ public class RadioTorchScreen extends AbstractContainerScreen<RadioTorchMenu> {
         return menu.getBlockEntity() instanceof RadioTorchCounterBlockEntity counter
                 && slot >= 0 && slot < RadioTorchCounterBlockEntity.FILTER_SLOT_COUNT
                 ? LegacyGuiElements.withPatternMode(lines, Component.literal(counter.filterModeLabel(slot))) : lines;
-    }
-
-    /**
-     * The legacy reader/controller texture contains an info glyph. Hovering
-     * it listed values/functions supplied by the block directly behind the
-     * torch; this remains an informational UI affordance, not a placement
-     * restriction.
-     */
-    private void renderLegacyRorInfoTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
-        RadioTorchBlockEntity torch = menu.getBlockEntity();
-        boolean readerGlyph = torch instanceof RadioTorchReaderBlockEntity
-                && mouseX >= leftPos + 29 && mouseX < leftPos + 47
-                && mouseY >= topPos + 17 && mouseY < topPos + 35;
-        boolean controllerGlyph = torch instanceof RadioTorchControllerBlockEntity
-                && mouseX >= leftPos + 137 && mouseX < leftPos + 155
-                && mouseY >= topPos + 17 && mouseY < topPos + 35;
-        if (!readerGlyph && !controllerGlyph) {
-            return;
-        }
-
-        BlockPos attachedPos = torch.attachedPos();
-        BlockEntity attached = MultiblockHelper.resolveOperationalCoreBlockEntity(minecraft.level, attachedPos);
-        List<Component> lines = new ArrayList<>();
-        if (readerGlyph && attached instanceof RORValueProvider provider) {
-            lines.add(Component.translatable("text.hbm_ntm_rebirth.b2fe4db6e218"));
-            appendRorInfo(lines, provider, RORInfo.PREFIX_VALUE, ChatFormatting.LIGHT_PURPLE);
-        } else if (controllerGlyph && attached instanceof RORInfo info) {
-            lines.add(Component.translatable("text.hbm_ntm_rebirth.11e2b57fff63"));
-            appendRorInfo(lines, info, RORInfo.PREFIX_FUNCTION, ChatFormatting.AQUA);
-        }
-        if (!lines.isEmpty()) {
-            graphics.renderComponentTooltip(font, lines, mouseX, mouseY);
-        }
-    }
-
-    private static void appendRorInfo(List<Component> lines, RORInfo info, String prefix, ChatFormatting color) {
-        String[] entries = info.getFunctionInfo();
-        if (entries == null) {
-            return;
-        }
-        for (String entry : entries) {
-            if (entry != null && entry.startsWith(prefix)) {
-                lines.add(Component.literal(entry.substring(prefix.length())).withStyle(color));
-            }
-        }
     }
 
     private static String text(EditBox box) {

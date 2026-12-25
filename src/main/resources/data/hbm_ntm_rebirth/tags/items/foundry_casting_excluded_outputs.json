@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "hbm_ntm_rebirth:plate_desh",
+    "hbm_ntm_rebirth:plate_dineutronium",
+    "hbm_ntm_rebirth:plate_bismuth",
+    "hbm_ntm_rebirth:plate_euphemium"
+  ]
+}

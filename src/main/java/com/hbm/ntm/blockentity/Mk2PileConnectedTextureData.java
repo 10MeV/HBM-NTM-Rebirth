@@ -3,7 +3,7 @@ package com.hbm.ntm.blockentity;
 import com.hbm.ntm.block.Mk2PileStructureBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.world.level.Level;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraftforge.client.model.data.ModelProperty;
 
 /**
@@ -25,7 +25,7 @@ public final class Mk2PileConnectedTextureData {
     private Mk2PileConnectedTextureData() {
     }
 
-    public static long connectionMask(Level level, BlockPos pos) {
+    public static long connectionMask(BlockGetter level, BlockPos pos) {
         if (level == null) return 0L;
         long mask = 0L;
         for (Direction face : Direction.values()) {

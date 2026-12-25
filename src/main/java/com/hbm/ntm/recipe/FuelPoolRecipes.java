@@ -11,6 +11,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -22,6 +23,12 @@ public final class FuelPoolRecipes {
     private static final Comparator<FuelPoolRecipe> RECIPE_ORDER =
             Comparator.comparingInt(FuelPoolRecipe::sourceOrder)
                     .thenComparing(recipe -> recipe.getId().toString());
+    private static final RecipeSnapshot<List<FuelPoolRecipe>> RECIPES =
+            RecipeSnapshot.ordered(() -> ModRecipes.FUEL_POOL.type().get(), RECIPE_ORDER);
+    private static final StackRecipeCache<Optional<FuelPoolRecipe>> LOOKUPS =
+            new StackRecipeCache<>(() -> ModRecipes.FUEL_POOL.type().get(), (level, stack) ->
+                    Optional.ofNullable(findRecipe(RECIPES.get(level.getRecipeManager()), stack)));
+
     // The same two metadata states are used by datagen, legacy stack mapping
     // and the no-level catalogue. Runtime recipes still come from the level.
     public static final List<String> LEGACY_DEPLETED_WASTE_ITEMS = List.of(
@@ -120,8 +127,8 @@ public final class FuelPoolRecipes {
             return displayRecipes();
         }
         List<DisplayRecipe> display = new ArrayList<>();
-        var recipes = level.getRecipeManager().getAllRecipesFor(ModRecipes.FUEL_POOL.type().get());
-        for (FuelPoolRecipe recipe : recipes.stream().sorted(RECIPE_ORDER).toList()) {
+        var recipes = RECIPES.get(level.getRecipeManager());
+        for (FuelPoolRecipe recipe : recipes) {
             for (ItemStack input : recipe.input().displayStacks()) {
                 // The drum processes one item per slot. Do not advertise a
                 // shadowed mapping, or a fixed replacement for an RBMK rod.
@@ -157,7 +164,7 @@ public final class FuelPoolRecipes {
     @Nullable
     public static FuelPoolRecipe findRecipe(Level level, ItemStack stack) {
         return level == null || stack.isEmpty() ? null
-                : findRecipe(level.getRecipeManager().getAllRecipesFor(ModRecipes.FUEL_POOL.type().get()), stack);
+                : LOOKUPS.get(level, stack).orElse(null);
     }
 
     @Nullable

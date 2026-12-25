@@ -32,11 +32,44 @@ public final class LegacyDecoItemRenderer {
     public static void renderFramedItem(net.minecraft.world.item.ItemStack stack,
             net.minecraft.world.level.Level level, com.mojang.blaze3d.vertex.PoseStack pose,
             net.minecraft.client.renderer.MultiBufferSource buffer, int light, int overlay) {
+        renderFramedItem(stack, level, pose, buffer, light, overlay, false);
+    }
+
+    /** RenderManager/RenderItem with a fresh EntityItem (age=0, hoverStart=0), as used by assemblers. */
+    static void renderFramedEntityItem(net.minecraft.world.item.ItemStack stack,
+            net.minecraft.world.level.Level level, com.mojang.blaze3d.vertex.PoseStack pose,
+            net.minecraft.client.renderer.MultiBufferSource buffer, int light, int overlay) {
+        renderFramedItem(stack, level, pose, buffer, light, overlay, true);
+    }
+
+    static boolean isThreeDimensionalBlock(net.minecraft.world.item.ItemStack stack,
+            net.minecraft.world.level.Level level) {
+        if (!(stack.getItem() instanceof net.minecraft.world.item.BlockItem)) return false;
+        var model = net.minecraft.client.Minecraft.getInstance().getItemRenderer().getModel(stack, level, null, 0);
+        // A builtin/entity model's gui3d flag does not make BlockDummyable's old
+        // renderType=-1 into a vanilla 3D block. Custom ENTITY rendering is separate.
+        return !model.isCustomRenderer() && model.isGui3d();
+    }
+
+    private static void renderFramedItem(net.minecraft.world.item.ItemStack stack,
+            net.minecraft.world.level.Level level, com.mojang.blaze3d.vertex.PoseStack pose,
+            net.minecraft.client.renderer.MultiBufferSource buffer, int light, int overlay, boolean entityBobbing) {
+        if (stack.isEmpty()) return;
         var renderer = net.minecraft.client.Minecraft.getInstance().getItemRenderer();
+        var model = renderer.getModel(stack, level, null, 0);
         boolean block3d = stack.getItem() instanceof net.minecraft.world.item.BlockItem
-                && renderer.getModel(stack, level, null, 0).isGui3d();
+                && model.isGui3d();
         pose.pushPose();
         try {
+            // RenderDecoItem disables this; the plain RenderItem recipe providers do not.
+            if (entityBobbing) pose.translate(0.0D, 0.1D, 0.0D);
+            if (model.isCustomRenderer()) {
+                // ForgeHooksClient intercepts custom ENTITY renderers before vanilla's
+                // flat/block prefix. Their existing FIXED bridge owns that prefix.
+                renderer.render(stack, net.minecraft.world.item.ItemDisplayContext.FIXED, false,
+                        pose, buffer, light, overlay, model);
+                return;
+            }
             if (block3d) {
                 pose.scale(1.25F, 1.25F, 1.25F);
                 pose.translate(0.0D, 0.05D, 0.0D);
@@ -46,9 +79,14 @@ public final class LegacyDecoItemRenderer {
                 pose.scale(0.5128205F, 0.5128205F, 0.5128205F);
                 pose.translate(0.0D, -0.05D, 0.0D);
                 com.hbm.ntm.client.render.LegacyPoseRotations.rotateYDegrees(pose, 180.0F);
+                // Old renderDroppedItem: T(-.5,-.25,.04375), followed by
+                // renderItemIn2D's [0,1] square and Z=[-.0625,0]. Modern
+                // generated models are centered by ItemRenderer, hence this delta.
+                pose.translate(0.0D, 0.25D, 0.0125D);
             }
-            renderer.renderStatic(stack, net.minecraft.world.item.ItemDisplayContext.NONE,
-                    light, overlay, pose, buffer, level, 0);
+            // NONE avoids applying a resource pack's item-frame display transform.
+            renderer.render(stack, net.minecraft.world.item.ItemDisplayContext.NONE, false,
+                    pose, buffer, light, overlay, model);
         } finally {
             pose.popPose();
         }

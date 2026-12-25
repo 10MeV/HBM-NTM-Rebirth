@@ -132,10 +132,11 @@ public final class DysonGameTests {
         check(!launcher.spinningDown,"38 ticks are not yet a launch");
         launcher.setPower(DysonMachineBlockEntity.LAUNCH_POWER);launcher.tick();check(launcher.spinningDown,"39th tick launches in overdrive");
         var he=place(helper,new BlockPos(30,3,3),ModBlocks.DYSON_CONVERTER_HE.get(),Direction.NORTH);
-        var batteryPos=he.getBlockPos().south(5);world.setBlockAndUpdate(batteryPos,ModBlocks.MACHINE_BATTERY.get().defaultBlockState());
-        var battery=(com.hbm.ntm.blockentity.MachineBatteryBlockEntity)world.getBlockEntity(batteryPos);
+        // Ordinary batteries deliberately reject direct provision. Use a real source receiver with a five-HE cap.
+        var receiverPos=he.getBlockPos().south(5);world.setBlockAndUpdate(receiverPos,ModBlocks.MACHINE_DETECTOR.get().defaultBlockState());
+        var receiver=(com.hbm.ntm.blockentity.PowerDetectorBlockEntity)world.getBlockEntity(receiverPos);
         he.provideEnergy(he.getBlockPos().north(4).above(),10000);he.tick();
-        check(battery.getPower()>0,"source rear output supplies an actual existing energy receiver");
+        check(receiver.getPower()==5&&he.getPower()==9995,"source rear direct output credits exact five HE and debits converter once");
         helper.succeed();
     }
 

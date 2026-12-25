@@ -1,0 +1,21 @@
+{
+  "name": "TELEX Machine",
+  "icon": [
+    "hbm:tile.radio_telex",
+    1,
+    0
+  ],
+  "trigger": [
+    [
+      "hbm:tile.radio_telex"
+    ]
+  ],
+  "title": {
+    "en_us": "Telex Machine",
+    "zh_cn": "电报机"
+  },
+  "content": {
+    "en_us": "The telex machine sends and receives messages one character at a time over [[redstone over radio|Redstone over Radio]]. Each machine has separate channels for sending and receiving, so you can receive a reply while sending a message.<br><br>To connect two machines, set the first to send on A and receive on B. Set the second to send on B and receive on A. The upper half of the screen is for sending and the lower half for receiving. Channel names can be up to 10 characters long. Click either floppy disk to save both channels.<br><br>Click the upper text area to type a message. Use the up and down arrow keys to change lines. A message can have up to five lines of 33 characters each. Click Send and the message will appear character by character on the lower screen of the other machine, where it can be printed.<br><br>You can insert control characters to ring the other machine’s bell, clear its screen or have it print the message when transmission ends. A pause delays transmission by 20 ticks. Ordinary RoR text signals do not appear on the receiving screen.",
+    "zh_cn": "电报机通过[[无线红石系统|Redstone over Radio]]逐字收发电报。每台电报机都有独立的发报频道和收报频道，因此可以一边发报，一边接收回电。<br><br>要让两台电报机互通消息，可将第一台的发报频道设为 A，收报频道设为 B，第二台则设为发往 B、接收 A。上方是发报区，下方是收报区。频道名最长为 10 个字符，点击任一软盘图标即可同时保存两个频道。<br><br>点击上方的文本区输入电文，用上下方向键换行。每封电报最多可写 5 行，每行 33 个字符。点击发送后，对方就能在下方逐字看到电文，并可将收到的电报打印出来。<br><br>还可以在电文中插入控制符，让对方的电报机响铃、清屏或在收报结束时自动打印。插入暂停符可使发报暂停 20 刻。普通无线红石文本信号不会显示在收报区。"
+  }
+}

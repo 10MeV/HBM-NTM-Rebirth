@@ -76,7 +76,7 @@ public final class Mk2PileDeviceBlockEntity extends HbmFluidBlockEntity
             changed();
         }
     };
-    private final LazyOptional<IItemHandler> loaderItemHandler = LazyOptional.of(() ->
+    private LazyOptional<IItemHandler> loaderItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() ->
             new com.hbm.ntm.util.MappedExternalItemHandler(loaderItems, new int[]{0}, slot -> false, this::isLoaded));
     private int channelNumber;
     private ItemStack displayLoadingStack = ItemStack.EMPTY;
@@ -414,6 +414,13 @@ public final class Mk2PileDeviceBlockEntity extends HbmFluidBlockEntity
     @Override
     protected int getInputPressure(@Nullable Direction side) { return kind() == Mk2PileDeviceBlock.Kind.VENT ? 1 : 0; }
     @Override protected boolean showsLegacyFluidLookOverlay() { return kind() == Mk2PileDeviceBlock.Kind.VENT; }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        loaderItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() ->
+            new com.hbm.ntm.util.MappedExternalItemHandler(loaderItems, new int[]{0}, slot -> false, this::isLoaded));
+    }
 
     @Override
     public void invalidateCaps() {

@@ -1,0 +1,21 @@
+{
+  "name": "FM Radio",
+  "icon": [
+    "hbm:tile.radiorec",
+    1,
+    0
+  ],
+  "trigger": [
+    [
+      "hbm:tile.radiorec"
+    ]
+  ],
+  "title": {
+    "en_us": "FM Radio",
+    "zh_cn": "坏掉的收音机"
+  },
+  "content": {
+    "en_us": "The FM radio plays notes sent over [[redstone over radio|Redstone over Radio]]. Right-click the radio, enter a channel name of up to 10 characters, click the floppy disk to save and switch on the power on the right.<br><br>To test the radio, use chan bell on a [[terminal|Redstone-over-Radio Terminal]] and tune the radio to bell. Enter send 0:6:1 on the terminal. You should hear a single piano note.<br><br>You can also connect an [[AUTOCAL|AUTOCAL Automatic Calculator]] Output node to a Test and set the channel to bell and the value to 0:6:1. Each time the program reaches that node it sends a note.<br><br>The three numbers specify the instrument, note and octave, in that order, separated by colons. To play several notes at once, separate the groups with hyphens. The radio plays only newly received signals. Ordinary text and redstone strengths do not produce notes.",
+    "zh_cn": "这台收音机还能把[[无线红石系统|Redstone over Radio]]传来的音符信号播放出来。右击收音机，输入不超过 10 个字符的频道名，点击软盘保存，再打开右侧的电源开关。<br><br>若要试音，可以在[[发信终端|Redstone-over-Radio Terminal]]上用 chan bell 选定频道，将收音机也调到 bell，再在终端输入 send 0:6:1。收音机会奏出一个钢琴音。<br><br>也可以把 [[AUTOCAL|AUTOCAL Automatic Calculator]] 的“输出”节点接到“判断”上，将频道设为 bell，内容填入 0:6:1。每次执行这个节点都会发出一个音符。<br><br>三个数字依次表示乐器、音名和音区，用半角冒号隔开。要同时奏响多个音符，用短横线将各组数字隔开即可。收音机只在收到新信号时发声，普通文本和红石强度都不能直接当作音符播放。"
+  }
+}

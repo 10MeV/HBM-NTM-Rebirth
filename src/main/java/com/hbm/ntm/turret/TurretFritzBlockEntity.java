@@ -41,13 +41,9 @@ public class TurretFritzBlockEntity extends TurretBlockEntityBase
     private static final float LEGACY_FLAME_SPREAD = 0.05F;
 
     private final HbmFluidTank tank = new HbmFluidTank(HbmFluids.DIESEL, TANK_CAPACITY);
-    private final LazyOptional<IFluidHandler> fluidHandler =
-            LazyOptional.of(() -> new ForgeFluidHandlerAdapter(List.of(tank), 0, true, false, this::onFluidContentsChanged) {
-                @Override
-                protected boolean canFillNow() {
-                    return super.canFillNow() && isEnergyLoaded();
-                }
-            });
+    private final com.hbm.ntm.util.MachineFluidCapability fluidHandler =
+            com.hbm.ntm.util.MachineFluidCapability.standard(List.of(tank), List.of(),
+                    this::onFluidContentsChanged, this::isEnergyLoaded);
 
     public TurretFritzBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.TURRET_FRITZ.get(), pos, state, 10_000L);
@@ -269,6 +265,12 @@ public class TurretFritzBlockEntity extends TurretBlockEntityBase
     }
 
     @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        fluidHandler.revive();
+    }
+
+    @Override
     public void invalidateCaps() {
         super.invalidateCaps();
         fluidHandler.invalidate();
@@ -277,7 +279,7 @@ public class TurretFritzBlockEntity extends TurretBlockEntityBase
     @Override
     public @NotNull <T> LazyOptional<T> getCapability(@NotNull Capability<T> capability, @Nullable Direction side) {
         if (capability == ForgeCapabilities.FLUID_HANDLER && side != Direction.UP && side != Direction.DOWN) {
-            return fluidHandler.cast();
+            return fluidHandler.view().cast();
         }
         return super.getCapability(capability, side);
     }

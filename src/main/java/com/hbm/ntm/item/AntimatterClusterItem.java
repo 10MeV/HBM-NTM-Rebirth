@@ -18,6 +18,5 @@ public class AntimatterClusterItem extends Item {
     public void appendHoverText(ItemStack stack, Level level, List<Component> tooltip, TooltipFlag flag) {
         tooltip.add(Component.translatable("item.hbm_ntm_rebirth.pellet_antimatter.desc.1").withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.translatable("item.hbm_ntm_rebirth.pellet_antimatter.desc.2").withStyle(ChatFormatting.GRAY));
-        tooltip.add(Component.translatable("item.hbm_ntm_rebirth.trait.drop").withStyle(ChatFormatting.RED));
     }
 }

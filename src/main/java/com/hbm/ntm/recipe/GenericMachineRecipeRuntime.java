@@ -24,15 +24,20 @@ public final class GenericMachineRecipeRuntime {
     private GenericMachineRecipeRuntime() {
     }
 
+    private static final RecipeSnapshot<Map<GenericMachineRecipe.Machine, Index>> INDEXES =
+            new RecipeSnapshot<>(manager -> new java.util.concurrent.ConcurrentHashMap<>());
+
     public static List<GenericMachineRecipe> recipes(Level level, GenericMachineRecipe.Machine machine) {
-        return level.getRecipeManager().getAllRecipesFor(machine.type()).stream()
-                .filter(recipe -> recipe.getMachine() == machine)
-                .sorted(GenericMachineRecipe.LEGACY_ORDER)
-                .toList();
+        return index(level, machine).recipes();
     }
 
     public static Index index(Level level, GenericMachineRecipe.Machine machine) {
-        return Index.build(recipes(level, machine));
+        var manager = level.getRecipeManager();
+        return INDEXES.get(manager).computeIfAbsent(machine, key -> Index.build(
+                manager.getAllRecipesFor(key.type()).stream()
+                        .filter(recipe -> recipe.getMachine() == key)
+                        .sorted(GenericMachineRecipe.LEGACY_ORDER)
+                        .toList()));
     }
 
     public static Audit audit(Level level, GenericMachineRecipe.Machine machine) {
@@ -52,17 +57,7 @@ public final class GenericMachineRecipeRuntime {
         if (internalName == null || internalName.isBlank() || NULL_RECIPE.equals(internalName)) {
             return null;
         }
-        // A name lookup needs the first entry in LEGACY_ORDER, not the complete
-        // blueprint/duplicate index. Keep stable-sort ties in manager order and
-        // read a fresh recipe snapshot so reloads need no separate cache lifetime.
-        GenericMachineRecipe selected = null;
-        for (GenericMachineRecipe recipe : level.getRecipeManager().getAllRecipesFor(machine.type())) {
-            if (recipe.getMachine() == machine && internalName.equals(recipe.getInternalName())
-                    && (selected == null || GenericMachineRecipe.LEGACY_ORDER.compare(recipe, selected) < 0)) {
-                selected = recipe;
-            }
-        }
-        return selected;
+        return index(level, machine).byInternalName(internalName);
     }
 
     public static List<GenericMachineRecipe> findByPool(Level level, GenericMachineRecipe.Machine machine, String pool) {

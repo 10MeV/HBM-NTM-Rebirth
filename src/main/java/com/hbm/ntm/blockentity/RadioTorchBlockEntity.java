@@ -43,6 +43,24 @@ public abstract class RadioTorchBlockEntity extends BlockEntity
         return state.hasProperty(RadioTorchBlock.FACING) ? state.getValue(RadioTorchBlock.FACING) : Direction.UP;
     }
 
+    @Override
+    public void onLoad() {
+        super.onLoad();
+        RadioChannelDirectory.track(this, true);
+    }
+
+    @Override
+    public void onChunkUnloaded() {
+        RadioChannelDirectory.track(this, false);
+        super.onChunkUnloaded();
+    }
+
+    @Override
+    public void setRemoved() {
+        RadioChannelDirectory.track(this, false);
+        super.setRemoved();
+    }
+
     public BlockPos attachedPos() {
         return worldPosition.relative(facing().getOpposite());
     }

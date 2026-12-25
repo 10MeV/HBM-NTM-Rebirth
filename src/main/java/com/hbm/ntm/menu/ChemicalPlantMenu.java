@@ -20,7 +20,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 
 import java.util.List;
 
-public class ChemicalPlantMenu extends AbstractContainerMenu implements IndustrialRecipeTransfer {
+public class ChemicalPlantMenu extends AbstractContainerMenu implements IndustrialRecipeTransfer, com.hbm.ntm.api.tile.LegacyUpgradeInfoMenu {
     private static final int MACHINE_SLOT_COUNT = ChemicalPlantBlockEntity.ITEM_COUNT;
     private static final int PLAYER_INVENTORY_START = MACHINE_SLOT_COUNT;
     private static final int PLAYER_INVENTORY_END = PLAYER_INVENTORY_START + 27;
@@ -226,4 +226,9 @@ public class ChemicalPlantMenu extends AbstractContainerMenu implements Industri
         throw new IllegalStateException("Expected chemical plant block entity at " + pos);
     }
 
+
+    @Override
+    public com.hbm.ntm.api.tile.LegacyUpgradeInfoProvider getUpgradeInfoProvider() {
+        return blockEntity;
+    }
 }

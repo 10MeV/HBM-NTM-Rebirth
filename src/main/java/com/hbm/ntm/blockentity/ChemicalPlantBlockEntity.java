@@ -75,7 +75,7 @@ import java.util.List;
 public class ChemicalPlantBlockEntity extends BlockEntity implements MenuProvider, HbmEnergyReceiver,
         HbmEnergyPortInspectable,
         ProductionMachineHost, LegacyProxyInventory, MachineFluidTransceiver, LegacyLookOverlayProvider,
-        RORValueProvider, RORInteractive {
+        RORValueProvider, RORInteractive, com.hbm.ntm.api.tile.LegacyUpgradeInfoProvider {
     private static final String TAG_INVENTORY = HbmInventoryMenuHelper.LEGACY_ITEMS_TAG;
     private static final String TAG_MODERN_INVENTORY = "Inventory";
     private static final String TAG_CUSTOM_NAME = "name";
@@ -180,9 +180,9 @@ public class ChemicalPlantBlockEntity extends BlockEntity implements MenuProvide
             inputTanks[0], inputTanks[1], inputTanks[2],
             outputTanks[0], outputTanks[1], outputTanks[2]);
     private final HbmFluidPortSubscriptionTracker fluidPortSubscriptions = new HbmFluidPortSubscriptionTracker();
-    private final LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> items);
-    private final LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> new ChemicalPlantAccessibleItemHandler());
-    private final LazyOptional<IEnergyStorage> energyHandler = LazyOptional.of(() -> new ForgeEnergyAdapter(energy, true, false));
+    private LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> items);
+    private LazyOptional<IItemHandler> itemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new ChemicalPlantAccessibleItemHandler());
+    private LazyOptional<IEnergyStorage> energyHandler = com.hbm.ntm.util.MachineCapabilityLease.create(live -> new ForgeEnergyAdapter(energy, true, false, live));
     private final MachineFluidCapability fluidHandler = MachineFluidCapability.recipe(
             inputTankList, outputTankList, this::onFluidContentsChanged, this::isLoaded);
 
@@ -624,6 +624,9 @@ public class ChemicalPlantBlockEntity extends BlockEntity implements MenuProvide
     @Override
     public void reviveCaps() {
         super.reviveCaps();
+        internalItemHandler = LazyOptional.of(() -> items);
+        itemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new ChemicalPlantAccessibleItemHandler());
+        energyHandler = com.hbm.ntm.util.MachineCapabilityLease.create(live -> new ForgeEnergyAdapter(energy, true, false, live));
         fluidHandler.revive();
     }
 
@@ -884,4 +887,9 @@ public class ChemicalPlantBlockEntity extends BlockEntity implements MenuProvide
         }
     }
 
+
+    @Override
+    public java.util.Map<UpgradeType, Integer> getValidUpgrades() {
+        return VALID_UPGRADES;
+    }
 }

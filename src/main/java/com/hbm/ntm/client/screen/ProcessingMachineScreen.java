@@ -3,7 +3,6 @@ package com.hbm.ntm.client.screen;
 import com.hbm.ntm.HbmNtm;
 import com.hbm.ntm.blockentity.ProcessingMachineBlockEntity;
 import com.hbm.ntm.menu.ProcessingMachineMenu;
-import java.util.List;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
@@ -90,23 +89,14 @@ public class ProcessingMachineScreen extends AbstractContainerScreen<ProcessingM
                 LegacyGuiElements.renderFluidTooltip(graphics, font, menu.getTankData(),
                         menu.getTankTooltip(hasShiftDown()), mouseX, mouseY);
             } else if (isLegacyHovering(117, 22, 8, 8, mouseX, mouseY)) {
-                LegacyGuiElements.renderTooltip(graphics, font, List.of(
-                        Component.translatable("desc.gui.upgrade"),
-                        Component.translatable("desc.gui.upgrade.speed"),
-                        Component.translatable("desc.gui.upgrade.effectiveness"),
-                        Component.translatable("desc.gui.upgrade.overdrive")),
+                LegacyGuiElements.renderTooltip(graphics, font, LegacyGuiElements.getUpgradeInfo(menu),
                         leftPos + 200, topPos + 45);
             }
         } else if (isLegacyHovering(8, 18, 16, 37, mouseX, mouseY)) {
             LegacyGuiElements.renderElectricityTooltip(graphics, font, mouseX, mouseY,
                     leftPos + 8, topPos + 18, 16, 37, menu.getPower(), menu.getMaxPower());
         } else if (isLegacyHovering(160, 16, 8, 8, mouseX, mouseY)) {
-            LegacyGuiElements.renderTooltip(graphics, font, List.of(
-                    Component.translatable("desc.gui.upgrade"),
-                    Component.translatable("desc.gui.upgrade.speed"),
-                    Component.translatable("desc.gui.upgrade.power"),
-                    Component.translatable("desc.gui.upgrade.overdrive")),
-                    mouseX, mouseY);
+            LegacyGuiElements.renderTooltip(graphics, font, LegacyGuiElements.getUpgradeInfo(menu), mouseX, mouseY);
         }
         renderTooltip(graphics, mouseX, mouseY);
     }

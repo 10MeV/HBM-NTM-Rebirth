@@ -125,7 +125,7 @@ public class TurretHowardBlockEntity extends TurretBlockEntityBase {
         Entity target = getTarget();
         if (target != null && level.random.nextInt(100) + 1 <= WeaponConfig.ciwsHitrate()) {
             EntityDamageUtil.attackEntityFromIgnoreIFrame(target, ModDamageSources.shrapnel(level),
-                    2.0F + level.random.nextInt(2));
+                    com.hbm.ntm.bullet.SednaDamageScaling.turretBaseDamage("turret_howard") + level.random.nextInt(11));
         }
         Vec3 muzzle = getMuzzlePos();
         Vec3 offset = rotateLegacyLocal(new Vec3(0.0D, 0.25D, 0.0D));

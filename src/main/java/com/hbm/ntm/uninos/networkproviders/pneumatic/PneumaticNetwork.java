@@ -1,8 +1,10 @@
 package com.hbm.ntm.uninos.networkproviders.pneumatic;
 
 import com.hbm.ntm.uninos.HbmNodeNet;
+import com.hbm.ntm.util.HbmItemStackUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraftforge.items.IItemHandler;
 import org.jetbrains.annotations.Nullable;
 
@@ -14,7 +16,6 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Random;
 
 public class PneumaticNetwork extends HbmNodeNet<Object, Object, PneumaticNode> {
@@ -45,9 +46,7 @@ public class PneumaticNetwork extends HbmNodeNet<Object, Object, PneumaticNode> 
             // The legacy HashMap was keyed by IInventory, so an endpoint that
             // registered the same destination later replaced its direction,
             // lease and filter carrier instead of creating a second target.
-            receivers.keySet().removeIf(existing -> receiver.access().owner() != null
-                    && existing.access().owner() == receiver.access().owner()
-                    || Objects.equals(existing.handler(), receiver.handler()));
+            receivers.keySet().removeIf(existing -> receiver.access().isSameInventory(existing.access()));
             receivers.put(receiver, System.currentTimeMillis());
         }
     }
@@ -71,8 +70,10 @@ public class PneumaticNetwork extends HbmNodeNet<Object, Object, PneumaticNode> 
     }
 
     public void addStorage(PneumaticSlotMonitorProvider storage) {
-        if (storage != null) {
-            storages.add(storage);
+        if (storage != null && storages.add(storage)) {
+            for (PneumaticStackCache accessor : accessors) {
+                storage.onNewCacheHasJoined(accessor, this);
+            }
         }
     }
 
@@ -157,6 +158,13 @@ public class PneumaticNetwork extends HbmNodeNet<Object, Object, PneumaticNode> 
         while (attempts < maxAttempts && !receiverList.isEmpty()) {
             int index = receiveOrder == RECEIVE_ROBIN ? Math.floorMod(nextReceiver + attempts, receiverList.size()) : attempts;
             PneumaticReceiver receiver = receiverList.get(index).getKey();
+            // Legacy compares the actual IInventory, not the sided access
+            // wrapper. A compressor may also be registered as a destination
+            // through a different face of its source inventory.
+            if (source.isSameInventory(receiver.access())) {
+                attempts++;
+                continue;
+            }
             if (!isValidReceiver(receiver)) {
                 receivers.remove(receiver);
                 attempts++;
@@ -167,17 +175,19 @@ public class PneumaticNetwork extends HbmNodeNet<Object, Object, PneumaticNode> 
                 continue;
             }
 
-            int moved = moveItems(source.handler(), receiver, sender, sourceSlots);
+            int moved = moveItems(source, receiver, sender, sourceSlots);
             if (moved > 0) {
                 lastTransfer = moved;
                 return true;
             }
+            if (!source.isLive()) return false;
             attempts++;
         }
         return false;
     }
 
-    private int moveItems(IItemHandler source, PneumaticReceiver receiver, PneumaticEndpoint sender, int[] sourceSlots) {
+    private int moveItems(PneumaticItemAccess sourceAccess, PneumaticReceiver receiver, PneumaticEndpoint sender, int[] sourceSlots) {
+        IItemHandler source = sourceAccess.handler();
         int transferMassLeft = ITEMS_PER_TRANSFER;
         int movedItems = 0;
         // TileEntityMachineAutocrafter was the sole legacy special case and
@@ -190,74 +200,44 @@ public class PneumaticNetwork extends HbmNodeNet<Object, Object, PneumaticNode> 
             if (sourceStack.isEmpty() || !passesFilter(sender, sourceStack)) {
                 continue;
             }
-            if (receiver.endpoint() != sender && !passesFilter(receiver.endpoint(), sourceStack)) {
+            if (receiver.endpoint() != null && receiver.endpoint() != sender && !passesFilter(receiver.endpoint(), sourceStack)) {
                 continue;
             }
 
             int proportionalValue = Math.max(1, Math.min(64, 64 / Math.max(1, sourceStack.getMaxStackSize())));
-            int movedFromSlot = moveIntoMatchingStacks(source, sourceSlot, receiver.handler(), sourceStack, transferMassLeft, proportionalValue, itemHardCap);
-            transferMassLeft -= movedFromSlot * proportionalValue;
-            movedItems += movedFromSlot;
-            if (transferMassLeft <= 0) {
-                break;
-            }
-
-            sourceStack = source.extractItem(sourceSlot, Integer.MAX_VALUE, true);
-            if (sourceStack.isEmpty()) {
-                continue;
-            }
-            int movedIntoEmpty = moveIntoEmptySlots(source, sourceSlot, receiver.handler(), sourceStack, transferMassLeft, proportionalValue, itemHardCap);
-            transferMassLeft -= movedIntoEmpty * proportionalValue;
-            movedItems += movedIntoEmpty;
-            if (transferMassLeft <= 0) {
-                break;
-            }
+            int budget = transferMassLeft / proportionalValue;
+            if (budget == 0) continue;
+            int delivered = moveFromSlot(sourceAccess, sourceSlot, receiver, sender, sourceStack, budget, itemHardCap);
+            transferMassLeft -= delivered * proportionalValue;
+            movedItems += delivered;
+            if (transferMassLeft <= 0 || !sourceAccess.isLive() || !isValidReceiver(receiver)) break;
         }
         return movedItems;
     }
 
-    private static int moveIntoMatchingStacks(IItemHandler source, int sourceSlot, IItemHandler destination,
-            ItemStack sourceStack, int transferMassLeft, int proportionalValue, int itemHardCap) {
+    private static int moveFromSlot(PneumaticItemAccess source, int sourceSlot, PneumaticReceiver receiver,
+            PneumaticEndpoint sender, ItemStack simulated, int budget, int itemHardCap) {
+        IItemHandler destination = receiver.handler();
+        // Forge permits a simulated extraction to share the original stack.
+        // Keep an independent identity across every real extraction and return.
+        ItemStack template = simulated.copy();
+        int available = simulated.getCount();
         int moved = 0;
-        for (int destSlot = 0; destSlot < destination.getSlots() && transferMassLeft > 0; destSlot++) {
-            ItemStack destStack = destination.getStackInSlot(destSlot);
-            if (destStack.isEmpty() || !ItemStack.isSameItemSameTags(sourceStack, destStack)) {
-                continue;
-            }
-            int maxByMass = transferMassLeft / proportionalValue;
-            int toMove = Math.min(Math.min(sourceStack.getCount(), maxByMass), itemHardCap);
-            int accepted = simulateAccepted(destination, destSlot, sourceStack, toMove);
-            if (accepted <= 0) {
-                continue;
-            }
-            moved += moveExact(source, sourceSlot, destination, destSlot, sourceStack, accepted);
-            transferMassLeft -= accepted * proportionalValue;
-            sourceStack = source.extractItem(sourceSlot, Integer.MAX_VALUE, true);
-            if (sourceStack.isEmpty()) {
-                break;
-            }
-        }
-        return moved;
-    }
-
-    private static int moveIntoEmptySlots(IItemHandler source, int sourceSlot, IItemHandler destination,
-            ItemStack sourceStack, int transferMassLeft, int proportionalValue, int itemHardCap) {
-        int moved = 0;
-        for (int destSlot = 0; destSlot < destination.getSlots() && transferMassLeft > 0; destSlot++) {
-            if (!destination.getStackInSlot(destSlot).isEmpty()) {
-                continue;
-            }
-            int maxByMass = transferMassLeft / proportionalValue;
-            int toMove = Math.min(Math.min(sourceStack.getCount(), maxByMass), itemHardCap);
-            int accepted = simulateAccepted(destination, destSlot, sourceStack, toMove);
-            if (accepted <= 0) {
-                continue;
-            }
-            moved += moveExact(source, sourceSlot, destination, destSlot, sourceStack, accepted);
-            transferMassLeft -= accepted * proportionalValue;
-            sourceStack = source.extractItem(sourceSlot, Integer.MAX_VALUE, true);
-            if (sourceStack.isEmpty()) {
-                break;
+        // The source fills compatible partial stacks before visiting empty slots.
+        for (int pass = 0; pass < 2; pass++) {
+            for (int slot = 0; slot < destination.getSlots(); slot++) {
+                ItemStack target = destination.getStackInSlot(slot);
+                boolean fillingEmpty = pass == 1;
+                if (target.isEmpty() != fillingEmpty) continue;
+                if (!fillingEmpty && !ItemStack.isSameItemSameTags(template, target)) continue;
+                int offer = Math.min(Math.min(available, budget - moved), itemHardCap);
+                int accepted = simulateAccepted(destination, slot, template, offer);
+                if (accepted <= 0) continue;
+                moved += moveExact(source, sourceSlot, receiver, sender, slot, template, accepted);
+                if (moved >= budget || !source.isLive() || !isValidReceiver(receiver)) return moved;
+                ItemStack next = source.handler().extractItem(sourceSlot, Integer.MAX_VALUE, true);
+                if (next.isEmpty() || !ItemStack.isSameItemSameTags(next, template)) return moved;
+                available = next.getCount();
             }
         }
         return moved;
@@ -267,22 +247,55 @@ public class PneumaticNetwork extends HbmNodeNet<Object, Object, PneumaticNode> 
         if (amount <= 0) {
             return 0;
         }
-        ItemStack offer = copyWithCount(template, amount);
+        ItemStack offer = template.copyWithCount(amount);
         ItemStack remaining = destination.insertItem(destSlot, offer, true);
         return amount - remaining.getCount();
     }
 
-    private static int moveExact(IItemHandler source, int sourceSlot, IItemHandler destination, int destSlot, ItemStack template, int amount) {
-        ItemStack extracted = source.extractItem(sourceSlot, amount, false);
+    private static int moveExact(PneumaticItemAccess source, int sourceSlot, PneumaticReceiver receiver,
+            PneumaticEndpoint sender, int destSlot, ItemStack template, int amount) {
+        if (!source.isLive() || !isValidReceiver(receiver)) {
+            return 0;
+        }
+        ItemStack extracted = source.handler().extractItem(sourceSlot, amount, false);
         if (extracted.isEmpty()) {
             return 0;
         }
-        ItemStack remaining = destination.insertItem(destSlot, extracted, false);
-        int moved = extracted.getCount() - remaining.getCount();
-        if (!remaining.isEmpty()) {
-            source.insertItem(sourceSlot, remaining, false);
+        // Simulation cannot reserve either capability. A source may change
+        // type or the destination may be removed during the real extraction.
+        if (!ItemStack.isSameItemSameTags(extracted, template) || !isValidReceiver(receiver)) {
+            returnToSource(source, sourceSlot, sender, extracted);
+            return 0;
         }
+        if (extracted.getCount() > amount) {
+            ItemStack excess = extracted.split(extracted.getCount() - amount);
+            returnToSource(source, sourceSlot, sender, excess);
+        }
+        int offered = extracted.getCount();
+        ItemStack remaining = receiver.handler().insertItem(destSlot, extracted, false);
+        int moved = offered - remaining.getCount();
+        returnToSource(source, sourceSlot, sender, remaining);
         return moved;
+    }
+
+    private static void returnToSource(PneumaticItemAccess source, int slot, PneumaticEndpoint sender, ItemStack stack) {
+        if (stack.isEmpty()) {
+            return;
+        }
+        ItemStack remaining = source.isLive() ? source.handler().insertItem(slot, stack, false) : stack;
+        if (remaining.isEmpty()) {
+            return;
+        }
+        BlockEntity location = source.owner() != null ? source.owner()
+                : sender instanceof BlockEntity blockEntity ? blockEntity : null;
+        if (location != null && location.getLevel() != null && !location.getLevel().isClientSide) {
+            BlockPos pos = source.pos() != null ? source.pos() : location.getBlockPos();
+            // Return already extracted cargo through the existing item-drop
+            // path. Never bypass an output-only capability with a raw setter.
+            HbmItemStackUtil.dropStack(location.getLevel(), pos, remaining);
+            return;
+        }
+        throw new IllegalStateException("Pneumatic source without a world owner rejected its transfer remainder: " + remaining);
     }
 
     private static boolean hasSendableItem(IItemHandler source, int[] sourceSlots, PneumaticEndpoint sender) {
@@ -311,13 +324,8 @@ public class PneumaticNetwork extends HbmNodeNet<Object, Object, PneumaticNode> 
     }
 
     private static boolean isValidReceiver(PneumaticReceiver receiver) {
-        return receiver != null
-                && receiver.handler() != null
-                && receiver.access().isLive()
-                // 1.7.10 only applied NodeNet#isBadLink to the receiver
-                // inventory.  The endpoint tube was retained for its filter,
-                // not as a second loaded-state gate on the receiver lease.
-                && receiver.endpoint() != null;
+        // NodeNet.isBadLink applies to the inventory. The optional tube only supplies a filter.
+        return receiver != null && receiver.handler() != null && receiver.access().isLive();
     }
 
     private static boolean inRange(@Nullable BlockPos source, @Nullable BlockPos destination, int maxRange) {
@@ -356,12 +364,6 @@ public class PneumaticNetwork extends HbmNodeNet<Object, Object, PneumaticNode> 
             values[index] = values[i];
             values[i] = temp;
         }
-    }
-
-    private static ItemStack copyWithCount(ItemStack stack, int count) {
-        ItemStack copy = stack.copy();
-        copy.setCount(count);
-        return copy;
     }
 
     private static final class ReceiverComparator implements Comparator<Map.Entry<PneumaticReceiver, Long>> {

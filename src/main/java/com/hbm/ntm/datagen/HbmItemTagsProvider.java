@@ -36,6 +36,11 @@ public class HbmItemTagsProvider extends ItemTagsProvider {
     @Override
     protected void addTags(HolderLookup.Provider provider) {
         addLithographyMaterialTags();
+        tag(com.hbm.ntm.item.FoundryMoldItem.CASTING_EXCLUDED_OUTPUTS).add(
+                ModItems.legacyItem("plate_desh").get(),
+                ModItems.legacyItem("plate_dineutronium").get(),
+                ModItems.legacyItem("plate_bismuth").get(),
+                ModItems.legacyItem("plate_euphemium").get());
         copy(HbmBlockTagsProvider.forgeBlockTag("ores"), forgeItemTag("ores"));
         copy(HbmBlockTagsProvider.forgeBlockTag("ores/iron"), forgeItemTag("ores/iron"));
         copy(HbmBlockTagsProvider.forgeBlockTag("ores/gold"), forgeItemTag("ores/gold"));
@@ -460,7 +465,6 @@ public class HbmItemTagsProvider extends ItemTagsProvider {
         addLegacyMaterialAliases("ingot", "ingots", "ingot_saturnite", "Saturnite");
         addLegacyMaterialAliases("ingot", "ingots", "ingot_meteorite", "Meteorite");
         addLegacyMaterialAliases("ingot", "ingots", "ingot_dineutronium", "Dineutronium");
-        addLegacyMaterialAliases("ingot", "ingots", "ingot_electronium", "Electronium");
         addLegacyMaterialAliases("ingot", "ingots", "ingot_cft", "CFT");
         addLegacyMaterialAliases("bedrockorefragment", "bedrock_ore_fragments", "fragment_iron", "Iron");
         addLegacyMaterialAliases("ingot", "ingots", "fragment_coltan", "Coltan");

@@ -1,5 +1,6 @@
 package com.hbm.ntm.compat.jei;
 
+import com.hbm.ntm.recipe.RecipeDisplayStacks;
 import com.hbm.ntm.HbmNtm;
 import com.hbm.ntm.recipe.HbmIngredient;
 import com.hbm.ntm.recipe.ParticleAcceleratorRecipe;
@@ -100,6 +101,7 @@ public final class ParticleAcceleratorRecipeCategory implements HbmJeiRecipeCate
 
     static List<ParticleAcceleratorRecipe> sorted(List<ParticleAcceleratorRecipe> recipes) {
         return recipes.stream()
+                .filter(RecipeDisplayStacks::hasResolvedInputs)
                 .sorted(Comparator.comparingInt(ParticleAcceleratorRecipe::sourceOrder)
                         .thenComparing(recipe -> recipe.getId().toString()))
                 .toList();

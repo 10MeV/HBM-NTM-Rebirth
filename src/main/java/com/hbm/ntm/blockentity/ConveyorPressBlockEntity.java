@@ -8,7 +8,6 @@ import com.hbm.ntm.energy.HbmEnergyStorage;
 import com.hbm.ntm.energy.HbmEnergyUtil.EnergyPort;
 import com.hbm.ntm.entity.item.MovingItemEntity;
 import com.hbm.ntm.item.ItemPressStamp;
-import com.hbm.ntm.recipe.ModRecipes;
 import com.hbm.ntm.recipe.PressRecipe;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.sound.LegacySoundPlayer;
@@ -20,7 +19,6 @@ import net.minecraft.network.Connection;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
-import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -36,7 +34,6 @@ import net.minecraftforge.items.ItemStackHandler;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.Comparator;
 import java.util.List;
 
 public class ConveyorPressBlockEntity extends HbmEnergyBlockEntity implements com.hbm.ntm.energy.HbmEnergyReceiver, LegacyLookOverlayProvider {
@@ -69,8 +66,8 @@ public class ConveyorPressBlockEntity extends HbmEnergyBlockEntity implements co
         }
     };
     // The unrestricted handler is retained for the menu and internal machine code.
-    private final LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> items);
-    private final LazyOptional<IItemHandler> sidedItemHandler = LazyOptional.of(SidedItemHandler::new);
+    private LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> items);
+    private LazyOptional<IItemHandler> sidedItemHandler = com.hbm.ntm.util.MachineItemCapability.create(SidedItemHandler::new);
 
     private double press;
     private double renderPress;
@@ -292,6 +289,13 @@ public class ConveyorPressBlockEntity extends HbmEnergyBlockEntity implements co
     }
 
     @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        itemHandler = LazyOptional.of(() -> items);
+        sidedItemHandler = com.hbm.ntm.util.MachineItemCapability.create(SidedItemHandler::new);
+    }
+
+    @Override
     public void invalidateCaps() {
         super.invalidateCaps();
         itemHandler.invalidate();
@@ -396,13 +400,7 @@ public class ConveyorPressBlockEntity extends HbmEnergyBlockEntity implements co
         if (level == null || input.isEmpty() || stamp.isEmpty()) {
             return null;
         }
-        SimpleContainer container = new SimpleContainer(input.copy(), stamp.copy());
-        return level.getRecipeManager().getAllRecipesFor(ModRecipes.PRESS.type().get()).stream()
-                .sorted(Comparator.comparingInt(PressRecipe::sourceOrder)
-                        .thenComparing(recipe -> recipe.getId().toString()))
-                .filter(recipe -> recipe.matches(container, level))
-                .findFirst()
-                .orElse(null);
+        return PressRecipe.find(level, input, stamp, recipe -> true);
     }
 
     private void damageStamp() {

@@ -114,7 +114,6 @@ import com.hbm.ntm.client.renderer.NuclearFogRenderer;
 import com.hbm.ntm.client.renderer.CoinRenderer;
 import com.hbm.ntm.client.renderer.CogRenderer;
 import com.hbm.ntm.client.renderer.ConveyorPressRenderer;
-import com.hbm.ntm.client.renderer.PistonInserterRenderer;
 import com.hbm.ntm.client.renderer.CraneSplitterRenderer;
 import com.hbm.ntm.client.renderer.CrashedBombRenderer;
 import com.hbm.ntm.client.renderer.CranePartitionerRenderer;
@@ -145,7 +144,7 @@ import com.hbm.ntm.client.renderer.FluidDuctBoxRenderer;
 import com.hbm.ntm.client.renderer.FluidDuctPaintableRenderer;
 import com.hbm.ntm.client.renderer.FluidBarrelRenderer;
 import com.hbm.ntm.client.renderer.FluidPipeRenderer;
-import com.hbm.ntm.client.renderer.FluidPipeAnchorRenderer;
+import com.hbm.ntm.client.renderer.PipeAnchorRenderer;
 import com.hbm.ntm.client.renderer.FluidTankRenderer;
 import com.hbm.ntm.client.renderer.FusionBoilerRenderer;
 import com.hbm.ntm.client.renderer.FusionBreederRenderer;
@@ -465,6 +464,7 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.EntityRenderersEvent;
 import net.minecraftforge.client.event.ModelEvent;
 import net.minecraftforge.client.event.RegisterColorHandlersEvent;
+import net.minecraftforge.client.event.RegisterItemDecorationsEvent;
 import net.minecraftforge.client.event.RegisterClientReloadListenersEvent;
 import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
 import net.minecraftforge.client.event.RegisterNamedRenderTypesEvent;
@@ -510,6 +510,7 @@ public final class ClientModEvents {
             MenuScreens.register(ModMenuTypes.SIREN.get(), SirenScreen::new);
             MenuScreens.register(ModMenuTypes.ASSEMBLY_MACHINE.get(), AssemblyMachineScreen::new);
             MenuScreens.register(ModMenuTypes.CHEMICAL_PLANT.get(), ChemicalPlantScreen::new);
+            MenuScreens.register(ModMenuTypes.BLACK_HOLE_COMPRESSOR.get(), com.hbm.ntm.client.screen.BlackHoleCompressorScreen::new);
             MenuScreens.register(ModMenuTypes.EUV_LITHOGRAPHY.get(), com.hbm.ntm.client.screen.EuvLithographyScreen::new);
             MenuScreens.register(ModMenuTypes.SEMICONDUCTOR_MACHINE.get(), com.hbm.ntm.client.screen.SemiconductorMachineScreen::new);
             MenuScreens.register(ModMenuTypes.ASSEMBLY_FACTORY.get(), AssemblyFactoryScreen::new);
@@ -590,6 +591,8 @@ public final class ClientModEvents {
             MenuScreens.register(ModMenuTypes.HEATER_HEATEX.get(), HeaterHeatexScreen::new);
             MenuScreens.register(ModMenuTypes.FLUID_TANK.get(), FluidTankScreen::new);
             MenuScreens.register(ModMenuTypes.FLUID_PUMP.get(), FluidPumpScreen::new);
+            MenuScreens.register(ModMenuTypes.FLOW_CONTROL_PUMP.get(), FluidPumpScreen::new);
+            MenuScreens.register(ModMenuTypes.NETWORK_SEPARATOR.get(), com.hbm.ntm.client.screen.NetworkSeparatorScreen::new);
             MenuScreens.register(ModMenuTypes.PNEUMATIC_TUBE.get(), PneumaticTubeScreen::new);
             MenuScreens.register(ModMenuTypes.PNEUMATIC_STORAGE_ACCESS.get(), PneumaticStorageAccessScreen::new);
             MenuScreens.register(ModMenuTypes.PNEUMATIC_STORAGE_CLUTTER.get(), PneumaticStorageClutterScreen::new);
@@ -629,7 +632,7 @@ public final class ClientModEvents {
             MenuScreens.register(ModMenuTypes.PARTICLE_ACCELERATOR.get(), ParticleAcceleratorScreen::new);
             MenuScreens.register(ModMenuTypes.TOOL_ABILITY.get(), ToolAbilityScreen::new);
             MenuScreens.register(ModMenuTypes.CABLE_DIODE.get(), CableDiodeScreen::new);
-            MenuScreens.register(ModMenuTypes.RADIO_TORCH.get(), RadioTorchScreen::new);
+            MenuScreens.register(ModMenuTypes.RADIO_TORCH.get(), RadioTorchScreen::create);
             MenuScreens.register(ModMenuTypes.RADIO_AUTOCAL.get(), RadioAutocalScreen::new);
             MenuScreens.register(ModMenuTypes.RADIO_TELEX.get(), RadioTelexScreen::new);
             MenuScreens.register(ModMenuTypes.RADIO_RECEIVER.get(), RadioReceiverScreen::new);
@@ -681,7 +684,7 @@ public final class ClientModEvents {
             ModItems.HOT_ITEMS.stream()
                     .map(RegistryObject::get)
                     .forEach(item -> ItemProperties.register(item, new ResourceLocation(HbmNtm.MOD_ID, "hot"),
-                            (stack, level, entity, seed) -> HotItem.isHot(stack) ? 1.0F : 0.0F));
+                            (stack, level, entity, seed) -> (float) HotItem.heatRatio(stack)));
             ModItems.RBMK_PELLET_ITEMS.stream()
                     .map(RegistryObject::get)
                     .filter(RBMKPelletItem.class::isInstance)
@@ -708,10 +711,11 @@ public final class ClientModEvents {
         event.registerBlockEntityRenderer(ModBlockEntities.MK2_PILE_DEVICE.get(), Mk2PileDeviceRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.ELECTRIC_PRESS.get(), ElectricPressRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.CONVEYOR_PRESS.get(), ConveyorPressRenderer::new);
-        event.registerBlockEntityRenderer(ModBlockEntities.PISTON_INSERTER.get(), PistonInserterRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.CAPACITOR.get(), CapacitorRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.RED_CABLE.get(), RedCableRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.CABLE_DIODE.get(), CableDiodeRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.NETWORK_SEPARATOR.get(), com.hbm.ntm.client.renderer.NetworkSeparatorRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.FLOW_CONTROL_PUMP.get(), com.hbm.ntm.client.renderer.FlowControlPumpRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.RED_CONNECTOR.get(), LegacyPylonRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.RED_PYLON.get(), LegacyPylonRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.RED_PYLON_MEDIUM.get(), LegacyPylonRenderer::new);
@@ -721,6 +725,7 @@ public final class ClientModEvents {
         event.registerBlockEntityRenderer(ModBlockEntities.RADIO_TORCH_RECEIVER.get(), RadioTorchRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.RADIO_TORCH_LOGIC.get(), RadioTorchRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.RADIO_TORCH_READER.get(), RadioTorchRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.RADIO_TORCH_RELAY.get(), RadioTorchRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.RADIO_TORCH_CONTROLLER.get(), RadioTorchRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.RADIO_TORCH_COUNTER.get(), RadioTorchRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.MULTIBLOCK_DUMMY.get(), MultiblockDummyRenderer::new);
@@ -740,7 +745,10 @@ public final class ClientModEvents {
         event.registerBlockEntityRenderer(ModBlockEntities.FLUID_DUCT_PAINTABLE_EXHAUST.get(),
                 FluidDuctPaintableRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.RED_CABLE_PAINTABLE.get(), FluidDuctPaintableRenderer::new);
-        event.registerBlockEntityRenderer(ModBlockEntities.FLUID_PIPE_ANCHOR.get(), FluidPipeAnchorRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.FLUID_PIPE_ANCHOR.get(),
+                context -> new PipeAnchorRenderer<>("pipe_anchor"));
+        event.registerBlockEntityRenderer(ModBlockEntities.PNEUMATIC_PIPE_ANCHOR.get(),
+                context -> new PipeAnchorRenderer<>("pipe_anchor_pneumatic"));
         event.registerBlockEntityRenderer(ModBlockEntities.MACHINE_FENSU.get(), FensuRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.MACHINE_BATTERY_SOCKET.get(), MachineBatterySocketRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.ASSEMBLY_MACHINE.get(), AssemblyMachineRenderer::new);
@@ -807,6 +815,7 @@ public final class ClientModEvents {
         event.registerBlockEntityRenderer(ModBlockEntities.GAS_FLARE.get(), LegacyVisibleMachineRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.CHIMNEY.get(), ChimneyRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.DYSON_MACHINE.get(), com.hbm.ntm.client.renderer.DysonRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.BLACK_HOLE_COMPRESSOR.get(), com.hbm.ntm.client.renderer.BlackHoleCompressorRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.EUV_LITHOGRAPHY.get(), com.hbm.ntm.client.renderer.EuvLithographyRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.SEMICONDUCTOR_MACHINE.get(), com.hbm.ntm.client.renderer.SemiconductorMachineRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.ASHPIT.get(), LegacyVisibleMachineRenderer::new);
@@ -1178,6 +1187,24 @@ public final class ClientModEvents {
         event.registerReloadListener(new LegacyModelReloadListener());
         event.registerReloadListener(new com.hbm.ntm.client.guide.QmawLibrary());
         event.registerReloadListener(new com.hbm.ntm.client.guide.JarTutorialLibrary());
+    }
+
+    @SubscribeEvent
+    public static void registerHeatOverlays(RegisterItemDecorationsEvent event) {
+        // The model override covers full heat (including JEI). As the stack cools, blend the
+        // same sprite over the cold model, below the stack count, like ItemRendererHot.
+        for (var entry : ModItems.HOT_ITEMS) {
+            var base = ModItems.INGOT_STEEL_DUSTED_ITEMS.contains(entry) ? ModItems.INGOT_STEEL_DUSTED : entry;
+            var texture = new ResourceLocation(HbmNtm.MOD_ID, "item/" + base.getId().getPath() + "_hot");
+            event.register(entry.get(), (graphics, font, stack, x, y) -> {
+                float heat = (float) HotItem.heatRatio(stack);
+                if (heat <= 0 || heat >= 1) return false;
+                var sprite = Minecraft.getInstance().getTextureAtlas(net.minecraft.world.inventory.InventoryMenu.BLOCK_ATLAS)
+                        .apply(texture);
+                graphics.blit(x, y, 180, 16, 16, sprite, 1.0F, 1.0F, 1.0F, heat);
+                return true;
+            });
+        }
     }
 
     @SubscribeEvent

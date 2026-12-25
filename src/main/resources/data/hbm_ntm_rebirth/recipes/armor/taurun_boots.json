@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "B": {
+      "item": "hbm_ntm_rebirth:steel_boots"
+    },
+    "K": {
+      "tag": "forge:plates/kevlar"
+    },
+    "T": {
+      "item": "hbm_ntm_rebirth:plate_armor_titanium"
+    }
+  },
+  "pattern": [
+    "KBK",
+    "T T"
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:taurun_boots"
+  },
+  "show_notification": true
+}

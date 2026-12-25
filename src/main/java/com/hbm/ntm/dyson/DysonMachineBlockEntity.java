@@ -56,14 +56,18 @@ public final class DysonMachineBlockEntity extends HbmEnergyNetworkBlockEntity i
         @Override public int getSlotLimit(int slot) { return slot == 0 ? 4 : 1; }
         @Override public boolean isItemValid(int slot, ItemStack stack) { return kind() == Kind.LAUNCHER && slot == 0 && stack.is(ModItems.SWARM_MEMBER.get()); }
     };
-    private final LazyOptional<IItemHandler> itemCapability = LazyOptional.of(() -> new IItemHandler() {
-        public int getSlots() { return 1; }
-        public ItemStack getStackInSlot(int slot) { return slot == 0 && !isRemoved() ? inventory.getStackInSlot(0) : ItemStack.EMPTY; }
-        public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) { return slot == 0 && !isRemoved() ? inventory.insertItem(0,stack,simulate) : stack; }
-        public ItemStack extractItem(int slot, int amount, boolean simulate) { return slot == 0 && !isRemoved() ? inventory.extractItem(0,amount,simulate) : ItemStack.EMPTY; }
-        public int getSlotLimit(int slot) { return slot == 0 ? 4 : 0; }
-        public boolean isItemValid(int slot, ItemStack stack) { return slot == 0 && inventory.isItemValid(0,stack); }
-    });
+    private LazyOptional<IItemHandler> itemCapability = createItemCapability();
+
+    private LazyOptional<IItemHandler> createItemCapability() {
+        return com.hbm.ntm.util.MachineItemCapability.create(() -> new IItemHandler() {
+            public int getSlots() { return 1; }
+            public ItemStack getStackInSlot(int slot) { return slot == 0 && !isRemoved() ? inventory.getStackInSlot(0) : ItemStack.EMPTY; }
+            public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) { return slot == 0 && !isRemoved() ? inventory.insertItem(0,stack,simulate) : stack; }
+            public ItemStack extractItem(int slot, int amount, boolean simulate) { return slot == 0 && !isRemoved() ? inventory.extractItem(0,amount,simulate) : ItemStack.EMPTY; }
+            public int getSlotLimit(int slot) { return slot == 0 ? 4 : 0; }
+            public boolean isItemValid(int slot, ItemStack stack) { return slot == 0 && inventory.isItemValid(0,stack); }
+        });
+    }
 
     public DysonMachineBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.DYSON_MACHINE.get(), pos, state, storage(((DysonMachineBlock)state.getBlock()).kind));
@@ -292,5 +296,11 @@ public final class DysonMachineBlockEntity extends HbmEnergyNetworkBlockEntity i
         if(capability==ForgeCapabilities.ITEM_HANDLER && kind()==Kind.LAUNCHER && !isRemoved()) return itemCapability.cast();
         return super.getCapability(capability,side);
     }
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        itemCapability = createItemCapability();
+    }
+
     @Override public void invalidateCaps() {super.invalidateCaps();itemCapability.invalidate();}
 }

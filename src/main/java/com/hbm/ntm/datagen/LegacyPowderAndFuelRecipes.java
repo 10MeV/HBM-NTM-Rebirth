@@ -95,12 +95,7 @@ public final class LegacyPowderAndFuelRecipes {
         // PowderRecipes.java:63
         mix(consumer, "scraps_tcalloy", FoundryScrapsItem.create(new MaterialStack(Mats.MAT_TCALLOY, MaterialShapes.INGOT.q(1))),
                 tag("dusts/steel"), tag("nuggets/technetium99"));
-        // PowderRecipes.java:64
-        mix(consumer, "scraps_steel", FoundryScrapsItem.create(new MaterialStack(Mats.MAT_STEEL, MaterialShapes.INGOT.q(1))),
-                tag("dusts/iron"), tag("dusts/coal"));
-        // PowderRecipes.java:65
-        mix(consumer, "scraps_steel_batch", FoundryScrapsItem.create(new MaterialStack(Mats.MAT_STEEL, MaterialShapes.INGOT.q(4))),
-                tag("dusts/iron"), tag("dusts/iron"), tag("dusts/iron"), tag("dusts/iron"), tag("dusts/coal"), tag("dusts/coal"), tag("dusts/coal"), tag("dusts/coal"));
+        // PowderRecipes.java:64-65 intentionally excluded: steelmaking requires a furnace.
         // PowderRecipes.java:67
         mix(consumer, "powder_flux_from_charcoal", new ItemStack(item("powder_flux"), 1),
                 Ingredient.of(Items.CHARCOAL), tag("sand"));

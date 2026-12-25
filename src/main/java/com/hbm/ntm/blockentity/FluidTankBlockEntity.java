@@ -97,7 +97,11 @@ public class FluidTankBlockEntity extends HbmFluidNetworkBlockEntity
     private static final String TAG_MODERN_INVENTORY = "Inventory";
     private static final String TAG_CUSTOM_NAME = "name";
     private static final String TAG_LEGACY_TANK = "tank";
-    private static final List<FluidPort> FLUID_PORTS = HbmFluidPortLayouts.fluidTank();
+    private static final java.util.Map<Direction, List<FluidPort>> FLUID_PORTS = java.util.Map.of(
+            Direction.NORTH, HbmFluidPortLayouts.fluidTank(Direction.NORTH),
+            Direction.SOUTH, HbmFluidPortLayouts.fluidTank(Direction.SOUTH),
+            Direction.EAST, HbmFluidPortLayouts.fluidTank(Direction.EAST),
+            Direction.WEST, HbmFluidPortLayouts.fluidTank(Direction.WEST));
 
     private final HbmFluidTank tank;
     private final RORDispatcher ror;
@@ -113,7 +117,7 @@ public class FluidTankBlockEntity extends HbmFluidNetworkBlockEntity
         }
     };
     private LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> items);
-    private LazyOptional<IItemHandler> externalItemHandler = LazyOptional.of(this::getExternalItemHandler);
+    private LazyOptional<IItemHandler> externalItemHandler = com.hbm.ntm.util.MachineItemCapability.create(this::getExternalItemHandler);
 
     private int mode = MODE_INPUT;
     private boolean exploded;
@@ -695,7 +699,10 @@ public class FluidTankBlockEntity extends HbmFluidNetworkBlockEntity
 
     @Override
     protected Iterable<FluidPort> getFluidPorts() {
-        return FLUID_PORTS;
+        BlockState state = getBlockState();
+        Direction facing = state.hasProperty(com.hbm.ntm.block.HorizontalMachineBlock.FACING)
+                ? state.getValue(com.hbm.ntm.block.HorizontalMachineBlock.FACING) : Direction.SOUTH;
+        return FLUID_PORTS.get(facing);
     }
 
     protected long getTransferSpeedFloor() {
@@ -867,7 +874,7 @@ public class FluidTankBlockEntity extends HbmFluidNetworkBlockEntity
     public void reviveCaps() {
         super.reviveCaps();
         internalItemHandler = LazyOptional.of(() -> items);
-        externalItemHandler = LazyOptional.of(this::getExternalItemHandler);
+        externalItemHandler = com.hbm.ntm.util.MachineItemCapability.create(this::getExternalItemHandler);
     }
 
     @Override

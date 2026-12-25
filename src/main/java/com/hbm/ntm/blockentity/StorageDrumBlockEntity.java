@@ -77,8 +77,8 @@ public class StorageDrumBlockEntity extends HbmFluidNetworkBlockEntity
     };
     // The unsided capability is the complete inventory for the menu and internal callers.
     // Automation must use the filtered facade below, matching legacy ISidedInventory rules.
-    private final LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> items);
-    private final LazyOptional<IItemHandler> externalItemHandler = LazyOptional.of(AccessibleItemHandler::new);
+    private LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> items);
+    private LazyOptional<IItemHandler> externalItemHandler = com.hbm.ntm.util.MachineItemCapability.create(AccessibleItemHandler::new);
 
     public StorageDrumBlockEntity(BlockPos pos, BlockState state) {
         this(pos, state, new HbmFluidTank(HbmFluids.WASTEFLUID, TANK_CAPACITY),
@@ -205,6 +205,13 @@ public class StorageDrumBlockEntity extends HbmFluidNetworkBlockEntity
         if (tag.contains("gas")) {
             gasTank.readFromNbt(tag, "gas");
         }
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        internalItemHandler = LazyOptional.of(() -> items);
+        externalItemHandler = com.hbm.ntm.util.MachineItemCapability.create(AccessibleItemHandler::new);
     }
 
     @Override

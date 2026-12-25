@@ -2,6 +2,7 @@ package com.hbm.ntm.multiblock;
 
 import com.hbm.ntm.blockentity.MultiblockDummyBlockEntity;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.BlockGetter;
@@ -16,6 +17,13 @@ import org.jetbrains.annotations.Nullable;
  * Marker for blocks that own dummy blocks placed by {@link MultiblockHelper}.
  */
 public interface MultiblockCoreBlock {
+    /** A cell-specific port needs the queried position, which the core block's getSignal would lose. */
+    interface RedstonePorts {
+        boolean canConnectAt(BlockState state, BlockPos offset, Direction side);
+
+        int signalAt(BlockState state, BlockGetter level, BlockPos corePos, BlockPos offset, Direction side);
+    }
+
     /** Only owners whose legacy blocks scheduled individual cells opt in. Ordinary dummies never tick. */
     interface ScheduledCells {
         void onCellPlaced(ServerLevel level, BlockPos pos);

@@ -55,9 +55,12 @@ public abstract class HbmEnergyAndFluidBlockEntity extends HbmFluidNetworkBlockE
     }
 
     private void createEnergyCapabilities() {
-        this.forgeEnergy = LazyOptional.of(() -> new ForgeEnergyAdapter(this.energy));
-        this.forgeEnergyInput = LazyOptional.of(() -> new ForgeEnergyAdapter(this.energy, true, false));
-        this.forgeEnergyOutput = LazyOptional.of(() -> new ForgeEnergyAdapter(this.energy, false, true));
+        forgeEnergy = com.hbm.ntm.util.MachineCapabilityLease.create(
+                live -> new ForgeEnergyAdapter(energy, true, true, live));
+        forgeEnergyInput = com.hbm.ntm.util.MachineCapabilityLease.create(
+                live -> new ForgeEnergyAdapter(energy, true, false, live));
+        forgeEnergyOutput = com.hbm.ntm.util.MachineCapabilityLease.create(
+                live -> new ForgeEnergyAdapter(energy, false, true, live));
     }
 
     public static <T extends HbmEnergyAndFluidBlockEntity> void serverTick(Level level, BlockPos pos, BlockState state, T blockEntity) {

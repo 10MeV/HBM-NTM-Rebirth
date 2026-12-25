@@ -65,12 +65,7 @@ public class MixerScreen extends AbstractContainerScreen<MixerMenu> {
             LegacyGuiElements.renderFluidTooltip(graphics, font, menu.tank(2),
                     menu.tankTooltip(2, hasShiftDown()), mouseX, mouseY);
         } else if (isLegacyHovering(152, 55, 8, 8, mouseX, mouseY)) {
-            graphics.renderComponentTooltip(font, List.of(
-                    Component.translatable("desc.gui.upgrade"),
-                    Component.translatable("desc.gui.upgrade.speed"),
-                    Component.translatable("desc.gui.upgrade.power"),
-                    Component.translatable("desc.gui.upgrade.overdrive")),
-                    mouseX, mouseY);
+            LegacyGuiElements.renderTooltip(graphics, font, LegacyGuiElements.getUpgradeInfo(menu), mouseX, mouseY);
         } else if (hasMultipleRecipes() && isLegacyRecipeButton(mouseX, mouseY)) {
             graphics.renderComponentTooltip(font, recipeTooltip(), mouseX, mouseY);
         }

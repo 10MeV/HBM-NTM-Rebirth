@@ -46,9 +46,7 @@ public class PWRAssembledBlock extends Block implements EntityBlock {
     /** Shared PWR/ICF refresh; the baked model reads fresh neighbours from the chunk snapshot. */
     public static void refreshConnectedTextureNeighborhood(Level level, BlockPos center) {
         if (!level.isClientSide) return;
-        for (BlockPos pos : BlockPos.betweenClosed(center.offset(-1, -1, -1), center.offset(1, 1, 1))) {
-            ClientGeometryInvalidationBridge.schedule(pos);
-        }
+        ClientGeometryInvalidationBridge.scheduleNeighborhood(center);
     }
 
     @Nullable

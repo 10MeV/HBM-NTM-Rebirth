@@ -1,0 +1,43 @@
+{
+  "type": "hbm_ntm_rebirth:assembly_machine",
+  "internal_name": "ass.anvil.furnace_combination",
+  "duration": 200,
+  "power": 100,
+  "input_items": [
+    {
+      "ingredient": {
+        "tag": "forge:stone_bricks/normal"
+      },
+      "count": 8
+    },
+    {
+      "ingredient": {
+        "tag": "minecraft:logs"
+      },
+      "count": 16,
+      "legacy_ore": "logWood"
+    },
+    {
+      "ingredient": {
+        "tag": "forge:cast_plates/copper"
+      },
+      "count": 2,
+      "legacy_ore": "plateCastCopper"
+    },
+    {
+      "ingredient": {
+        "tag": "forge:ingots/brick"
+      },
+      "count": 16,
+      "legacy_ore": "ingotBrick"
+    }
+  ],
+  "input_fluids": [],
+  "output_items": [
+    {
+      "item": "hbm_ntm_rebirth:furnace_combination"
+    }
+  ],
+  "output_fluids": [],
+  "pools": []
+}

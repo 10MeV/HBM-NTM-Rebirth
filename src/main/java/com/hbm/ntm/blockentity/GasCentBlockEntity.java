@@ -52,7 +52,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 public class GasCentBlockEntity extends HbmEnergyAndFluidBlockEntity
-        implements com.hbm.ntm.energy.HbmEnergyReceiver, MenuProvider, HbmStandardFluidReceiver {
+        implements com.hbm.ntm.energy.HbmEnergyReceiver, MenuProvider, HbmStandardFluidReceiver, com.hbm.ntm.api.tile.LegacyUpgradeInfoProvider {
     public static final int SLOT_OUTPUT_0 = 0;
     public static final int SLOT_OUTPUT_1 = 1;
     public static final int SLOT_OUTPUT_2 = 2;
@@ -103,8 +103,8 @@ public class GasCentBlockEntity extends HbmEnergyAndFluidBlockEntity
             return isItemValid(slot, stack) ? super.insertItem(slot, stack, simulate) : stack;
         }
     };
-    private final LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> items);
-    private final LazyOptional<IItemHandler> externalItemHandler = LazyOptional.of(AccessibleItemHandler::new);
+    private LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> items);
+    private LazyOptional<IItemHandler> externalItemHandler = com.hbm.ntm.util.MachineItemCapability.create(AccessibleItemHandler::new);
     private int progress;
     private boolean isProgressing;
     private int audioDuration;
@@ -412,6 +412,22 @@ public class GasCentBlockEntity extends HbmEnergyAndFluidBlockEntity
         return HbmInventoryMenuHelper.clearToDrops(items);
     }
 
+    @Override
+    public java.util.Map<UpgradeType, Integer> getValidUpgrades() {
+        return java.util.Map.of(UpgradeType.GAS_CENTRIFUGE, 1);
+    }
+
+    @Override
+    public void provideInfo(UpgradeType type, int level, List<Component> info, boolean extendedInfo) {
+        if (!canProvideInfo(type, level, extendedInfo)) return;
+        info.add(Component.literal(">>> ").append(Component.translatable(getBlockState().getBlock().getDescriptionId()))
+                .append(" <<<").withStyle(net.minecraft.ChatFormatting.YELLOW));
+        ItemMachineUpgrade.appendDefaultInfo(type, info);
+        info.add(Component.translatable(KEY_DELAY, SPEED_UPGRADE_PROCESSING_SPEED + "t"));
+        info.add(Component.translatable(KEY_CONSUMPTION,
+                com.hbm.ntm.util.HbmTextUtil.formatEnergyPerSecond(SPEED_UPGRADE_CONSUMPTION)));
+    }
+
     private boolean hasSpeedUpgrade() {
         return isSpeedUpgrade(items.getStackInSlot(SLOT_UPGRADE));
     }
@@ -615,6 +631,13 @@ public class GasCentBlockEntity extends HbmEnergyAndFluidBlockEntity
     @Override
     public ClientboundBlockEntityDataPacket getUpdatePacket() {
         return ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        internalItemHandler = LazyOptional.of(() -> items);
+        externalItemHandler = com.hbm.ntm.util.MachineItemCapability.create(AccessibleItemHandler::new);
     }
 
     @Override

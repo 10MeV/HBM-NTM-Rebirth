@@ -37,8 +37,7 @@ public class LegacyLightBlockEntity extends BlockEntity {
     private boolean on;
     private Direction lastSubscribedInputSide;
     private final BlockPos[] lightPos = new BlockPos[FLOODLIGHT_BEAM_COUNT];
-    private final LazyOptional<IEnergyStorage> energyHandler =
-            LazyOptional.of(() -> new ForgeEnergyAdapter((HbmEnergyReceiver) this, true, false));
+    private LazyOptional<IEnergyStorage> energyHandler = com.hbm.ntm.util.MachineCapabilityLease.create(live -> new ForgeEnergyAdapter((HbmEnergyReceiver) this, true, false, live));
 
     public LegacyLightBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.LEGACY_LIGHT.get(), pos, state);
@@ -329,6 +328,12 @@ public class LegacyLightBlockEntity extends BlockEntity {
         power = tag.getLong("power");
         delay = tag.getInt("delay");
         on = tag.getBoolean("isOn");
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        energyHandler = com.hbm.ntm.util.MachineCapabilityLease.create(live -> new ForgeEnergyAdapter((HbmEnergyReceiver) this, true, false, live));
     }
 
     @Override

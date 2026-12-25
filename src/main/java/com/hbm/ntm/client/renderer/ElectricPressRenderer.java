@@ -5,13 +5,11 @@ import com.hbm.ntm.blockentity.ElectricPressBlockEntity;
 import com.hbm.ntm.client.obj.ObjMachineModels;
 import com.hbm.ntm.client.render.LegacyPoseRotations;
 import com.mojang.blaze3d.vertex.PoseStack;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.Direction;
-import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
@@ -86,15 +84,8 @@ public class ElectricPressRenderer implements BlockEntityRenderer<ElectricPressB
         LegacyPoseRotations.rotateXDegrees(poseStack, -90.0F);
         poseStack.translate(1.0D, 1.0D - 0.0625D * 165.0D / 100.0D, 0.0D);
         poseStack.translate(-1.0D, -1.15D, 0.0D);
-        Minecraft.getInstance().getItemRenderer().renderStatic(
-                stack,
-                ItemDisplayContext.FIXED,
-                packedLight,
-                OverlayTexture.NO_OVERLAY,
-                poseStack,
-                buffer,
-                blockEntity.getLevel(),
-                0);
+        LegacyDecoItemRenderer.renderFramedItem(stack, blockEntity.getLevel(), poseStack, buffer,
+                packedLight, OverlayTexture.NO_OVERLAY);
         poseStack.popPose();
     }
 }

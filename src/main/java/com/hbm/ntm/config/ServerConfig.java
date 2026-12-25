@@ -9,6 +9,9 @@ public final class ServerConfig {
     public static ForgeConfigSpec.BooleanValue CRATE_OPEN_HELD;
     public static ForgeConfigSpec.BooleanValue CRATE_KEEP_CONTENTS;
     public static ForgeConfigSpec.IntValue AUTOCAL_MAX_CLOCK;
+    public static ForgeConfigSpec.IntValue MAX_BUFFER_LENGTH;
+    public static ForgeConfigSpec.IntValue MAX_STACK_SIZE;
+    public static ForgeConfigSpec.BooleanValue ROR_ALLOW_PING;
 
     static void define(ForgeConfigSpec.Builder builder) {
         builder.push("server");
@@ -30,6 +33,15 @@ public final class ServerConfig {
         AUTOCAL_MAX_CLOCK = builder
                 .comment("Legacy ServerConfig.AUTOCAL_MAX_CLOCK: maximum AUTOCAL MS-ES1 clockspeed command value, in script lines per tick.")
                 .defineInRange("autocalMaxClockSpeed", 20, 1, 100);
+        MAX_BUFFER_LENGTH = builder
+                .comment("Legacy ServerConfig.MAX_BUFFER_LENGTH: maximum characters in the AUTOCAL buffer and each stack entry.")
+                .defineInRange("autocalMaxBufferLength", 256, 1, Integer.MAX_VALUE);
+        MAX_STACK_SIZE = builder
+                .comment("Legacy ServerConfig.MAX_STACK_SIZE: AUTOCAL stack capacity, applied when its runtime is created or loaded.")
+                .defineInRange("autocalMaxStackSize", 256, 1, Integer.MAX_VALUE);
+        ROR_ALLOW_PING = builder
+                .comment("Legacy ServerConfig.ROR_ALLOW_PING: allow the internal RoR PING capability query.")
+                .define("rorAllowPing", true);
         builder.pop();
     }
 
@@ -55,6 +67,18 @@ public final class ServerConfig {
 
     public static int autocalMaxClockSpeed() {
         return intValue(AUTOCAL_MAX_CLOCK, 20, 1);
+    }
+
+    public static int autocalMaxBufferLength() {
+        return intValue(MAX_BUFFER_LENGTH, 256, 1);
+    }
+
+    public static int autocalMaxStackSize() {
+        return intValue(MAX_STACK_SIZE, 256, 1);
+    }
+
+    public static boolean rorAllowPing() {
+        return booleanValue(ROR_ALLOW_PING, true);
     }
 
     private static boolean booleanValue(ForgeConfigSpec.BooleanValue value, boolean fallback) {

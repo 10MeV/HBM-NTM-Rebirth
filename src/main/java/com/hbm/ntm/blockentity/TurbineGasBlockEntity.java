@@ -119,7 +119,7 @@ public class TurbineGasBlockEntity extends HbmEnergyAndFluidBlockEntity
     };
     // The two slots are battery and fuel-identifier configuration, never output.
     // Keep the complete inventory available only to the unsided menu/internal query.
-    private final LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> items);
+    private LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> items);
 
     private int rpm;
     private int temp = 20;
@@ -441,19 +441,20 @@ public class TurbineGasBlockEntity extends HbmEnergyAndFluidBlockEntity
     }
 
     private List<FluidPort> fuelLubeFluidPorts(Direction facing) {
+        // Legacy PortDef positions are proxy cells; FluidPort points one block outside them.
         return List.of(
-                fluidPort(relative(-1, 1, 0), facing.getOpposite()),
-                fluidPort(relative(1, 1, 0), facing));
+                fluidPort(relative(-2, 1, 0), facing.getOpposite()),
+                fluidPort(relative(2, 1, 0), facing));
     }
 
     private List<FluidPort> waterFluidPorts(Direction facing) {
         return List.of(
-                fluidPort(relative(-1, -4, 0), facing.getOpposite()),
-                fluidPort(relative(1, -4, 0), facing));
+                fluidPort(relative(-2, -4, 0), facing.getOpposite()),
+                fluidPort(relative(2, -4, 0), facing));
     }
 
     private List<FluidPort> steamFluidPorts(Direction side) {
-        return List.of(fluidPort(relative(0, -5, 1), side.getOpposite()));
+        return List.of(fluidPort(relative(0, -6, 1), side.getOpposite()));
     }
 
     private static FluidPort fluidPort(BlockPos offset, Direction side) {
@@ -986,6 +987,12 @@ public class TurbineGasBlockEntity extends HbmEnergyAndFluidBlockEntity
     @Override
     public ClientboundBlockEntityDataPacket getUpdatePacket() {
         return ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        internalItemHandler = LazyOptional.of(() -> items);
     }
 
     @Override

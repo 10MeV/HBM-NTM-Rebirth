@@ -30,7 +30,7 @@ public final class AllBlockHarvestGameTests {
             "block_asbestos:none:0:5.0 block_australium:pickaxe:1:5.0 block_bakelite:pickaxe:1:3.0 block_beryllium:pickaxe:1:5.0 block_bismuth:pickaxe:1:5.0 " +
             "block_boron:pickaxe:1:5.0 block_c4:none:0:2.0 block_cadmium:pickaxe:1:5.0 block_cap_fritz:pickaxe:1:5.0 block_cap_korl:pickaxe:1:5.0 " +
             "block_cap_nuka:pickaxe:1:5.0 block_cap_quantum:pickaxe:1:5.0 block_cap_rad:pickaxe:1:5.0 block_cap_sparkle:pickaxe:1:5.0 block_cdalloy:pickaxe:1:5.0 " +
-            "block_cobalt:pickaxe:1:5.0 block_coke:pickaxe:1:5.0 block_coltan:pickaxe:1:5.0 block_combine_steel:pickaxe:1:5.0 block_copper:pickaxe:1:5.0 " +
+            "block_cobalt:pickaxe:1:5.0 block_coke:pickaxe:1:5.0 block_coltan:pickaxe:1:5.0 block_combine_steel:pickaxe:1:5.0 " +
             "block_corium:pickaxe:1:100.0 block_corium_cobble:pickaxe:1:100.0 block_desh:pickaxe:1:5.0 block_dineutronium:pickaxe:1:5.0 block_dura_steel:pickaxe:1:5.0 " +
             "block_electrical_scrap:pickaxe:1:2.5 block_euphemium:pickaxe:1:5.0 block_euphemium_cluster:pickaxe:1:5.0 block_fallout:none:0:0.2 block_fiberglass:none:0:5.0 " +
             "block_fluorite:pickaxe:1:5.0 block_foam:none:1:0.5 block_graphite:pickaxe:1:5.0 block_insulator:none:0:5.0 block_lanthanium:pickaxe:1:5.0 " +
@@ -149,7 +149,7 @@ public final class AllBlockHarvestGameTests {
             "ore_uranium:pickaxe:1:5.0 ore_uranium_scorched:pickaxe:1:5.0 ore_volcano:pickaxe:1:-1.0 pa_beamline:pickaxe:1:5.0 pa_detector:pickaxe:1:5.0 " +
             "pa_dipole:pickaxe:1:5.0 pa_quadrupole:pickaxe:1:5.0 pa_rfc:pickaxe:1:5.0 pa_source:pickaxe:1:5.0 part_emitter:pickaxe:1:5.0 " +
             "pedestal:pickaxe:1:2.0 pile_block:pickaxe:1:15.0 pile_brick:pickaxe:1:5.0 pile_device:pickaxe:1:5.0 pink_barrel:pickaxe:1:0.5 " +
-            "pipe_anchor:pickaxe:1:5.0 piston_inserter:pickaxe:1:5.0 plant_dead_bigflower:axe:0:0.0 plant_flower_cd0:axe:0:0.0 plant_flower_cd1:axe:0:0.0 " +
+            "pipe_anchor:pickaxe:1:5.0 pipe_anchor_pneumatic:pickaxe:1:5.0 plant_dead_bigflower:axe:0:0.0 plant_flower_cd0:axe:0:0.0 plant_flower_cd1:axe:0:0.0 " +
             "plant_flower_foxglove:axe:0:0.0 plant_flower_nightshade:axe:0:0.0 plant_flower_tobacco:axe:0:0.0 plant_flower_weed:axe:0:0.0 plant_reeds:axe:0:0.0 " +
             "plant_tall_cd2:axe:0:0.0 plant_tall_cd3:axe:0:0.0 plant_tall_cd4:axe:0:0.0 plant_tall_weed:axe:0:0.0 platemetal:pickaxe:1:5.0 " +
             "plushie:none:0:0.0 pneumatic_storage_access:pickaxe:1:5.0 pneumatic_storage_clutter:pickaxe:1:5.0 pneumatic_storage_exporter:pickaxe:1:5.0 pneumatic_storage_importer:pickaxe:1:5.0 " +
@@ -159,7 +159,7 @@ public final class AllBlockHarvestGameTests {
             "pwr_control:pickaxe:1:5.0 pwr_controller:pickaxe:1:5.0 pwr_fuel:pickaxe:1:5.0 pwr_heatex:pickaxe:1:5.0 pwr_heatsink:pickaxe:1:5.0 " +
             "pwr_neutron_source:pickaxe:1:5.0 pwr_port:pickaxe:1:5.0 pwr_reflector:pickaxe:1:5.0 qe_containment:pickaxe:1:10.0 qe_sliding_door:pickaxe:1:10.0 " +
             "rad_absorber:pickaxe:1:5.0 rad_lava_block:none:0:100.0 radar_screen:pickaxe:1:5.0 radio_autocal:pickaxe:1:3.0 radio_telex:axe:0:3.0 " +
-            "radio_torch_controller:none:0:0.1 radio_torch_counter:none:0:0.1 radio_torch_logic:none:0:0.1 radio_torch_reader:none:0:0.1 radio_torch_receiver:none:0:0.1 " +
+            "radio_torch_controller:none:0:0.1 radio_torch_counter:none:0:0.1 radio_torch_logic:none:0:0.1 radio_torch_reader:none:0:0.1 radio_torch_receiver:none:0:0.1 radio_torch_relay:none:0:0.1 " +
             "radio_torch_sender:none:0:0.1 radiobox:pickaxe:1:5.0 radiorec:pickaxe:1:5.0 rail_booster:pickaxe:0:5.0 rail_dummy:pickaxe:1:5.0 " +
             "rail_highspeed:pickaxe:0:5.0 rail_large_buffer:pickaxe:1:5.0 rail_large_curve:pickaxe:1:5.0 rail_large_curve_7:pickaxe:1:5.0 rail_large_curve_9:pickaxe:1:5.0 " +
             "rail_large_ramp:pickaxe:1:5.0 rail_large_straight:pickaxe:1:5.0 rail_large_straight_short:pickaxe:1:5.0 rail_large_switch:pickaxe:1:5.0 rail_large_switch_flipped:pickaxe:1:5.0 " +
@@ -207,10 +207,17 @@ public final class AllBlockHarvestGameTests {
             "watz_element:pickaxe:1:5.0 watz_end:pickaxe:1:5.0 watz_pump:pickaxe:1:5.0 wood_barrier:axe:0:5.0 wood_structure:axe:0:5.0 " +
             "yellow_barrel:pickaxe:1:0.5 zirnox_destroyed:pickaxe:1:100.0";
 
+    // These modern machines have no 1.7.10 constructor. Keep their approved metal
+    // tool and hardness contracts separate from the source material inventory.
+    private static final String MODERN_CONTRACTS =
+            "machine_black_hole_compressor:pickaxe:1:5.0:iron " +
+            "dyson_launcher:pickaxe:1:10.0:iron dyson_receiver:pickaxe:1:10.0:iron dyson_converter_he:pickaxe:1:10.0:iron dyson_converter_tu:pickaxe:1:10.0:iron " +
+            "euv_lithography:pickaxe:1:5.0:iron silicon_crystal_grower:pickaxe:1:5.0:iron wafer_dicer:pickaxe:1:5.0:iron wafer_saw:pickaxe:1:5.0:iron ultrapure_water_machine:pickaxe:1:5.0:iron";
+
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "allBlockHarvestTools", timeoutTicks = 1000)
     public static void allRegisteredBlockToolContractsMatchSourceMaterials(GameTestHelper helper) {
         Map<String, String[]> expected = new HashMap<>();
-        for (String row : SOURCE_CONTRACTS.split(" ")) {
+        for (String row : (SOURCE_CONTRACTS + " " + MODERN_CONTRACTS).split(" ")) {
             var parts = row.split(":");
             expected.put(parts[0], parts);
         }
@@ -225,6 +232,7 @@ public final class AllBlockHarvestGameTests {
             if (contract == null) { errors.add("No source oracle for registered block " + id); continue; }
             var block = BuiltInRegistries.BLOCK.get(id);
             boolean requires = contract[2].equals("1");
+            boolean needsIron = contract.length == 5 && contract[4].equals("iron");
             for (var state : block.getStateDefinition().getPossibleStates()) {
                 if (!contract[3].equals("dynamic")) {
                     float sourceHardness = Float.parseFloat(contract[3]);
@@ -250,14 +258,16 @@ public final class AllBlockHarvestGameTests {
                 if (state.is(BlockTags.MINEABLE_WITH_PICKAXE) != pick || state.is(BlockTags.MINEABLE_WITH_AXE) != axe
                         || state.is(BlockTags.MINEABLE_WITH_SHOVEL) || state.is(BlockTags.MINEABLE_WITH_HOE))
                     addError(errors, state + " effective tool expected=" + contract[1]);
-                if (state.is(BlockTags.NEEDS_STONE_TOOL) || state.is(BlockTags.NEEDS_IRON_TOOL) || state.is(BlockTags.NEEDS_DIAMOND_TOOL))
-                    addError(errors, state + " extra source-absent harvest tier");
+                if (state.is(BlockTags.NEEDS_STONE_TOOL) || state.is(BlockTags.NEEDS_IRON_TOOL) != needsIron || state.is(BlockTags.NEEDS_DIAMOND_TOOL))
+                    addError(errors, state + " expected iron tool requirement=" + needsIron);
                 for (Item tool : tools) {
                     var stack = new ItemStack(tool);
                     boolean toolPick = tools.indexOf(tool) < 5;
                     boolean toolAxe = tool == Items.WOODEN_AXE || tool == Items.IRON_AXE;
                     boolean effective = toolPick && pick || toolAxe && axe;
-                    boolean correct = !requires || effective;
+                    boolean tierSufficient = !needsIron || tool == Items.IRON_PICKAXE || tool == Items.DIAMOND_PICKAXE
+                            || tool == Items.NETHERITE_PICKAXE;
+                    boolean correct = !requires || effective && tierSufficient;
                     boolean actualCorrect = !state.requiresCorrectToolForDrops() || stack.isCorrectToolForDrops(state);
                     if (actualCorrect != correct) addError(errors, state + " tool=" + tool + " expected harvest gate=" + correct);
                     float speed = !effective ? 1 : tool == Items.STONE_PICKAXE ? 4

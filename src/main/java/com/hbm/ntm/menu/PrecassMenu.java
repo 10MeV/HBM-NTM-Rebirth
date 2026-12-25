@@ -20,7 +20,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 
 import java.util.List;
 
-public class PrecassMenu extends AbstractContainerMenu implements IndustrialRecipeTransfer {
+public class PrecassMenu extends AbstractContainerMenu implements IndustrialRecipeTransfer, com.hbm.ntm.api.tile.LegacyUpgradeInfoMenu {
     private static final int MACHINE_SLOT_COUNT = 22;
     private static final int PLAYER_INVENTORY_START = MACHINE_SLOT_COUNT;
     private static final int PLAYER_INVENTORY_END = PLAYER_INVENTORY_START + 27;
@@ -164,5 +164,10 @@ public class PrecassMenu extends AbstractContainerMenu implements IndustrialReci
             return machine;
         }
         throw new IllegalStateException("Expected PRECASS block entity at " + pos);
+    }
+
+    @Override
+    public com.hbm.ntm.api.tile.LegacyUpgradeInfoProvider getUpgradeInfoProvider() {
+        return blockEntity;
     }
 }

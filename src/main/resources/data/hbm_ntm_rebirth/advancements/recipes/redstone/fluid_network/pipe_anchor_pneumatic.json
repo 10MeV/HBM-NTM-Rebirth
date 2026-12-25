@@ -1,0 +1,33 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "hbm_ntm_rebirth:fluid_network/pipe_anchor_pneumatic"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    },
+    "has_welded_copper_plate": {
+      "conditions": {
+        "items": [
+          {
+            "tag": "forge:welded_plates/copper"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    }
+  },
+  "requirements": [
+    [
+      "has_welded_copper_plate",
+      "has_the_recipe"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "hbm_ntm_rebirth:fluid_network/pipe_anchor_pneumatic"
+    ]
+  },
+  "sends_telemetry_event": false
+}

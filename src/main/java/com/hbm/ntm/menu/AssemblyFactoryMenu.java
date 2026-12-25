@@ -20,7 +20,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 
 import java.util.List;
 
-public class AssemblyFactoryMenu extends AbstractContainerMenu {
+public class AssemblyFactoryMenu extends AbstractContainerMenu implements com.hbm.ntm.api.tile.LegacyUpgradeInfoMenu {
     private static final int MACHINE_SLOT_COUNT = 60;
     private static final int PLAYER_INVENTORY_START = MACHINE_SLOT_COUNT;
     private static final int PLAYER_INVENTORY_END = PLAYER_INVENTORY_START + 27;
@@ -197,5 +197,10 @@ public class AssemblyFactoryMenu extends AbstractContainerMenu {
             return factory;
         }
         throw new IllegalStateException("Expected assembly factory block entity at " + pos);
+    }
+
+    @Override
+    public com.hbm.ntm.api.tile.LegacyUpgradeInfoProvider getUpgradeInfoProvider() {
+        return blockEntity;
     }
 }

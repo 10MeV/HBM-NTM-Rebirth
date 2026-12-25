@@ -2,6 +2,7 @@ package com.hbm.ntm.radiation;
 
 import com.hbm.ntm.api.item.HazardClass;
 import com.hbm.ntm.cleanroom.CleanroomEnvironment;
+import com.hbm.ntm.config.WeaponConfig;
 import com.hbm.ntm.explosion.vnt.WeaponExplosionUtil;
 import com.hbm.ntm.registry.ModItems;
 import com.hbm.ntm.util.HbmMathUtil;
@@ -203,6 +204,16 @@ public final class HazardExposureUtil {
         }
 
         switch (type) {
+            case ANTIMATTER_DROP -> {
+                if (!itemEntity.isRemoved() && itemEntity.onGround() && itemEntity.level() instanceof ServerLevel server) {
+                    itemEntity.discard();
+                    if (WeaponConfig.droppedAntimatterCellsEnabled()) {
+                        WeaponExplosionUtil.antimatter(server, itemEntity.getX(), itemEntity.getY(), itemEntity.getZ(),
+                                level, itemEntity, 50.0F).explode();
+                    }
+                    return true;
+                }
+            }
             case CLEANROOM_SENSITIVE -> {
                 if (level > 0 && itemEntity.onGround() && itemEntity.level() instanceof ServerLevel) {
                     itemEntity.setItem(scrapped(itemEntity.getItem(), level));

@@ -47,7 +47,17 @@ public final class LegacyGuiElements {
             UpgradeType.EFFECT,
             UpgradeType.POWER,
             UpgradeType.AFTERBURN,
-            UpgradeType.OVERDRIVE);
+            UpgradeType.OVERDRIVE,
+            UpgradeType.FORTUNE,
+            UpgradeType.SMELTER,
+            UpgradeType.NULLIFIER,
+            UpgradeType.SHREDDER,
+            UpgradeType.CENTRIFUGE,
+            UpgradeType.GAS_CENTRIFUGE,
+            UpgradeType.CRYSTALLIZER,
+            UpgradeType.SCREM,
+            UpgradeType.STACK,
+            UpgradeType.EJECTOR);
 
     public static final int STANDARD_COLOR_BACKGROUND = -0xFEFFFF0;
     public static final int STANDARD_COLOR_LINE0 = 0x505000FF;
@@ -422,7 +432,9 @@ public final class LegacyGuiElements {
         lines.add(Component.translatable("upgrade.gui.title"));
         for (UpgradeType type : UPGRADE_INFO_ORDER) {
             Integer maxLevel = validUpgrades.get(type);
-            if (maxLevel != null && provider.canProvideInfo(type, 0, false)) {
+            // The compatibility map is also used by the machine's upgrade calculation.
+            // Zero is not an item tier; providers may legitimately refuse an effect tooltip for it.
+            if (maxLevel != null && maxLevel > 0) {
                 lines.add(upgradeInfoLine(type, maxLevel));
             }
         }

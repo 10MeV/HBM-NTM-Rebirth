@@ -74,8 +74,8 @@ public abstract class PABlockEntity extends BlockEntity implements MenuProvider,
     protected final HbmFluidTank coldCoolant = new HbmFluidTank(HbmFluids.PERFLUOROMETHYL_COLD, 4_000).withPressure(0);
     protected final HbmFluidTank hotCoolant = new HbmFluidTank(HbmFluids.PERFLUOROMETHYL, 4_000).withPressure(0);
     protected final ItemStackHandler items;
-    private final LazyOptional<IItemHandler> coreItemHandler;
-    private final LazyOptional<IEnergyStorage> energyHandler;
+    private LazyOptional<IItemHandler> coreItemHandler;
+    private LazyOptional<IEnergyStorage> energyHandler;
     private final MachineFluidCapability fluidHandler;
     private final Map<BlockPos, PaProxyProvider> proxyDelegates = new HashMap<>();
     private final HbmFluidPortSubscriptionTracker fluidPortSubscriptions = new HbmFluidPortSubscriptionTracker();
@@ -107,8 +107,8 @@ public abstract class PABlockEntity extends BlockEntity implements MenuProvider,
                 return isItemValid(slot, stack) ? super.insertItem(slot, stack, simulate) : stack;
             }
         };
-        this.coreItemHandler = LazyOptional.of(this::createCoreItemHandler);
-        this.energyHandler = LazyOptional.of(() -> new ForgeEnergyAdapter(this, true, false));
+        this.coreItemHandler = com.hbm.ntm.util.MachineItemCapability.create(this::createCoreItemHandler);
+        this.energyHandler = com.hbm.ntm.util.MachineCapabilityLease.create(live -> new ForgeEnergyAdapter(this, true, false, live));
         this.fluidHandler = MachineFluidCapability.recipe(List.of(coldCoolant), List.of(hotCoolant),
                 this::onFluidChanged, this::isLoaded);
     }
@@ -559,6 +559,8 @@ public abstract class PABlockEntity extends BlockEntity implements MenuProvider,
     @Override
     public void reviveCaps() {
         super.reviveCaps();
+        coreItemHandler = com.hbm.ntm.util.MachineItemCapability.create(this::createCoreItemHandler);
+        energyHandler = com.hbm.ntm.util.MachineCapabilityLease.create(live -> new ForgeEnergyAdapter(this, true, false, live));
         fluidHandler.revive();
     }
 
@@ -614,7 +616,7 @@ public abstract class PABlockEntity extends BlockEntity implements MenuProvider,
         private final LazyOptional<IItemHandler> proxyItemHandler;
 
         private PaProxyProvider(IItemHandler itemHandler) {
-            this.proxyItemHandler = LazyOptional.of(() -> itemHandler);
+            this.proxyItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> itemHandler);
         }
 
         private void invalidate() {

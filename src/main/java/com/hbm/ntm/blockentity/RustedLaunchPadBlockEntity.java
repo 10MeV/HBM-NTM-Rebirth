@@ -77,8 +77,7 @@ public class RustedLaunchPadBlockEntity extends BlockEntity implements MenuProvi
             return isItemValid(slot, stack) ? super.insertItem(slot, stack, simulate) : stack;
         }
     };
-    private final LazyOptional<IItemHandler> itemHandler =
-            LazyOptional.of(() -> new RustedLaunchPadExternalItemHandler(items));
+    private LazyOptional<IItemHandler> itemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new RustedLaunchPadExternalItemHandler(items));
 
     private String customName;
     private boolean missileLoaded;
@@ -324,6 +323,12 @@ public class RustedLaunchPadBlockEntity extends BlockEntity implements MenuProvi
             cachedRenderBounds = new net.minecraft.world.phys.AABB(worldPosition.offset(-2, 0, -2), worldPosition.offset(3, 15, 3));
         }
         return cachedRenderBounds;
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        itemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new RustedLaunchPadExternalItemHandler(items));
     }
 
     @Override

@@ -22,8 +22,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.client.model.data.ModelData;
-import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -56,9 +54,15 @@ public final class Mk2PileCoreBlockEntity extends BlockEntity implements LegacyL
     }
 
     @Override
-    public @NotNull ModelData getModelData() {
-        return ModelData.builder().with(Mk2PileConnectedTextureData.CONNECTION_MASK,
-                Mk2PileConnectedTextureData.connectionMask(level, worldPosition)).build();
+    public void onLoad() {
+        super.onLoad();
+        if (level != null) Mk2PileStructureBlock.refreshConnectedTextureNeighborhood(level, worldPosition);
+    }
+
+    @Override
+    public void setRemoved() {
+        if (level != null) Mk2PileStructureBlock.refreshConnectedTextureNeighborhood(level, worldPosition);
+        super.setRemoved();
     }
 
     public void configure(int height, int width, int depth, int left, int up, Direction facing) {

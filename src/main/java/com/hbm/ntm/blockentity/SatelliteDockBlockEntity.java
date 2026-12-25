@@ -59,9 +59,8 @@ public class SatelliteDockBlockEntity extends BlockEntity implements MenuProvide
             setChanged();
         }
     };
-    private final LazyOptional<IItemHandler> menuItemHandler = LazyOptional.of(() -> items);
-    private final LazyOptional<IItemHandler> itemHandler =
-            LazyOptional.of(() -> new ExtractOnlySidedItemHandler(items, OUTPUT_SLOTS));
+    private LazyOptional<IItemHandler> menuItemHandler = LazyOptional.of(() -> items);
+    private LazyOptional<IItemHandler> itemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new ExtractOnlySidedItemHandler(items, OUTPUT_SLOTS));
     private String customName;
 
     public SatelliteDockBlockEntity(BlockPos pos, BlockState state) {
@@ -239,6 +238,13 @@ public class SatelliteDockBlockEntity extends BlockEntity implements MenuProvide
         super.load(tag);
         HbmInventoryMenuHelper.loadLegacyOrForgeItems(tag, items);
         customName = tag.getString(TAG_CUSTOM_NAME);
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        menuItemHandler = LazyOptional.of(() -> items);
+        itemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new ExtractOnlySidedItemHandler(items, OUTPUT_SLOTS));
     }
 
     @Override

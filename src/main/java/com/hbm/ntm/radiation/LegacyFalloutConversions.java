@@ -1725,7 +1725,6 @@ public final class LegacyFalloutConversions {
             "hbm_ntm_rebirth:nuke_prototype",
             "hbm_ntm_rebirth:nuke_solinium",
             "hbm_ntm_rebirth:nuke_tsar",
-            "hbm_ntm_rebirth:piston_inserter",
             "hbm_ntm_rebirth:pneumatic_storage_access",
             "hbm_ntm_rebirth:pole_satellite_receiver",
             "hbm_ntm_rebirth:pwr_controller",
@@ -1794,7 +1793,6 @@ public final class LegacyFalloutConversions {
             case "hbm_ntm_rebirth:nuke_boy", "hbm_ntm_rebirth:nuke_fleija", "hbm_ntm_rebirth:nuke_gadget", "hbm_ntm_rebirth:nuke_man", "hbm_ntm_rebirth:nuke_mike", "hbm_ntm_rebirth:nuke_n2", "hbm_ntm_rebirth:nuke_prototype", "hbm_ntm_rebirth:nuke_solinium", "hbm_ntm_rebirth:nuke_tsar" -> new DirectionMetadata(com.hbm.ntm.block.NuclearDeviceBlock.FACING, java.util.Map.of(Direction.EAST, 3, Direction.NORTH, 5, Direction.SOUTH, 4, Direction.WEST, 2));
             case "hbm_ntm_rebirth:nuke_custom" -> new DirectionMetadata(com.hbm.ntm.block.CustomNukeBlock.FACING, java.util.Map.of(Direction.EAST, 3, Direction.NORTH, 5, Direction.SOUTH, 4, Direction.WEST, 2));
             case "hbm_ntm_rebirth:nuke_fstbmb" -> new DirectionMetadata(com.hbm.ntm.block.BalefireBombBlock.FACING, java.util.Map.of(Direction.EAST, 5, Direction.NORTH, 2, Direction.SOUTH, 3, Direction.WEST, 4));
-            case "hbm_ntm_rebirth:piston_inserter" -> new DirectionMetadata(com.hbm.ntm.block.PistonInserterBlock.FACING, java.util.Map.of(Direction.DOWN, 0, Direction.EAST, 5, Direction.NORTH, 2, Direction.SOUTH, 3, Direction.UP, 1, Direction.WEST, 4));
             case "hbm_ntm_rebirth:pole_satellite_receiver" -> new DirectionMetadata(com.hbm.ntm.block.LegacyPoleSatelliteReceiverBlock.FACING, java.util.Map.of(Direction.EAST, 5, Direction.NORTH, 2, Direction.SOUTH, 3, Direction.WEST, 4));
             case "hbm_ntm_rebirth:pwr_controller" -> new DirectionMetadata(com.hbm.ntm.block.PWRControllerBlock.FACING, java.util.Map.of(Direction.EAST, 5, Direction.NORTH, 2, Direction.SOUTH, 3, Direction.WEST, 4));
             case "hbm_ntm_rebirth:radio_torch_controller" -> new DirectionMetadata(com.hbm.ntm.block.RadioTorchControllerDeviceBlock.FACING, java.util.Map.of(Direction.DOWN, 0, Direction.EAST, 5, Direction.NORTH, 2, Direction.SOUTH, 3, Direction.UP, 1, Direction.WEST, 4));
@@ -1883,7 +1881,7 @@ public final class LegacyFalloutConversions {
                     "hbm_ntm_rebirth:block_cobalt",
                     "hbm_ntm_rebirth:block_coltan",
                     "hbm_ntm_rebirth:block_combine_steel",
-                    "hbm_ntm_rebirth:block_copper",
+                    "minecraft:copper_block",
                     "hbm_ntm_rebirth:block_corium",
                     "hbm_ntm_rebirth:block_corium_cobble",
                     "hbm_ntm_rebirth:block_desh",
@@ -2297,7 +2295,7 @@ public final class LegacyFalloutConversions {
             case "hbm_ntm_rebirth:ore_volcano" -> projectOreVolcano(block, metadata);
             case "hbm_ntm_rebirth:pile_block" -> projectPileBlock(block, metadata);
             case "hbm_ntm_rebirth:pile_device" -> projectPileDevice(block, metadata);
-            case "hbm_ntm_rebirth:pipe_anchor" -> projectPipeAnchor(block, metadata);
+            case "hbm_ntm_rebirth:pipe_anchor", "hbm_ntm_rebirth:pipe_anchor_pneumatic" -> projectPipeAnchor(block, metadata);
             case "hbm_ntm_rebirth:platemetal" -> projectPlatemetal(block, metadata);
             case "hbm_ntm_rebirth:pneumatic_tube_paintable" -> projectPneumaticTubePaintable(block, metadata);
             case "hbm_ntm_rebirth:pribris_radiating" -> projectPribrisRadiating(block, metadata);
@@ -3017,7 +3015,8 @@ public final class LegacyFalloutConversions {
             if (modernPath == null) {
                 return null;
             }
-            ResourceLocation modernId = new ResourceLocation(HbmNtm.MOD_ID, modernPath);
+            // Source-backed aliases may intentionally reuse a native block instead of registering a duplicate.
+            ResourceLocation modernId = parseId(modernPath, HbmNtm.MOD_ID);
             return ForgeRegistries.BLOCKS.containsKey(modernId) ? ForgeRegistries.BLOCKS.getValue(modernId) : null;
         }
         if (normalized.contains(":") && !"hbm".equals(id.getNamespace()) && !HbmNtm.MOD_ID.equals(id.getNamespace())) {

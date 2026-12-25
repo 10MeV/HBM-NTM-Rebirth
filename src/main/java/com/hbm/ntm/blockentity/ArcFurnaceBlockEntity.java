@@ -57,7 +57,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 public class ArcFurnaceBlockEntity extends HbmEnergyBlockEntity
-        implements com.hbm.ntm.energy.HbmEnergyReceiver, MenuProvider, HbmLegacyButtonReceiver, ProductionMachineHost {
+        implements com.hbm.ntm.energy.HbmEnergyReceiver, MenuProvider, HbmLegacyButtonReceiver, ProductionMachineHost, com.hbm.ntm.api.tile.LegacyUpgradeInfoProvider {
     public static final int SLOT_ELECTRODE_0 = 0;
     public static final int SLOT_ELECTRODE_1 = 1;
     public static final int SLOT_ELECTRODE_2 = 2;
@@ -79,15 +79,26 @@ public class ArcFurnaceBlockEntity extends HbmEnergyBlockEntity
     private static final String TAG_IS_PROGRESSING = "isProgressing";
     private static final String TAG_HAS_MATERIAL = "hasMaterial";
     private static final String TAG_LIQUIDS = "liquids";
+    private static final String TAG_FINISHED_GRID = "finishedGrid";
+    private static final String TAG_BATCH_STARTED = "batchStarted";
     private static final String TAG_SYNC_ELECTRODE_PREFIX = "syncedElectrode";
     private static final int MAX_LIQUID = MaterialShapes.BLOCK.q(128);
     private static final Map<UpgradeType, Integer> VALID_UPGRADES = Map.of(UpgradeType.SPEED, 3);
 
     private final LegacyMachineUpgradeManager.SlotCache upgradeSlotCache =
             new LegacyMachineUpgradeManager.SlotCache(1);
+    // Track output ownership in the furnace, without adding tags to its products.
+    private final ItemStack[] finishedGrid = new ItemStack[SLOT_GRID_END - SLOT_GRID_START + 1];
     private final ItemStackHandler items = new ItemStackHandler(SLOT_COUNT) {
         @Override
         protected void onContentsChanged(int slot) {
+            if (slot >= SLOT_GRID_START && slot <= SLOT_GRID_END) {
+                int index = slot - SLOT_GRID_START;
+                ItemStack finished = finishedGrid[index];
+                if (finished != null && !ItemStack.isSameItemSameTags(finished, getStackInSlot(slot))) {
+                    finishedGrid[index] = null;
+                }
+            }
             setChanged();
             if (slot == SLOT_UPGRADE) {
                 upgradeSlotCache.invalidate();
@@ -111,7 +122,7 @@ public class ArcFurnaceBlockEntity extends HbmEnergyBlockEntity
                         && upgrade.getUpgradeType() == UpgradeType.SPEED;
             }
             if (slot >= SLOT_GRID_START && slot <= SLOT_QUEUE_END) {
-                return level == null || findRecipe(level, stack) != null;
+                return !isFinishedGridSlot(slot) && (level == null || findRecipe(level, stack) != null);
             }
             return false;
         }
@@ -142,9 +153,9 @@ public class ArcFurnaceBlockEntity extends HbmEnergyBlockEntity
         }
     };
     /** Full inventory capability for menu/internal callers (side == null only). */
-    private final LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> items);
+    private LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> items);
     /** Legacy ISidedInventory contract for pipes and other external automation. */
-    private final LazyOptional<IItemHandler> externalItemHandler = LazyOptional.of(AccessibleItemHandler::new);
+    private LazyOptional<IItemHandler> externalItemHandler = com.hbm.ntm.util.MachineItemCapability.create(AccessibleItemHandler::new);
 
     // The source accumulates a fraction, so changing upgrades never rescales completed work.
     private float progress;
@@ -158,6 +169,7 @@ public class ArcFurnaceBlockEntity extends HbmEnergyBlockEntity
     private boolean progressing;
     private boolean hasMaterial;
     private boolean liquidMode;
+    private boolean batchStarted;
     private boolean loadingInventory;
     private final List<MaterialStack> liquids = new ArrayList<>();
     private final byte[] syncedElectrodeStates = new byte[3];
@@ -177,6 +189,7 @@ public class ArcFurnaceBlockEntity extends HbmEnergyBlockEntity
         int oldUpgrade = furnace.upgrade;
         float oldLid = furnace.lid;
         boolean oldProgressing = furnace.progressing;
+        boolean oldBatchStarted = furnace.batchStarted;
         boolean oldHasMaterial = furnace.hasMaterial;
         int oldLiquidAmount = furnace.getLiquidAmount();
 
@@ -192,11 +205,15 @@ public class ArcFurnaceBlockEntity extends HbmEnergyBlockEntity
         }
 
         boolean ingredients = furnace.hasIngredients(level);
+        boolean preloaded = furnace.hasMaximumInputStorage(level);
+        boolean ioRedstone = furnace.hasRedstoneSignalOnIo(level, pos, state);
         boolean electrodes = furnace.hasElectrodes();
         int consumption = furnace.consumption();
         if (furnace.energy.getPower() > 0L) {
             if (ingredients && electrodes && furnace.delay <= 0
-                    && furnace.liquids.isEmpty()) {
+                    && furnace.liquids.isEmpty()
+                    && (furnace.batchStarted || preloaded || ioRedstone)) {
+                furnace.batchStarted = true;
                 if (furnace.lid > 0.0F) {
                     furnace.lid = Math.max(0.0F, furnace.lid - furnace.lidStep());
                     furnace.progress = 0;
@@ -206,12 +223,14 @@ public class ArcFurnaceBlockEntity extends HbmEnergyBlockEntity
                     furnace.energy.setPower(furnace.energy.getPower() - consumption);
                     if (furnace.progress >= 1.0F) {
                         furnace.process(level);
+                        furnace.batchStarted = false;
                         furnace.progress = 0;
                         furnace.delay = (int) (120.0D / (furnace.upgrade * 0.5D + 1.0D));
                         PollutionManager.incrementPollution(level, pos, PollutionType.SOOT, 10.0F);
                     }
                 }
             } else {
+                furnace.batchStarted = false;
                 if (furnace.delay > 0) {
                     furnace.delay--;
                 }
@@ -236,6 +255,7 @@ public class ArcFurnaceBlockEntity extends HbmEnergyBlockEntity
                 || oldUpgrade != furnace.upgrade
                 || oldLid != furnace.lid
                 || oldProgressing != furnace.progressing
+                || oldBatchStarted != furnace.batchStarted
                 || oldHasMaterial != furnace.hasMaterial
                 || oldLiquidAmount != furnace.getLiquidAmount();
         furnace.networkPackNT(25);
@@ -311,7 +331,8 @@ public class ArcFurnaceBlockEntity extends HbmEnergyBlockEntity
             int max = maxInputSizeFor(recipe, queued);
             for (int grid = SLOT_GRID_START; grid <= SLOT_GRID_END && !queued.isEmpty(); grid++) {
                 ItemStack existing = items.getStackInSlot(grid);
-                if (existing.isEmpty() || !ItemStack.isSameItemSameTags(existing, queued)) {
+                if (existing.isEmpty() || isFinishedGridSlot(grid)
+                        || !ItemStack.isSameItemSameTags(existing, queued)) {
                     continue;
                 }
                 int toMove = Math.min(Math.min(existing.getMaxStackSize() - existing.getCount(), queued.getCount()),
@@ -346,7 +367,7 @@ public class ArcFurnaceBlockEntity extends HbmEnergyBlockEntity
             if (input.isEmpty()) {
                 continue;
             }
-            GenericMachineRecipe recipe = processableRecipe(level, input);
+            GenericMachineRecipe recipe = processableRecipe(level, slot);
             if (recipe == null) {
                 continue;
             }
@@ -370,6 +391,7 @@ public class ArcFurnaceBlockEntity extends HbmEnergyBlockEntity
                 ItemStack output = recipe.getItemOutputEntries().get(0).representativeStack();
                 output.setCount(input.getCount() * output.getCount());
                 items.setStackInSlot(slot, output);
+                finishedGrid[slot - SLOT_GRID_START] = output.copyWithCount(1);
             }
         }
         for (int slot = SLOT_ELECTRODE_0; slot <= SLOT_ELECTRODE_2; slot++) {
@@ -407,6 +429,12 @@ public class ArcFurnaceBlockEntity extends HbmEnergyBlockEntity
         return null;
     }
 
+    private boolean isFinishedGridSlot(int slot) {
+        if (slot < SLOT_GRID_START || slot > SLOT_GRID_END) return false;
+        ItemStack finished = finishedGrid[slot - SLOT_GRID_START];
+        return finished != null && ItemStack.isSameItemSameTags(finished, items.getStackInSlot(slot));
+    }
+
     private static List<MaterialStack> liquidOutputs(GenericMachineRecipe recipe) {
         List<MaterialStack> outputs = recipe.getExtraData().arcMaterialOutputs();
         if (!outputs.isEmpty()) {
@@ -436,7 +464,9 @@ public class ArcFurnaceBlockEntity extends HbmEnergyBlockEntity
     }
 
     @Nullable
-    private GenericMachineRecipe processableRecipe(Level level, ItemStack input) {
+    private GenericMachineRecipe processableRecipe(Level level, int slot) {
+        if (isFinishedGridSlot(slot)) return null;
+        ItemStack input = items.getStackInSlot(slot);
         GenericMachineRecipe recipe = findRecipe(level, input);
         // A mode change can leave a molten batch too large for one solid output stack.
         // Keep it as feed in the grid, even when other slots finish in the same tick.
@@ -445,7 +475,37 @@ public class ArcFurnaceBlockEntity extends HbmEnergyBlockEntity
 
     private boolean hasIngredients(Level level) {
         for (int slot = SLOT_GRID_START; slot <= SLOT_GRID_END; slot++) {
-            if (processableRecipe(level, items.getStackInSlot(slot)) != null) {
+            if (processableRecipe(level, slot) != null) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * The normal automatic mode waits until every processing-grid slot is at its
+     * current recipe/upgrade limit.  This is deliberately based on raw inputs,
+     * not on non-empty slots: finished products never count as raw input.
+     */
+    private boolean hasMaximumInputStorage(Level level) {
+        for (int slot = SLOT_GRID_START; slot <= SLOT_GRID_END; slot++) {
+            ItemStack input = items.getStackInSlot(slot);
+            GenericMachineRecipe recipe = processableRecipe(level, slot);
+            if (recipe == null) {
+                return false;
+            }
+            int capacity = maxInputSizeFor(recipe, input);
+            if (capacity <= 0 || input.getCount() < capacity) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private boolean hasRedstoneSignalOnIo(Level level, BlockPos pos, BlockState state) {
+        for (EnergyPort port : energyPorts(state)) {
+            BlockPos io = port.conductorPos(pos).relative(port.direction().getOpposite());
+            if (level.isLoaded(io) && level.hasNeighborSignal(io)) {
                 return true;
             }
         }
@@ -540,6 +600,10 @@ public class ArcFurnaceBlockEntity extends HbmEnergyBlockEntity
     /** ContainerMachineArcFurnaceLarge.SlotArcFurnace has its own manual rule. */
     public boolean isValidManualGridInput(ItemStack stack) {
         return liquidMode || !stack.isEmpty() && stack.getCount() <= gridInputLimit(stack);
+    }
+
+    public boolean isValidManualGridInput(int slot, ItemStack stack) {
+        return !isFinishedGridSlot(slot) && isValidManualGridInput(stack);
     }
 
     private float lidStep() {
@@ -639,6 +703,16 @@ public class ArcFurnaceBlockEntity extends HbmEnergyBlockEntity
         return amount;
     }
 
+    public List<MaterialStack> getLiquidStacks() {
+        List<MaterialStack> result = new ArrayList<>(liquids.size());
+        for (MaterialStack stack : liquids) {
+            if (stack != null && !stack.isEmpty()) {
+                result.add(stack.copy());
+            }
+        }
+        return result;
+    }
+
     public int getLiquidColor() {
         for (MaterialStack stack : liquids) {
             if (stack != null && !stack.isEmpty() && stack.material != null) {
@@ -704,7 +778,7 @@ public class ArcFurnaceBlockEntity extends HbmEnergyBlockEntity
         if (electrode.burnt()) {
             return 3;
         }
-        return progressing || ArcElectrodeItem.getDurability(stack) > 0 ? (byte) 2 : (byte) 1;
+        return progressing || ArcElectrodeItem.hasBeenUsed(stack) ? (byte) 2 : (byte) 1;
     }
 
     @Override
@@ -871,6 +945,12 @@ public class ArcFurnaceBlockEntity extends HbmEnergyBlockEntity
     protected void saveAdditional(CompoundTag tag) {
         super.saveAdditional(tag);
         HbmInventoryMenuHelper.saveLegacyItemsCompoundToTag(tag, TAG_ITEMS, items);
+        int finishedMask = 0;
+        for (int slot = SLOT_GRID_START; slot <= SLOT_GRID_END; slot++) {
+            if (isFinishedGridSlot(slot)) finishedMask |= 1 << (slot - SLOT_GRID_START);
+        }
+        tag.putInt(TAG_FINISHED_GRID, finishedMask);
+        tag.putBoolean(TAG_BATCH_STARTED, batchStarted);
         tag.putFloat(TAG_PROGRESS, progress);
         tag.putInt(TAG_DELAY, delay);
         tag.putFloat(TAG_LID, lid);
@@ -888,6 +968,11 @@ public class ArcFurnaceBlockEntity extends HbmEnergyBlockEntity
             HbmInventoryMenuHelper.loadLegacyOrForgeItemsCompound(tag, TAG_ITEMS, items);
         } finally {
             loadingInventory = false;
+        }
+        int finishedMask = tag.getInt(TAG_FINISHED_GRID);
+        for (int slot = SLOT_GRID_START; slot <= SLOT_GRID_END; slot++) {
+            finishedGrid[slot - SLOT_GRID_START] = (finishedMask & (1 << (slot - SLOT_GRID_START))) != 0
+                    && !items.getStackInSlot(slot).isEmpty() ? items.getStackInSlot(slot).copyWithCount(1) : null;
         }
         delay = tag.getInt(TAG_DELAY);
         liquidMode = tag.getBoolean(TAG_LIQUID_MODE);
@@ -910,6 +995,8 @@ public class ArcFurnaceBlockEntity extends HbmEnergyBlockEntity
         upgradeSlotCache.invalidate();
         upgrade = upgradeLevels().getLevel(UpgradeType.SPEED);
         progress = readProgress(tag);
+        batchStarted = tag.contains(TAG_BATCH_STARTED) ? tag.getBoolean(TAG_BATCH_STARTED)
+                : delay <= 0 && (progress > 0.0F || lid == 0.0F);
     }
 
     private float readProgress(CompoundTag tag) {
@@ -930,6 +1017,13 @@ public class ArcFurnaceBlockEntity extends HbmEnergyBlockEntity
 
     private LegacyMachineUpgradeManager.Levels upgradeLevels() {
         return upgradeSlotCache.get(items, SLOT_UPGRADE, SLOT_UPGRADE, VALID_UPGRADES);
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        internalItemHandler = LazyOptional.of(() -> items);
+        externalItemHandler = com.hbm.ntm.util.MachineItemCapability.create(AccessibleItemHandler::new);
     }
 
     @Override
@@ -984,7 +1078,7 @@ public class ArcFurnaceBlockEntity extends HbmEnergyBlockEntity
                         : ItemStack.EMPTY;
             }
             if (mapped >= SLOT_GRID_START && mapped <= SLOT_GRID_END) {
-                return lid > 0.0F && (level == null || findRecipe(level, stack) == null)
+                return lid > 0.0F && (isFinishedGridSlot(mapped) || level == null || findRecipe(level, stack) == null)
                         ? items.extractItem(mapped, amount, simulate)
                         : ItemStack.EMPTY;
             }
@@ -1021,5 +1115,10 @@ public class ArcFurnaceBlockEntity extends HbmEnergyBlockEntity
             }
             return -1;
         }
+    }
+
+    @Override
+    public java.util.Map<UpgradeType, Integer> getValidUpgrades() {
+        return VALID_UPGRADES;
     }
 }

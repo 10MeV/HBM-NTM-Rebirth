@@ -27,6 +27,9 @@ public final class RotaryFurnaceRecipeRuntime {
             .thenComparing(recipe -> recipe.getId().toString());
     private static final List<RotaryFurnaceRecipe> FALLBACK_RECIPES = createFallbackRecipes();
 
+    private static final RecipeSnapshot<List<RotaryFurnaceRecipe>> ORDERED_ROTARY_FURNACE = RecipeSnapshot.ordered(
+            () -> ModRecipes.ROTARY_FURNACE.type().get(), RECIPE_ORDER);
+
     private RotaryFurnaceRecipeRuntime() {
     }
 
@@ -36,8 +39,7 @@ public final class RotaryFurnaceRecipeRuntime {
 
     public static List<Recipe> recipes(@Nullable RecipeManager recipeManager) {
         if (recipeManager != null) {
-            return recipeManager.getAllRecipesFor(ModRecipes.ROTARY_FURNACE.type().get()).stream()
-                    .sorted(RECIPE_ORDER)
+            return ORDERED_ROTARY_FURNACE.get(recipeManager).stream()
                     .map(Recipe::fromDatapack)
                     .toList();
         }

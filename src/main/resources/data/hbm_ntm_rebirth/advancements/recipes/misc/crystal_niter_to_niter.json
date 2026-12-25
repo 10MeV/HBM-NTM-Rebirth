@@ -1,0 +1,34 @@
+{
+  "parent": "minecraft:recipes/root",
+  "rewards": {
+    "recipes": [
+      "hbm_ntm_rebirth:smelting/crystal_niter_to_niter"
+    ]
+  },
+  "criteria": {
+    "has_crystal_niter_to_niter": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "hbm_ntm_rebirth:crystal_niter"
+            ]
+          }
+        ]
+      }
+    },
+    "has_the_recipe": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": {
+        "recipe": "hbm_ntm_rebirth:smelting/crystal_niter_to_niter"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_crystal_niter_to_niter",
+      "has_the_recipe"
+    ]
+  ]
+}

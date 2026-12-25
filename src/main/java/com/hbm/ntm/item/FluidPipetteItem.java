@@ -143,7 +143,7 @@ public class FluidPipetteItem extends Item implements IFillableItem {
 
     @Override
     public @Nullable ICapabilityProvider initCapabilities(ItemStack stack, @Nullable CompoundTag nbt) {
-        return new HbmFillableItemCapabilityProvider(stack, this, getMaxFill());
+        return new HbmFillableItemCapabilityProvider(stack, this, this::getCapacity);
     }
 
     @Override

@@ -16,6 +16,7 @@ public class RTTYCounterState {
     private boolean polling;
     private final String[] channels = new String[SLOT_COUNT];
     private final int[] lastCounts = new int[SLOT_COUNT];
+    private final boolean[] forceUpdate = new boolean[SLOT_COUNT];
 
     public RTTYCounterState() {
         clear();
@@ -35,7 +36,15 @@ public class RTTYCounterState {
 
     public void setChannel(int slot, String channel) {
         if (valid(slot)) {
-            channels[slot] = RTTYDeviceState.clean(channel);
+            String nextChannel = RTTYDeviceState.clean(channel);
+            forceUpdate[slot] |= !nextChannel.equals(channels[slot]);
+            channels[slot] = nextChannel;
+        }
+    }
+
+    public void forceUpdate(int slot) {
+        if (valid(slot)) {
+            forceUpdate[slot] = true;
         }
     }
 
@@ -53,6 +62,7 @@ public class RTTYCounterState {
         for (int i = 0; i < SLOT_COUNT; i++) {
             channels[i] = "";
             lastCounts[i] = 0;
+            forceUpdate[i] = false;
         }
     }
 
@@ -62,7 +72,8 @@ public class RTTYCounterState {
         }
         int normalized = Math.max(0, count);
         boolean changed = lastCounts[slot] != normalized;
-        boolean shouldBroadcast = polling || changed;
+        boolean shouldBroadcast = polling || forceUpdate[slot] || changed;
+        forceUpdate[slot] = false;
         lastCounts[slot] = normalized;
         return new CounterDecision(changed, shouldBroadcast, channels[slot], normalized);
     }
@@ -117,7 +128,7 @@ public class RTTYCounterState {
             if (tag.contains(key, Tag.TAG_STRING)) {
                 String value = RTTYDeviceState.clean(tag.getString(key));
                 changed |= !channels[i].equals(value);
-                channels[i] = value;
+                setChannel(i, value);
             }
         }
         return changed;

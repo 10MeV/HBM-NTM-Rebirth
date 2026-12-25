@@ -2,10 +2,17 @@ package com.hbm.ntm.recipe;
 
 import com.hbm.ntm.world.saveddata.AnnihilatorSavedData;
 import java.math.BigInteger;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 
 public final class AnnihilatorRecipeRuntime {
+    private static final RecipeSnapshot<Map<AnnihilatorSavedData.PoolKey, List<AnnihilatorRecipe>>> BY_POOL =
+            new RecipeSnapshot<>(manager -> manager.getAllRecipesFor(ModRecipes.ANNIHILATOR.type().get()).stream()
+                    .collect(Collectors.groupingBy(AnnihilatorRecipe::key)));
+
     private AnnihilatorRecipeRuntime() {
     }
 
@@ -17,11 +24,7 @@ public final class AnnihilatorRecipeRuntime {
         BigInteger previous = previousForPayout(increment, alwaysPayOut);
         ItemStack highest = ItemStack.EMPTY;
         BigInteger highestAmount = BigInteger.ZERO;
-        for (AnnihilatorRecipe recipe : level.getRecipeManager()
-                .getAllRecipesFor(ModRecipes.ANNIHILATOR.type().get())) {
-            if (!recipe.key().equals(key)) {
-                continue;
-            }
+        for (AnnihilatorRecipe recipe : BY_POOL.get(level.getRecipeManager()).getOrDefault(key, List.of())) {
             AnnihilatorRecipe.PayoutMatch match = recipe.highestPayoutMatch(previous, increment.current());
             ItemStack payout = match.payout();
             if (payout.isEmpty()) {

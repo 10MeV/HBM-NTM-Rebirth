@@ -30,14 +30,18 @@ public class ItemBlueprints extends Item {
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
-        if (level.isClientSide || !stack.hasTag()) {
+        if (!stack.hasTag()) {
             return InteractionResultHolder.pass(stack);
         }
 
         String pool = grabPool(stack);
         if (pool == null || pool.startsWith(LegacyBlueprintPools.PREFIX_SECRET)
-                || !player.getInventory().contains(new ItemStack(Items.PAPER))) {
+                || player.getInventory().countItem(Items.PAPER) < 1) {
             return InteractionResultHolder.pass(stack);
+        }
+
+        if (level.isClientSide) {
+            return InteractionResultHolder.sidedSuccess(stack, true);
         }
 
         player.getInventory().clearOrCountMatchingItems(candidate -> candidate.is(Items.PAPER), 1, player.inventoryMenu.getCraftSlots());

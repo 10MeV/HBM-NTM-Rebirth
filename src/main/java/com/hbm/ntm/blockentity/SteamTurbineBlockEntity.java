@@ -83,11 +83,9 @@ public class SteamTurbineBlockEntity extends HbmEnergyAndFluidBlockEntity
             return isItemValid(slot, stack) ? super.insertItem(slot, stack, simulate) : stack;
         }
     };
-    private final LazyOptional<IItemHandler> menuItemHandler = LazyOptional.of(() -> items);
-    private final LazyOptional<IItemHandler> batteryItemHandler =
-            LazyOptional.of(() -> new AccessibleItemHandler(SLOT_BATTERY, true));
-    private final LazyOptional<IItemHandler> bottomItemHandler =
-            LazyOptional.of(() -> new AccessibleItemHandler(SLOT_OUTPUT_CONTAINER_OUTPUT, false));
+    private LazyOptional<IItemHandler> menuItemHandler = LazyOptional.of(() -> items);
+    private LazyOptional<IItemHandler> batteryItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new AccessibleItemHandler(SLOT_BATTERY, true));
+    private LazyOptional<IItemHandler> bottomItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new AccessibleItemHandler(SLOT_OUTPUT_CONTAINER_OUTPUT, false));
     private int age;
     private int lastInputUsed;
     private int lastOutputProduced;
@@ -360,6 +358,14 @@ public class SteamTurbineBlockEntity extends HbmEnergyAndFluidBlockEntity
         energy.setPower(data.readLong());
         LegacyFluidTankPacket.read(data, inputTank);
         LegacyFluidTankPacket.read(data, outputTank);
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        menuItemHandler = LazyOptional.of(() -> items);
+        batteryItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new AccessibleItemHandler(SLOT_BATTERY, true));
+        bottomItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new AccessibleItemHandler(SLOT_OUTPUT_CONTAINER_OUTPUT, false));
     }
 
     @Override

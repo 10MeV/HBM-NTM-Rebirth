@@ -70,7 +70,7 @@ public class HeaterHeatexBlockEntity extends HbmFluidNetworkBlockEntity
             setChanged();
         }
     };
-    private final LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> items);
+    private LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> items);
 
     private int amountToCool = TANK_CAPACITY;
     private int tickDelay = 1;
@@ -483,6 +483,12 @@ public class HeaterHeatexBlockEntity extends HbmFluidNetworkBlockEntity
         heatEnergy = Math.max(0, data.readInt());
         amountToCool = Mth.clamp(data.readInt(), 1, inputTank.getMaxFill());
         tickDelay = Math.max(1, data.readInt());
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        itemHandler = LazyOptional.of(() -> items);
     }
 
     @Override

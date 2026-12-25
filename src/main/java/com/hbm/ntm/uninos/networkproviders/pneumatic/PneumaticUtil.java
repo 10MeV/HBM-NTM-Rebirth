@@ -9,11 +9,13 @@ import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.items.IItemHandler;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Collections;
 import java.util.EnumSet;
 import java.util.Optional;
 import java.util.Set;
 
 public final class PneumaticUtil {
+    private static final Set<Direction> ALL_CONNECTIONS = Collections.unmodifiableSet(EnumSet.allOf(Direction.class));
     public static final int PRESSURE_NONE_RANGE = 0;
     public static final int PRESSURE_LOW_RANGE = 10;
     public static final int PRESSURE_MEDIUM_RANGE = 25;
@@ -65,7 +67,7 @@ public final class PneumaticUtil {
     }
 
     public static Set<Direction> allConnections() {
-        return EnumSet.allOf(Direction.class);
+        return ALL_CONNECTIONS;
     }
 
     public static int identifier(BlockPos pos) {

@@ -1,0 +1,51 @@
+{
+  "type": "hbm_ntm_rebirth:assembly_machine",
+  "internal_name": "ass.anvil.machine_autosaw",
+  "duration": 200,
+  "power": 100,
+  "input_items": [
+    {
+      "ingredient": {
+        "tag": "forge:plates/steel"
+      },
+      "count": 4,
+      "legacy_ore": "plateSteel"
+    },
+    {
+      "ingredient": {
+        "tag": "forge:ingots/iron"
+      },
+      "count": 12,
+      "legacy_ore": "ingotIron"
+    },
+    {
+      "ingredient": {
+        "tag": "forge:ingots/copper"
+      },
+      "count": 2,
+      "legacy_ore": "ingotCopper"
+    },
+    {
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:circuit_vacuum_tube"
+      },
+      "count": 2,
+      "legacy_id": "hbm:circuit",
+      "legacy_meta": 0
+    },
+    {
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:sawblade"
+      },
+      "count": 1
+    }
+  ],
+  "input_fluids": [],
+  "output_items": [
+    {
+      "item": "hbm_ntm_rebirth:machine_autosaw"
+    }
+  ],
+  "output_fluids": [],
+  "pools": []
+}

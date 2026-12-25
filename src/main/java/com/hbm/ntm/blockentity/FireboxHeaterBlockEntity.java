@@ -81,8 +81,8 @@ public class FireboxHeaterBlockEntity extends BlockEntity
         }
     };
     // The unrestricted handler is retained for the menu and internal machine code.
-    private final LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> items);
-    private final LazyOptional<IItemHandler> sidedItemHandler = LazyOptional.of(SidedItemHandler::new);
+    private LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> items);
+    private LazyOptional<IItemHandler> sidedItemHandler = com.hbm.ntm.util.MachineItemCapability.create(SidedItemHandler::new);
 
     private int maxBurnTime;
     private int burnTime;
@@ -360,6 +360,13 @@ public class FireboxHeaterBlockEntity extends BlockEntity
     @Override
     public void handleUpdateTag(CompoundTag tag) {
         handleClientSyncTag(tag);
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        itemHandler = LazyOptional.of(() -> items);
+        sidedItemHandler = com.hbm.ntm.util.MachineItemCapability.create(SidedItemHandler::new);
     }
 
     @Override

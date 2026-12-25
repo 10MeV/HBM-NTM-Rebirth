@@ -1,0 +1,43 @@
+{
+  "type": "hbm_ntm_rebirth:assembly_machine",
+  "internal_name": "ass.anvil.substation",
+  "duration": 200,
+  "power": 100,
+  "input_items": [
+    {
+      "ingredient": {
+        "tag": "forge:any/concrete"
+      },
+      "count": 8,
+      "legacy_ore": "anyConcrete"
+    },
+    {
+      "ingredient": {
+        "tag": "forge:ingots/steel"
+      },
+      "count": 8,
+      "legacy_ore": "ingotSteel"
+    },
+    {
+      "ingredient": {
+        "tag": "forge:plates/polymer"
+      },
+      "count": 12
+    },
+    {
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:coil_copper"
+      },
+      "count": 8
+    }
+  ],
+  "input_fluids": [],
+  "output_items": [
+    {
+      "count": 2,
+      "item": "hbm_ntm_rebirth:substation"
+    }
+  ],
+  "output_fluids": [],
+  "pools": []
+}

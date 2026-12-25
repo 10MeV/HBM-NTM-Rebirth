@@ -410,7 +410,7 @@ public final class IndustrialRecipeTransferGameTests {
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "industrial_transfer")
     public static void industrialTransfersRespectSelectorsAndSharedSources(GameTestHelper helper) {
         try (var f = open(helper, ModBlocks.MACHINE_ASSEMBLY_MACHINE.get())) {
-            var recipe = (GenericMachineRecipe) f.recipe("assembly_machine/expensive_circuit");
+            var recipe = (GenericMachineRecipe) f.recipe("assembly_machine/plate_bismuth");
             f.rejected(RecipeTransferMenu.request(recipe), Result.UNAVAILABLE, "no selected assembly recipe");
             check(((AssemblyMachineBlockEntity) f.host).selectRecipe(recipe.getInternalName()), "assembly selection");
             f.transferBatch(recipe, recipe.getItemInputs(), 4);

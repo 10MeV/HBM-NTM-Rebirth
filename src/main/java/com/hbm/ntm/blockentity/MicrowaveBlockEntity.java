@@ -5,6 +5,7 @@ import com.hbm.ntm.energy.HbmEnergyStorage;
 import com.hbm.ntm.energy.HbmEnergyUtil;
 import com.hbm.ntm.menu.MicrowaveMenu;
 import com.hbm.ntm.network.HbmLegacyButtonReceiver;
+import com.hbm.ntm.recipe.StackRecipeCache;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
 import com.hbm.ntm.util.LegacyPatternMatcher;
@@ -17,14 +18,11 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.Container;
 import net.minecraft.world.MenuProvider;
-import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
@@ -68,9 +66,9 @@ public class MicrowaveBlockEntity extends HbmEnergyBlockEntity implements com.hb
             return isItemValid(slot, stack) ? super.insertItem(slot, stack, simulate) : stack;
         }
     };
-    private final LazyOptional<IItemHandler> menuItemHandler = LazyOptional.of(MenuItemHandler::new);
-    private final LazyOptional<IItemHandler> automationInputHandler = LazyOptional.of(() -> new SidedItemHandler(false));
-    private final LazyOptional<IItemHandler> automationOutputHandler = LazyOptional.of(() -> new SidedItemHandler(true));
+    private LazyOptional<IItemHandler> menuItemHandler = LazyOptional.of(MenuItemHandler::new);
+    private LazyOptional<IItemHandler> automationInputHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new SidedItemHandler(false));
+    private LazyOptional<IItemHandler> automationOutputHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new SidedItemHandler(true));
     private int time;
     private int speed;
 
@@ -177,8 +175,7 @@ public class MicrowaveBlockEntity extends HbmEnergyBlockEntity implements com.hb
         if (level == null || input.isEmpty()) {
             return false;
         }
-        Container container = new SimpleContainer(input.copyWithCount(1));
-        return level.getRecipeManager().getRecipeFor(RecipeType.SMELTING, container, level)
+        return StackRecipeCache.singleSmelting(level, input)
                 .map(recipe -> recipe.getResultItem(level.registryAccess()))
                 .map(stack -> stack.copy())
                 .filter(stack -> !stack.isEmpty())
@@ -189,8 +186,7 @@ public class MicrowaveBlockEntity extends HbmEnergyBlockEntity implements com.hb
         if (level == null || input.isEmpty()) {
             return ItemStack.EMPTY;
         }
-        Container container = new SimpleContainer(input.copyWithCount(1));
-        return level.getRecipeManager().getRecipeFor(RecipeType.SMELTING, container, level)
+        return StackRecipeCache.singleSmelting(level, input)
                 .map(recipe -> recipe.getResultItem(level.registryAccess()))
                 .map(stack -> stack.copy())
                 .filter(output -> !output.isEmpty() && (input.getItem().isEdible() || output.getItem().isEdible()))
@@ -315,6 +311,14 @@ public class MicrowaveBlockEntity extends HbmEnergyBlockEntity implements com.hb
         energy.setPower(data.readLong());
         time = data.readInt();
         speed = Math.max(0, Math.min(5, data.readInt()));
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        menuItemHandler = LazyOptional.of(MenuItemHandler::new);
+        automationInputHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new SidedItemHandler(false));
+        automationOutputHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new SidedItemHandler(true));
     }
 
     @Override

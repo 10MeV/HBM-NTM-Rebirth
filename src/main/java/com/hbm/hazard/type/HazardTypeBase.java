@@ -54,6 +54,7 @@ public abstract class HazardTypeBase {
             case HYDROACTIVE -> HazardRegistry.HYDROACTIVE;
             case EXPLOSIVE -> HazardRegistry.EXPLOSIVE;
             case CLEANROOM_SENSITIVE -> HazardRegistry.CLEANROOM_SENSITIVE;
+            case ANTIMATTER_DROP -> HazardRegistry.ANTIMATTER_DROP;
         };
     }
 }

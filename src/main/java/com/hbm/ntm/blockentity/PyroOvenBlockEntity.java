@@ -22,6 +22,7 @@ import com.hbm.ntm.pollution.PollutionManager;
 import com.hbm.ntm.pollution.PollutionType;
 import com.hbm.ntm.recipe.LegacyMachineUpgradeManager;
 import com.hbm.ntm.recipe.ModRecipes;
+import com.hbm.ntm.recipe.RecipeSnapshot;
 import com.hbm.ntm.recipe.PyroOvenRecipe;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.sound.LegacyMachineAudioBridge;
@@ -59,7 +60,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 public class PyroOvenBlockEntity extends HbmEnergyAndFluidBlockEntity
-        implements com.hbm.ntm.energy.HbmEnergyReceiver, MenuProvider, HbmStandardFluidTransceiver {
+        implements com.hbm.ntm.energy.HbmEnergyReceiver, MenuProvider, HbmStandardFluidTransceiver, com.hbm.ntm.api.tile.LegacyUpgradeInfoProvider {
     public static final int SLOT_BATTERY = 0;
     public static final int SLOT_INPUT = 1;
     public static final int SLOT_OUTPUT = 2;
@@ -67,6 +68,10 @@ public class PyroOvenBlockEntity extends HbmEnergyAndFluidBlockEntity
     public static final int SLOT_UPGRADE_1 = 4;
     public static final int SLOT_UPGRADE_2 = 5;
     public static final int ITEM_COUNT = 6;
+
+    private static final RecipeSnapshot<List<PyroOvenRecipe>> ORDERED_PYRO_OVEN = RecipeSnapshot.ordered(
+            () -> ModRecipes.PYRO_OVEN.type().get(), Comparator.comparingInt(PyroOvenRecipe::sourceOrder)
+                    .thenComparing(recipe -> recipe.getId().toString()));
 
     private static final String TAG_INVENTORY = "Inventory";
     private static final String TAG_CUSTOM_NAME = "name";
@@ -114,9 +119,8 @@ public class PyroOvenBlockEntity extends HbmEnergyAndFluidBlockEntity
             return isItemValid(slot, stack) ? super.insertItem(slot, stack, simulate) : stack;
         }
     };
-    private final LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> items);
-    private final LazyOptional<IItemHandler> externalItemHandler =
-            LazyOptional.of(() -> new PyroOvenExternalItemHandler(items));
+    private LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> items);
+    private LazyOptional<IItemHandler> externalItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new PyroOvenExternalItemHandler(items));
 
     private float progress;
     private boolean progressing;
@@ -443,6 +447,13 @@ public class PyroOvenBlockEntity extends HbmEnergyAndFluidBlockEntity
     }
 
     @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        itemHandler = LazyOptional.of(() -> items);
+        externalItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new PyroOvenExternalItemHandler(items));
+    }
+
+    @Override
     public void invalidateCaps() {
         super.invalidateCaps();
         itemHandler.invalidate();
@@ -463,7 +474,8 @@ public class PyroOvenBlockEntity extends HbmEnergyAndFluidBlockEntity
         changed |= setInputTankTypeFromIdentifier();
         changed |= updateUpgrades();
         if (smokeTank.getFill() > 0) {
-            tryProvideFluidToPorts(smokeTank.getTankType(), smokeTank.getPressure(), this);
+            com.hbm.ntm.fluid.HbmFluidUtil.tryProvideToPorts(level, worldPosition, smokePorts(getBlockState()),
+                    smokeTank.getTankType(), smokeTank.getPressure(), this);
         }
 
         progressing = false;
@@ -509,7 +521,7 @@ public class PyroOvenBlockEntity extends HbmEnergyAndFluidBlockEntity
         prevAnim = anim;
         boolean skipAnimation = LegacyClientAnimationLod.shouldSkipAnimationUpdate(level, pos);
         Direction dir = legacyFacing(state);
-        Direction rot = dir.getClockWise();
+        Direction rot = dir.getCounterClockWise();
         if (progressing) {
             if (!skipAnimation) {
                 anim++;
@@ -575,11 +587,7 @@ public class PyroOvenBlockEntity extends HbmEnergyAndFluidBlockEntity
             }
         }
         SimpleContainer container = new SimpleContainer(items.getStackInSlot(SLOT_INPUT));
-        for (PyroOvenRecipe recipe : level.getRecipeManager().getAllRecipesFor(ModRecipes.PYRO_OVEN.type().get())
-                .stream()
-                .sorted(Comparator.comparingInt(PyroOvenRecipe::sourceOrder)
-                        .thenComparing(recipe -> recipe.getId().toString()))
-                .toList()) {
+        for (PyroOvenRecipe recipe : ORDERED_PYRO_OVEN.get(level.getRecipeManager())) {
             if (recipe.matches(container, level) && doesRecipeMatch(recipe)) {
                 lastRecipeId = recipe.getId();
                 return recipe;
@@ -709,7 +717,8 @@ public class PyroOvenBlockEntity extends HbmEnergyAndFluidBlockEntity
 
     private static List<FluidPort> fluidPorts(BlockState state) {
         Direction dir = legacyFacing(state);
-        Direction rot = dir.getClockWise();
+        // Match MachinePyroOven's actual proxies and the old getRotation(DOWN) ports.
+        Direction rot = dir.getCounterClockWise();
         List<FluidPort> ports = new ArrayList<>();
         for (int i = -2; i <= 2; i++) {
             ports.add(FluidPort.of(dir.getStepX() * i + rot.getStepX() * 3, 0,
@@ -720,7 +729,7 @@ public class PyroOvenBlockEntity extends HbmEnergyAndFluidBlockEntity
 
     private static List<EnergyPort> energyPorts(BlockState state) {
         Direction dir = legacyFacing(state);
-        Direction rot = dir.getClockWise();
+        Direction rot = dir.getCounterClockWise();
         List<EnergyPort> ports = new ArrayList<>();
         for (int i = -2; i <= 2; i++) {
             ports.add(EnergyPort.of(dir.getStepX() * i + rot.getStepX() * 3, 0,
@@ -730,7 +739,7 @@ public class PyroOvenBlockEntity extends HbmEnergyAndFluidBlockEntity
     }
 
     private static List<FluidPort> smokePorts(BlockState state) {
-        Direction rot = legacyFacing(state).getClockWise();
+        Direction rot = legacyFacing(state).getCounterClockWise();
         return List.of(FluidPort.of(-rot.getStepX(), 3, -rot.getStepZ(), Direction.UP));
     }
 
@@ -794,5 +803,10 @@ public class PyroOvenBlockEntity extends HbmEnergyAndFluidBlockEntity
         public boolean isItemValid(int slot, ItemStack stack) {
             return isLoaded() && slot == 0 && items.isItemValid(SLOT_INPUT, stack);
         }
+    }
+
+    @Override
+    public java.util.Map<UpgradeType, Integer> getValidUpgrades() {
+        return VALID_UPGRADES;
     }
 }

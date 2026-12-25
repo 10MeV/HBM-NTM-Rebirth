@@ -461,6 +461,247 @@ import net.minecraftforge.registries.RegistryObject;
 // opt-in missile-only verification profile use the same explicit entrypoint.
 @PrefixGameTestTemplate(false)
 public final class EnergyMk2GameTests {
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "fluidPortGeometry", timeoutTicks = 400)
+    public static void smallTankAndPumpjackUseRotatedAssembledFluidPorts(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(230, 12, 230));
+        forceLoadedChunks(level, pos.offset(-12, -4, -12), pos.offset(12, 8, 12));
+        for (var block : List.of(ModBlocks.MACHINE_FLUIDTANK.get(), ModBlocks.MACHINE_PUMPJACK.get())) {
+            for (Direction facing : Direction.Plane.HORIZONTAL) {
+                clearBox(level, pos.offset(-10, -2, -10), pos.offset(10, 6, 10));
+                var state = block.defaultBlockState().setValue(HorizontalMachineBlock.FACING, facing);
+                level.setBlock(pos, state, Block.UPDATE_ALL);
+                ((LegacyMultiblockPlaceable) block).completeDirectMultiblockPlacement(level, pos, state, null, ItemStack.EMPTY);
+                var host = (HbmFluidNetworkBlockEntity) level.getBlockEntity(pos);
+                if (host instanceof FluidTankBlockEntity smallTank) {
+                    smallTank.setIdentifiedType(HbmFluids.DIESEL);
+                    Direction side = facing.getClockWise();
+                    for (int sign : new int[] {-1, 1}) {
+                        for (int lateral : new int[] {-1, 1}) {
+                            var port = new HbmFluidUtil.FluidPort(LegacyMultiblockOffsets.relative(facing, side, sign * 2, lateral, 0),
+                                    sign < 0 ? facing.getOpposite() : facing);
+                            Runnable tick = () -> FluidTankBlockEntity.serverTick(level, pos, state, smallTank);
+                            smallTank.setMode(FluidTankBlockEntity.MODE_INPUT);
+                            verifyAssembledFluidPort(level, host, port, smallTank.getTank(), false, tick);
+                            smallTank.setMode(FluidTankBlockEntity.MODE_OUTPUT);
+                            verifyAssembledFluidPort(level, host, port, smallTank.getTank(), true, tick);
+                        }
+                    }
+                } else {
+                    var pumpjack = (OilDrillBlockEntity) host;
+                    Direction side = facing.getCounterClockWise();
+                    for (int distance : new int[] {2, 4}) {
+                        for (int sign : new int[] {-1, 1}) {
+                            var port = new HbmFluidUtil.FluidPort(LegacyMultiblockOffsets.relative(facing, side, sign * 2, distance, 0),
+                                    sign < 0 ? facing.getOpposite() : facing);
+                            for (var tank : pumpjack.getSendingTanks()) {
+                                verifyAssembledFluidPort(level, host, port, tank, true,
+                                        () -> OilDrillBlockEntity.serverTick(level, pos, state, pumpjack));
+                            }
+                        }
+                    }
+                }
+                clearBox(level, pos.offset(-10, -2, -10), pos.offset(10, 6, 10));
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "fluidPortGeometry", timeoutTicks = 400)
+    public static void pyroAndGasTurbinePlayerPlacementSupportsAllFourFacings(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var support = helper.absolutePos(new BlockPos(280, 10, 280));
+        forceLoadedChunks(level, support.offset(-16, -4, -16), support.offset(16, 10, 16));
+        var player = gameTestPlayer(level);
+        player.getAbilities().instabuild = true;
+        for (var block : List.of(ModBlocks.MACHINE_PYROOVEN.get(), ModBlocks.MACHINE_TURBINEGAS.get())) {
+            for (Direction facing : Direction.Plane.HORIZONTAL) {
+                clearBox(level, support.offset(-14, -2, -14), support.offset(14, 8, 14));
+                level.setBlock(support, Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+                player.setYRot(facing.getOpposite().toYRot());
+                player.setXRot(0F);
+                player.setPos(support.getX() + 0.5, support.getY() + 1, support.getZ() + 0.5);
+                var stack = new ItemStack(block);
+                player.setItemInHand(InteractionHand.MAIN_HAND, stack);
+                assertTrue(stack.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, blockHit(support))).consumesAction(),
+                        "player useOn places " + block + " " + facing);
+                var host = findBlockEntityAroundOrNull(level, support.above(), 10, HbmFluidNetworkBlockEntity.class, block);
+                assertTrue(host != null, "placed core exists " + block + " " + facing);
+                assertSame(facing, host.getBlockState().getValue(HorizontalMachineBlock.FACING), "player yaw sets expected facing");
+                HbmFluidTank tank;
+                HbmFluidUtil.FluidPort port;
+                Runnable tick;
+                if (host instanceof PyroOvenBlockEntity oven) {
+                    tank = oven.getInputTank();
+                    tank.setTankType(HbmFluids.WATER);
+                    var side = facing.getCounterClockWise();
+                    port = new HbmFluidUtil.FluidPort(LegacyMultiblockOffsets.relative(facing, side, 0, 3, 0), side);
+                    tick = () -> PyroOvenBlockEntity.serverTick(level, host.getBlockPos(), host.getBlockState(), oven);
+                } else {
+                    var turbine = (TurbineGasBlockEntity) host;
+                    tank = turbine.getFuelTank();
+                    port = new HbmFluidUtil.FluidPort(LegacyMultiblockOffsets.relative(facing, 2, 1, 0), facing);
+                    tick = () -> TurbineGasBlockEntity.serverTick(level, host.getBlockPos(), host.getBlockState(), turbine);
+                }
+                verifyAssembledFluidPort(level, host, port, tank, false, tick);
+                clearBox(level, support.offset(-14, -2, -14), support.offset(14, 8, 14));
+            }
+        }
+        player.getInventory().clearContent();
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "fluidPortGeometry", timeoutTicks = 400)
+    public static void pyroAndGasTurbineTransferThroughAssembledPorts(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(180, 12, 180));
+        forceLoadedChunks(level, pos.offset(-12, -4, -12), pos.offset(12, 8, 12));
+        for (var block : List.of(ModBlocks.MACHINE_PYROOVEN.get(), ModBlocks.MACHINE_TURBINEGAS.get())) {
+            for (Direction facing : Direction.Plane.HORIZONTAL) {
+                clearBox(level, pos.offset(-10, -2, -10), pos.offset(10, 6, 10));
+                var state = block.defaultBlockState().setValue(HorizontalMachineBlock.FACING, facing);
+                level.setBlock(pos, state, Block.UPDATE_ALL);
+                ((LegacyMultiblockPlaceable) block).completeDirectMultiblockPlacement(level, pos, state, null, ItemStack.EMPTY);
+                var host = (HbmFluidNetworkBlockEntity) level.getBlockEntity(pos);
+                var inputs = new java.util.LinkedHashMap<HbmFluidUtil.FluidPort, HbmFluidTank>();
+                var outputs = new java.util.LinkedHashMap<HbmFluidUtil.FluidPort, HbmFluidTank>();
+                Runnable tick;
+                if (host instanceof PyroOvenBlockEntity oven) {
+                    // Independently authored from MachinePyroOven#getAllPorts, not the host's port list.
+                    Direction side = facing.getCounterClockWise();
+                    oven.getInputTank().setTankType(HbmFluids.WATER);
+                    oven.getOutputTank().setTankType(HbmFluids.DIESEL);
+                    for (int i = -2; i <= 2; i++) {
+                        var port = new HbmFluidUtil.FluidPort(LegacyMultiblockOffsets.relative(facing, side, i, 3, 0), side);
+                        inputs.put(port, oven.getInputTank());
+                        outputs.put(port, oven.getOutputTank());
+                    }
+                    outputs.put(new HbmFluidUtil.FluidPort(LegacyMultiblockOffsets.relative(facing, side, 0, -1, 3), Direction.UP), oven.getSmokeTank());
+                    tick = () -> PyroOvenBlockEntity.serverTick(level, pos, state, oven);
+                } else {
+                    var turbine = (TurbineGasBlockEntity) host;
+                    Direction side = facing.getClockWise();
+                    for (int sign : new int[] {-1, 1}) {
+                        Direction outward = sign < 0 ? facing.getOpposite() : facing;
+                        var fuelPort = new HbmFluidUtil.FluidPort(LegacyMultiblockOffsets.relative(facing, side, sign * 2, 1, 0), outward);
+                        inputs.put(fuelPort, turbine.getFuelTank());
+                        // The same physical face accepts both selected fuel and lubricant.
+                        verifyAssembledFluidPort(level, host, fuelPort, turbine.getLubricantTank(), false,
+                                () -> TurbineGasBlockEntity.serverTick(level, pos, state, turbine));
+                        inputs.put(new HbmFluidUtil.FluidPort(LegacyMultiblockOffsets.relative(facing, side, sign * 2, -4, 0), outward), turbine.getWaterTank());
+                    }
+                    outputs.put(new HbmFluidUtil.FluidPort(LegacyMultiblockOffsets.relative(facing, side, 0, -6, 1), side.getOpposite()), turbine.getSteamTank());
+                    tick = () -> TurbineGasBlockEntity.serverTick(level, pos, state, turbine);
+                }
+                for (var entry : inputs.entrySet()) verifyAssembledFluidPort(level, host, entry.getKey(), entry.getValue(), false, tick);
+                for (var entry : outputs.entrySet()) verifyAssembledFluidPort(level, host, entry.getKey(), entry.getValue(), true, tick);
+                assertSame(host, level.getBlockEntity(pos), "all transfers preserve the assembled core");
+                clearBox(level, pos.offset(-10, -2, -10), pos.offset(10, 6, 10));
+            }
+        }
+        helper.succeed();
+    }
+
+    private static void verifyAssembledFluidPort(ServerLevel level, HbmFluidNetworkBlockEntity host,
+            HbmFluidUtil.FluidPort port, HbmFluidTank tank, boolean output, Runnable tick) {
+        BlockPos connector = port.connectorPos(host.getBlockPos());
+        BlockPos face = connector.relative(port.direction().getOpposite());
+        String label = host.getClass().getSimpleName() + " " + host.getBlockState() + " " + port + " " + tank.getTankType().getName();
+        assertTrue(level.isEmptyBlock(connector), label + " external pipe must not replace a structure cell");
+        assertTrue(level.getBlockEntity(face) instanceof MultiblockDummyBlockEntity, label + " actual port proxy exists");
+        assertSame(host, MultiblockHelper.resolveCoreBlockEntity(level, face), label + " proxy resolves to core");
+        FluidType type = tank.getTankType();
+        try {
+            for (int replacement = 0; replacement < 2; replacement++) {
+                level.setBlock(connector, ModBlocks.FLUID_DUCT_NEO.get().defaultBlockState(), Block.UPDATE_ALL);
+                ((FluidPipeBlockEntity) level.getBlockEntity(connector)).setFluidType(type);
+                refreshFluidNodeAt(level, connector);
+                HbmFluidNodespace.tick(level);
+                int offered = Math.min(137, tank.getMaxFill());
+                tank.setFill(output ? offered : 0);
+                tick.run();
+                HbmFluidNet net = HbmFluidNodespace.getNode(level, connector, type).getFluidNet();
+                assertTrue(net != null && net.isValid(), label + " live pipe network");
+                if (output) {
+                    var sink = new TestFluidReceiver(type, 1000, tank.getPressure());
+                    net.addReceiver(sink);
+                    net.update();
+                    assertEquals(offered, sink.getStoredFluid(), label + " exact output after replacement=" + replacement);
+                    assertEquals(0, tank.getFill(), label + " exact output debit");
+                } else {
+                    var source = new TestFluidProvider(type, 503, tank.getPressure());
+                    net.addProvider(source);
+                    net.update();
+                    assertEquals(503, tank.getFill(), label + " exact input after replacement=" + replacement);
+                    assertEquals(0, source.getStoredFluid(), label + " exact source debit");
+                    tank.setFill(tank.getMaxFill() - 7);
+                    var topUp = new TestFluidProvider(type, 41, tank.getPressure());
+                    net.addProvider(topUp);
+                    net.update();
+                    assertEquals(tank.getMaxFill(), tank.getFill(), label + " exact full-tank boundary");
+                    assertEquals(34, topUp.getStoredFluid(), label + " no overdraw at capacity");
+                }
+                tank.setFill(0);
+                level.removeBlock(connector, false);
+                HbmFluidNodespace.rebuildChanged(level);
+            }
+            assertSame(host, MultiblockHelper.resolveCoreBlockEntity(level, face), label + " proxy survives both pipe removals");
+        } finally {
+            tank.setFill(0);
+            level.removeBlock(connector, false);
+        }
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "fluidPortGeometry")
+    public static void remoteFluidPortsAgreeWithRealMultiblockGeometry(GameTestHelper helper) throws Exception {
+        var portsMethod = HbmFluidBlockEntity.class.getDeclaredMethod("getFluidPorts");
+        portsMethod.setAccessible(true);
+        var networkPortsMethod = HbmFluidNetworkBlockEntity.class.getDeclaredMethod("getNetworkFluidPorts", FluidType.class);
+        networkPortsMethod.setAccessible(true);
+        var failures = new java.util.TreeSet<String>();
+        int machines = 0;
+        int checkedPorts = 0;
+        for (var block : net.minecraftforge.registries.ForgeRegistries.BLOCKS.getValues()) {
+            if (!(block instanceof LegacyVisibleMultiblockMachineBlock machine)) continue;
+            // TileEntitySoyuzLauncher#getConPos intentionally includes lower ordinary dummies and redundant corridor points.
+            if (block == ModBlocks.SOYUZ_LAUNCHER.get()) continue;
+            boolean checked = false;
+            for (Direction facing : Direction.Plane.HORIZONTAL) {
+                var state = block.defaultBlockState().setValue(HorizontalMachineBlock.FACING, facing);
+                if (!(machine.newBlockEntity(BlockPos.ZERO, state) instanceof HbmFluidBlockEntity host)) continue;
+                host.setLevel(helper.getLevel());
+                var layout = machine.definition().layout(state);
+                var ports = new java.util.LinkedHashSet<HbmFluidUtil.FluidPort>();
+                for (var port : (Iterable<HbmFluidUtil.FluidPort>) portsMethod.invoke(host)) ports.add(port);
+                if (host instanceof HbmFluidNetworkBlockEntity) {
+                    for (var tank : host.getAllTanks()) {
+                        for (var port : (Iterable<HbmFluidUtil.FluidPort>) networkPortsMethod.invoke(host, tank.getTankType())) ports.add(port);
+                    }
+                }
+                for (var port : ports) {
+                    checked = true;
+                    checkedPorts++;
+                    var connector = port.offset();
+                    var face = connector.relative(port.direction().getOpposite());
+                    var mode = layout.proxyMode(face);
+                    if (layout.containsOffset(connector) || connector.equals(BlockPos.ZERO)) {
+                        failures.add(net.minecraftforge.registries.ForgeRegistries.BLOCKS.getKey(block) + " " + facing
+                                + " connector inside structure: " + connector + " direction=" + port.direction());
+                    } else if (!face.equals(BlockPos.ZERO)
+                            && (!layout.containsOffset(face) || !(mode.fluid() || mode.allCapabilities()))) {
+                        failures.add(net.minecraftforge.registries.ForgeRegistries.BLOCKS.getKey(block) + " " + facing
+                                + " no fluid proxy behind connector: " + connector + " direction=" + port.direction());
+                    }
+                }
+            }
+            if (checked) machines++;
+        }
+        System.out.println("FLUID_GEOMETRY_AUDIT machines=" + machines + " ports=" + checkedPorts);
+        for (var failure : failures) System.out.println("FLUID_GEOMETRY_CANDIDATE " + failure);
+        assertTrue(failures.isEmpty(), "Remote fluid geometry candidates: " + failures.size());
+        helper.succeed();
+    }
+
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "feedbackDoors", timeoutTicks = 400)
     public static void feedbackDoorCellsSupportPlacementUseRedstoneLocksAndRemote(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
@@ -2446,7 +2687,7 @@ public final class EnergyMk2GameTests {
                 // ArcWelderRecipes#registerDefaults has 42 entries (source_order 0..41).
                 runtimeFamily("arc_welder", ModRecipes.ARC_WELDER, 42),
                 runtimeFamily("rotary_furnace", ModRecipes.ROTARY_FURNACE, 12),
-                runtimeFamily("particle_accelerator", ModRecipes.PARTICLE_ACCELERATOR, 11),
+                runtimeFamily("particle_accelerator", ModRecipes.PARTICLE_ACCELERATOR, 10),
                 runtimeFamily("ammo_press", ModRecipes.AMMO_PRESS, 89),
                 runtimeFamily("annihilator", ModRecipes.ANNIHILATOR, 0),
                 // The duplicate machines/machine_industrial_boiler recipe was removed in 81e05ca95.
@@ -5164,7 +5405,16 @@ public final class EnergyMk2GameTests {
         var params = new net.minecraft.world.level.storage.loot.LootParams.Builder(level)
                 .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.ORIGIN, missile.position())
                 .create(net.minecraft.world.level.storage.loot.parameters.LootContextParamSets.CHEST);
+        var blackHoleMissile = MissileEntity.Variant.BHOLE;
+        var ordinaryDebris = new java.util.HashSet<net.minecraft.world.item.Item>();
         for (int seed = 0; seed < 128; seed++) {
+            assertTrue(com.hbm.ntm.itempool.HbmItemPoolRegistry.rollTable(level, blackHoleMissile.rareDebrisTable(),
+                    params, net.minecraft.util.RandomSource.create(seed)).isEmpty(),
+                    "black hole missile no longer drops a miniature black hole");
+            for (var stack : com.hbm.ntm.itempool.HbmItemPoolRegistry.rollTable(level, blackHoleMissile.debrisTable(),
+                    params, net.minecraft.util.RandomSource.create(seed))) {
+                ordinaryDebris.add(stack.getItem());
+            }
             var rolled = com.hbm.ntm.itempool.HbmItemPoolRegistry.rollTable(level, missile.variant().debrisTable(), params,
                     net.minecraft.util.RandomSource.create(seed));
             int plates = 0, thrusters = 0;
@@ -5188,6 +5438,9 @@ public final class EnergyMk2GameTests {
                         "rare table retains the generic source warhead");
             }
         }
+        assertTrue(ordinaryDebris.equals(java.util.Set.of(ModItems.legacyItem("wire_fine_aluminium").get(),
+                ModItems.legacyItem("plate_titanium").get(), ModItems.legacyItem("shell_aluminium").get(),
+                ModItems.legacyItem("ducttape").get())), "black hole missile retains all four ordinary debris items");
         var manager = level.getServer().getLootData();
         var field = java.util.Arrays.stream(net.minecraft.world.level.storage.loot.LootDataManager.class.getDeclaredFields())
                 .filter(f -> Map.class.isAssignableFrom(f.getType()) && f.getGenericType().getTypeName().contains("LootDataId"))
@@ -11200,12 +11453,12 @@ public final class EnergyMk2GameTests {
     }
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "uninosCoreLifecycle")
-    public static void pneumaticTubeUsesLegacyRemoteAirSubscriptionWithoutCoreFluidNode(GameTestHelper helper) {
+    public static void pneumaticTubeUsesLatestPersistentAirTilePort(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         boolean[] placed = {false};
         long[] placedAt = {-1L};
         helper.onEachTick(() -> {
-            if (placed[0] || Math.floorMod(level.getGameTime(), PneumaticTubeBlockEntity.RECEIVER_INTERVAL_TICKS) != 0L) return;
+            if (placed[0] || Math.floorMod(level.getGameTime(), PneumaticTubeBlockEntity.RECEIVER_INTERVAL_TICKS) == 0L) return;
             placed[0] = true;
             BlockPos tubePos = helper.absolutePos(new BlockPos(3, 2, 3));
             BlockPos airPipePos = tubePos.north();
@@ -11222,30 +11475,33 @@ public final class EnergyMk2GameTests {
             HbmFluidNodespace.tick(level);
 
             placedAt[0] = level.getGameTime();
-            assertTrue(Math.floorMod(placedAt[0], PneumaticTubeBlockEntity.RECEIVER_INTERVAL_TICKS) == 0L,
-                    "fixture deliberately places tube after the world's block-entity pass on a ten-tick boundary");
+            assertTrue(Math.floorMod(placedAt[0], PneumaticTubeBlockEntity.RECEIVER_INTERVAL_TICKS) != 0L,
+                    "fixture deliberately places tube outside the former ten-tick AIR boundary");
             assertEquals(0, HbmFluidNodespace.getNetworkReceiverCount(level, airPipePos, HbmFluids.AIR),
                     "newly placed tube has not yet received its first server ticker");
         });
-        AtomicBoolean sawLegacyTenTickSubscription = new AtomicBoolean();
+        AtomicBoolean sawPersistentSubscription = new AtomicBoolean();
         helper.onEachTick(() -> {
             if (!placed[0]) return;
             BlockPos tubePos = helper.absolutePos(new BlockPos(3, 2, 3));
             BlockPos airPipePos = tubePos.north();
             BlockPos sourcePos = tubePos.east();
-            assertTrue(HbmFluidNodespace.getNode(level, tubePos, HbmFluids.AIR) == null,
-                    "legacy pneumatic tube has no ordinary AIR Fluid Mk2 core node");
-            if (level.getGameTime() > placedAt[0]
-                    && Math.floorMod(level.getGameTime(), PneumaticTubeBlockEntity.RECEIVER_INTERVAL_TICKS) == 0L) {
+            if (level.getGameTime() > placedAt[0]) {
+                var airNode = HbmFluidNodespace.getNode(level, tubePos, HbmFluids.AIR);
+                assertTrue(airNode != null && airNode.getConnections().size() == 6,
+                        "latest compressor owns the six-way AIR TilePortShapes.around node");
+            }
+            if (level.getGameTime() >= placedAt[0] + 3L
+                    && Math.floorMod(level.getGameTime(), PneumaticTubeBlockEntity.RECEIVER_INTERVAL_TICKS) != 0L) {
                 assertTrue(HbmFluidNodespace.getNetworkReceiverCount(level, airPipePos, HbmFluids.AIR) >= 1,
-                        "legacy pneumatic compressor refreshes its remote AIR receiver on each ten-tick boundary"
+                        "latest pneumatic compressor registers its persistent AIR receiver outside the former ten-tick boundary"
                                 + ": testTick=" + helper.getTick() + ", worldTime=" + level.getGameTime());
-                sawLegacyTenTickSubscription.set(true);
+                sawPersistentSubscription.set(true);
             }
             if (level.getGameTime() >= placedAt[0] + 20L) {
-                assertTrue(sawLegacyTenTickSubscription.get(), "fixture observed a real ten-tick AIR subscription");
+                assertTrue(sawPersistentSubscription.get(), "fixture observed a real AIR TilePort subscription outside the old cadence");
                 assertTrue(HbmFluidNodespace.getNetworkReceiverCount(level, airPipePos, HbmFluids.AIR) >= 1,
-                        "second ten-tick boundary retains a real remote AIR subscription");
+                        "twenty natural ticks retain the AIR TilePort subscription");
                 level.removeBlock(airPipePos, false);
                 level.removeBlock(sourcePos, false);
                 level.removeBlock(tubePos, false);
@@ -11255,13 +11511,13 @@ public final class EnergyMk2GameTests {
     }
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "uninosCoreLifecycle")
-    public static void paintablePneumaticTubeInheritsLegacyRemoteAirSubscriptionWithoutCoreFluidNode(
+    public static void paintablePneumaticTubeInheritsLatestPersistentAirTilePort(
             GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         boolean[] placed = {false};
         long[] placedAt = {-1L};
         helper.onEachTick(() -> {
-            if (placed[0] || Math.floorMod(level.getGameTime(), PneumaticTubeBlockEntity.RECEIVER_INTERVAL_TICKS) != 0L) return;
+            if (placed[0] || Math.floorMod(level.getGameTime(), PneumaticTubeBlockEntity.RECEIVER_INTERVAL_TICKS) == 0L) return;
             placed[0] = true;
             BlockPos tubePos = helper.absolutePos(new BlockPos(3, 2, 3));
             BlockPos airPipePos = tubePos.north();
@@ -11281,30 +11537,33 @@ public final class EnergyMk2GameTests {
             HbmFluidNodespace.tick(level);
 
             placedAt[0] = level.getGameTime();
-            assertTrue(Math.floorMod(placedAt[0], PneumaticTubeBlockEntity.RECEIVER_INTERVAL_TICKS) == 0L,
-                    "fixture deliberately places tube after the world's block-entity pass on a ten-tick boundary");
+            assertTrue(Math.floorMod(placedAt[0], PneumaticTubeBlockEntity.RECEIVER_INTERVAL_TICKS) != 0L,
+                    "fixture deliberately places tube outside the former ten-tick AIR boundary");
             assertEquals(0, HbmFluidNodespace.getNetworkReceiverCount(level, airPipePos, HbmFluids.AIR),
                     "newly placed tube has not yet received its first server ticker");
         });
-        AtomicBoolean sawLegacyTenTickSubscription = new AtomicBoolean();
+        AtomicBoolean sawPersistentSubscription = new AtomicBoolean();
         helper.onEachTick(() -> {
             if (!placed[0]) return;
             BlockPos tubePos = helper.absolutePos(new BlockPos(3, 2, 3));
             BlockPos airPipePos = tubePos.north();
             BlockPos sourcePos = tubePos.east();
-            assertTrue(HbmFluidNodespace.getNode(level, tubePos, HbmFluids.AIR) == null,
-                    "legacy pneumatic tube has no ordinary AIR Fluid Mk2 core node");
-            if (level.getGameTime() > placedAt[0]
-                    && Math.floorMod(level.getGameTime(), PneumaticTubeBlockEntity.RECEIVER_INTERVAL_TICKS) == 0L) {
+            if (level.getGameTime() > placedAt[0]) {
+                var airNode = HbmFluidNodespace.getNode(level, tubePos, HbmFluids.AIR);
+                assertTrue(airNode != null && airNode.getConnections().size() == 6,
+                        "latest compressor owns the six-way AIR TilePortShapes.around node");
+            }
+            if (level.getGameTime() >= placedAt[0] + 3L
+                    && Math.floorMod(level.getGameTime(), PneumaticTubeBlockEntity.RECEIVER_INTERVAL_TICKS) != 0L) {
                 assertTrue(HbmFluidNodespace.getNetworkReceiverCount(level, airPipePos, HbmFluids.AIR) >= 1,
-                        "legacy pneumatic compressor refreshes its remote AIR receiver on each ten-tick boundary"
+                        "latest pneumatic compressor registers its persistent AIR receiver outside the former ten-tick boundary"
                                 + ": testTick=" + helper.getTick() + ", worldTime=" + level.getGameTime());
-                sawLegacyTenTickSubscription.set(true);
+                sawPersistentSubscription.set(true);
             }
             if (level.getGameTime() >= placedAt[0] + 20L) {
-                assertTrue(sawLegacyTenTickSubscription.get(), "fixture observed a real ten-tick AIR subscription");
+                assertTrue(sawPersistentSubscription.get(), "fixture observed a real AIR TilePort subscription outside the old cadence");
                 assertTrue(HbmFluidNodespace.getNetworkReceiverCount(level, airPipePos, HbmFluids.AIR) >= 1,
-                        "second ten-tick boundary retains a real remote AIR subscription");
+                        "twenty natural ticks retain the AIR TilePort subscription");
                 level.removeBlock(airPipePos, false);
                 level.removeBlock(sourcePos, false);
                 level.removeBlock(tubePos, false);
@@ -15165,16 +15424,16 @@ public final class EnergyMk2GameTests {
         BlockPos machinePos = pyroOven.getBlockPos();
         assertTrue(level.getBlockState(machinePos).getValue(LegacyVisibleMultiblockMachineBlock.FACING)
                 == Direction.SOUTH,
-                "player-placed machine_pyrooven faces south while exposing the legacy west receiver ports");
+                "player-placed machine_pyrooven faces south while exposing the legacy east receiver ports");
         assertPyroOvenHasResolvingPowerFluidProxies(level, pyroOven);
 
-        BlockPos portCablePos = machinePos.west(3);
-        BlockPos batteryPos = portCablePos.west(4);
-        BlockPos firstCablePos = batteryPos.east();
+        BlockPos portCablePos = machinePos.east(3);
+        BlockPos batteryPos = portCablePos.east(4);
+        BlockPos firstCablePos = batteryPos.west();
         forceLoadedChunks(level, batteryPos, machinePos);
         prepareOutputBatteryAndCableLine(level, batteryPos, firstCablePos, portCablePos, 100_000L);
         assertSame(pyroOven, level.getBlockEntity(machinePos),
-                "player-placed machine_pyrooven core survives external west receiver-port cable placement");
+                "player-placed machine_pyrooven core survives external east receiver-port cable placement");
         PyroOvenBlockEntity.serverTick(level, machinePos, level.getBlockState(machinePos), pyroOven);
         assertEnergyAndFluidRemoteReceiverReceivesPower(level, batteryPos, portCablePos,
                 pyroOven, "player-placed machine_pyrooven", 5, 100_000L);
@@ -15184,7 +15443,7 @@ public final class EnergyMk2GameTests {
                 "player-placed machine_pyrooven diagnostic port has a valid power net");
         int expectedLinks = powerNet.createDebugSnapshot().links();
         assertCommandVisibleMessage(level, machinePos,
-                "hbm energy port " + commandPos(machinePos) + " -3 0 0 west", expectedLinks,
+                "hbm energy port " + commandPos(machinePos) + " 3 0 0 east", expectedLinks,
                 "Energy port from " + machinePos.toShortString(), "conductor=", "lastTransfer=");
         assertCommandVisibleMessage(level, machinePos, "hbm energy ports " + commandPos(machinePos), 1,
                 "Energy ports at " + machinePos.toShortString(), "total=5", "networked=");
@@ -17217,10 +17476,10 @@ public final class EnergyMk2GameTests {
             assertEquals(4, recipe.getResultItem(level.registryAccess()).getCount(),
                     "six source lightstone blocks produce four stairs");
         }
-        var eye = level.getRecipeManager().byKey(new ResourceLocation(HbmNtm.MOD_ID, "ams/ams_core_eyeofharmony"))
+        var fuel = level.getRecipeManager().byKey(new ResourceLocation(HbmNtm.MOD_ID, "parts/solid_fuel_from_heatingoil_workbench"))
                 .orElseThrow();
         int barrels = 0;
-        for (Ingredient ingredient : eye.getIngredients()) {
+        for (Ingredient ingredient : fuel.getIngredients()) {
             var json = ingredient.toJson();
             if (json.isJsonObject() && json.getAsJsonObject().has("fluid")) {
                 assertEquals(16_000, json.getAsJsonObject().get("amount").getAsInt(),
@@ -17228,7 +17487,7 @@ public final class EnergyMk2GameTests {
                 barrels++;
             }
         }
-        assertEquals(4, barrels, "Eye of Harmony keeps all four source lava barrels");
+        assertEquals(1, barrels, "Solid fuel uses one full barrel of heating oil");
         var preheater = level.getRecipeManager().byKey(new ResourceLocation(HbmNtm.MOD_ID, "machines/press_preheater"))
                 .orElseThrow();
         var fluid = preheater.getIngredients().get(4);
@@ -19551,13 +19810,13 @@ public final class EnergyMk2GameTests {
                 == Direction.SOUTH,
                 "player-placed machine_pumpjack faces south for the selected legacy remote port");
 
-        BlockPos portCablePos = machinePos.west(4).south(2);
-        BlockPos batteryPos = portCablePos.west(4);
-        BlockPos firstCablePos = batteryPos.east();
+        BlockPos portCablePos = machinePos.east(4).south(2);
+        BlockPos batteryPos = portCablePos.east(4);
+        BlockPos firstCablePos = batteryPos.west();
         forceLoadedChunks(level, batteryPos, machinePos);
         prepareOutputBatteryAndCableLine(level, batteryPos, firstCablePos, portCablePos, 100_000L);
         assertSame(pumpjack, level.getBlockEntity(machinePos),
-                "player-placed machine_pumpjack core survives external west/south receiver-port cable placement");
+                "player-placed machine_pumpjack core survives external east/south receiver-port cable placement");
         OilDrillBlockEntity.serverTick(level, machinePos, level.getBlockState(machinePos), pumpjack);
         assertEnergyAndFluidRemoteReceiverReceivesPower(level, batteryPos, portCablePos,
                 pumpjack, "player-placed machine_pumpjack", 4, 100_000L);
@@ -19567,7 +19826,7 @@ public final class EnergyMk2GameTests {
                 "player-placed machine_pumpjack diagnostic port has a valid power net");
         int expectedLinks = powerNet.createDebugSnapshot().links();
         assertCommandVisibleMessage(level, machinePos,
-                "hbm energy port " + commandPos(machinePos) + " -4 0 2 north", expectedLinks,
+                "hbm energy port " + commandPos(machinePos) + " 4 0 2 south", expectedLinks,
                 "Energy port from " + machinePos.toShortString(), "conductor=", "lastTransfer=");
         assertCommandVisibleMessage(level, machinePos, "hbm energy ports " + commandPos(machinePos), 1,
                 "Energy ports at " + machinePos.toShortString(), "total=4", "networked=");
@@ -22400,7 +22659,7 @@ public final class EnergyMk2GameTests {
         ServerLevel level = helper.getLevel();
         HbmFluidNodespace.unloadLevel(level);
         BlockPos tankPos = helper.absolutePos(new BlockPos(5, 2, 5));
-        BlockPos pipePos = tankPos.offset(2, 0, -1);
+        BlockPos pipePos = tankPos.offset(1, 0, 2);
         List<BlockPos> nodeProxyPositions = List.of(
                 tankPos.offset(1, 0, -1),
                 tankPos.offset(1, 0, 1),
@@ -24118,10 +24377,10 @@ public final class EnergyMk2GameTests {
                     || !(level.getBlockEntity(combinationPos) instanceof CombinationOvenBlockEntity combination)) {
                 throw new AssertionError("Furnace fluid fixture did not create both source-backed block entities");
             }
-            assertLegacyHbmFluidRemoteInput(level, blast, blast.getAirblastTank(), HbmFluids.AIRBLAST, 6,
+            assertLegacyHbmFluidRemoteInput(level, blast, blast.getAirblastTank(), HbmFluids.AIRBLAST, 7,
                     "blast furnace airblast", () -> BlastFurnaceBlockEntity.serverTick(level, blast.getBlockPos(),
                             level.getBlockState(blast.getBlockPos()), blast));
-            assertLegacyHbmFluidRemoteOutput(level, blast, blast.getFlueTank(), HbmFluids.FLUE, 6,
+            assertLegacyHbmFluidRemoteOutput(level, blast, blast.getFlueTank(), HbmFluids.FLUE, 7,
                     "blast furnace flue", () -> BlastFurnaceBlockEntity.serverTick(level, blast.getBlockPos(),
                             level.getBlockState(blast.getBlockPos()), blast));
             assertCombinationOvenSmokePorts(level, combination);
@@ -24333,84 +24592,120 @@ public final class EnergyMk2GameTests {
         helper.succeed();
     }
 
-    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "uninosDroneCrate")
-    public static void droneCrateUsesLegacyAdjacentFluidModesWithoutCoreNodes(GameTestHelper helper) {
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "energy_workspace", batch = "uninosDroneCrate")
+    public static void droneCrateUsesOneSixSidedTilePortAndReversesFlow(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        int ticksToBoundary = Math.floorMod(20 - (int) (level.getGameTime() % 20L), 20);
-        if (ticksToBoundary == 0) {
-            ticksToBoundary = 20;
-        }
-        // Keep this callback-local endpoint fixture outside the shared low
-        // GameTest grid. The production crate remains six-side adjacent.
-        BlockPos cratePos = helper.absolutePos(new BlockPos(8, 2, 4_200_012));
-        BlockPos inputPipePos = cratePos.north();
-        BlockPos outputPipePos = cratePos.east();
-        helper.startSequence()
-                .thenIdle(ticksToBoundary)
-                .thenExecute(() -> {
-                    assertEquals(0L, level.getGameTime() % 20L,
-                            "drone crate fixture reaches the source 20-tick Fluid Mk2 boundary");
-                    forceLoadedChunks(level, cratePos.offset(-3, -2, -3), cratePos.offset(3, 3, 3));
-                    clearBox(level, cratePos.offset(-3, -2, -3), cratePos.offset(3, 3, 3));
-                    try {
-                        level.setBlock(cratePos, ModBlocks.DRONE_CRATE.get().defaultBlockState(), Block.UPDATE_ALL);
-                        level.setBlock(inputPipePos, ModBlocks.FLUID_DUCT_NEO.get().defaultBlockState(), Block.UPDATE_ALL);
-                        level.setBlock(outputPipePos, ModBlocks.FLUID_DUCT_NEO.get().defaultBlockState(), Block.UPDATE_ALL);
-                        if (!(level.getBlockEntity(cratePos) instanceof DroneCrateBlockEntity crate)
-                                || !(level.getBlockEntity(inputPipePos) instanceof FluidPipeBlockEntity inputPipe)
-                                || !(level.getBlockEntity(outputPipePos) instanceof FluidPipeBlockEntity outputPipe)) {
-                            throw new AssertionError("Drone crate fixture did not create its required block entities");
-                        }
-                        inputPipe.setFluidType(HbmFluids.DIESEL);
-                        outputPipe.setFluidType(HbmFluids.DIESEL);
-                        refreshFluidNodeAt(level, inputPipePos);
-                        refreshFluidNodeAt(level, outputPipePos);
-                        HbmFluidNodespace.tick(level);
-                        crate.tank().setTankType(HbmFluids.DIESEL);
-                        crate.handleLegacyButton(null, 0, DroneCrateBlockEntity.CONTROL_TOGGLE_TYPE);
-                        crate.handleLegacyButton(null, 0, DroneCrateBlockEntity.CONTROL_TOGGLE_MODE);
-
-                        // Invoke the actual legacy-cadenced block-entity ticker at
-                        // this boundary, rather than allowing unrelated later test
-                        // batches to reset the shared nodespace during a long wait.
-                        DroneCrateBlockEntity.tick(level, crate);
-                        assertTrue(HbmFluidNodespace.getNode(level, cratePos, HbmFluids.DIESEL) == null,
-                                "drone crate fluid input mode uses remote ports without a core fluid node");
-                        assertEquals(1, HbmFluidNodespace.getNetworkReceiverCount(level, inputPipePos, HbmFluids.DIESEL),
-                                "sending-mode drone crate subscribes as a diesel receiver at its adjacent input port");
-
-                        TestFluidProvider dieselSource = new TestFluidProvider(HbmFluids.DIESEL, 500);
-                        assertTrue(HbmFluidUtil.subscribeProviderToNetwork(level, inputPipePos, Direction.SOUTH,
-                                HbmFluids.DIESEL, dieselSource),
-                                "test diesel source subscribes to the drone crate input pipe");
-                        HbmFluidNet inputNet = HbmFluidNodespace.getNode(level, inputPipePos, HbmFluids.DIESEL).getFluidNet();
-                        assertTrue(inputNet.update() > 0L,
-                                "drone crate remote input network transfers diesel into the crate tank");
-                        assertTrue(crate.tank().getFill() > 0,
-                                "sending-mode drone crate receives fluid for drone loading");
-
-                        TestFluidReceiver dieselSink = new TestFluidReceiver(HbmFluids.DIESEL, 500);
-                        assertTrue(HbmFluidUtil.subscribeReceiverToNetwork(level, outputPipePos, Direction.WEST,
-                                HbmFluids.DIESEL, dieselSink),
-                                "test diesel sink subscribes to the drone crate output pipe");
-                        crate.handleLegacyButton(null, 0, DroneCrateBlockEntity.CONTROL_TOGGLE_MODE);
-                        DroneCrateBlockEntity.tick(level, crate);
-                        assertTrue(HbmFluidNodespace.getNode(level, cratePos, HbmFluids.DIESEL) == null,
-                                "drone crate fluid output mode still has no core fluid node");
-                        assertEquals(1, HbmFluidNodespace.getNetworkProviderCount(level, outputPipePos, HbmFluids.DIESEL),
-                                "requesting-mode drone crate subscribes as a diesel provider at its adjacent output port");
-                        HbmFluidNet outputNet = HbmFluidNodespace.getNode(level, outputPipePos, HbmFluids.DIESEL).getFluidNet();
-                        assertTrue(outputNet.update() > 0L,
-                                "drone crate fluid output network transfers diesel through its legacy adjacent port");
-                        assertTrue(dieselSink.getStoredFluid() > 0,
-                                "drone crate fluid output mode delivers diesel through its legacy adjacent port");
-                    } finally {
-                        level.removeBlock(cratePos, false);
-                        level.removeBlock(inputPipePos, false);
-                        level.removeBlock(outputPipePos, false);
-                    }
-                })
-                .thenSucceed();
+        BlockPos pos = helper.absolutePos(new BlockPos(8, 4, 8));
+        int delay = level.getGameTime() % 20L == 19L ? 2 : 1;
+        helper.runAfterDelay(delay, () -> {
+            assertTrue(level.getGameTime() % 20L != 0L, "exercise the port outside the old twenty-tick boundary");
+            level.setBlock(pos, ModBlocks.DRONE_CRATE.get().defaultBlockState(), Block.UPDATE_ALL);
+            var crate = requireBlockEntity(level, pos, DroneCrateBlockEntity.class, "drone crate");
+            try {
+                for (Direction face : Direction.values()) {
+                    var adjacent = pos.relative(face);
+                    level.setBlock(adjacent, ModBlocks.FLUID_DUCT_NEO.get().defaultBlockState(), Block.UPDATE_ALL);
+                    var duct = requireBlockEntity(level, adjacent, FluidPipeBlockEntity.class, "diesel pipe");
+                    duct.setFluidType(HbmFluids.DIESEL);
+                    refreshFluidNodeAt(level, adjacent);
+                }
+                DroneCrateBlockEntity.tick(level, crate);
+                assertTrue(crate.getFluidNode() == null, "no typed node before identifying the tank");
+                crate.tank().setTankType(HbmFluids.DIESEL);
+                crate.handleLegacyButton(null, 0, DroneCrateBlockEntity.CONTROL_TOGGLE_MODE);
+                for (int i = 0; i < 4; i++) {
+                    DroneCrateBlockEntity.tick(level, crate);
+                    HbmFluidNodespace.tick(level);
+                }
+                var node = HbmFluidNodespace.getNode(level, pos, HbmFluids.DIESEL);
+                assertTrue(node != null && node == crate.getFluidNode() && node.getConnections().size() == 6,
+                        "one all-around TilePort at the crate even while drones are carrying items");
+                var network = node.getFluidNet();
+                for (Direction face : Direction.values()) {
+                    var duct = requireBlockEntity(level, pos.relative(face), FluidPipeBlockEntity.class, "diesel pipe");
+                    assertTrue(network != null && network == duct.getFluidNet(), "native connection on " + face);
+                }
+                assertTrue(network.isSubscribed(crate) && !network.isProvider(crate)
+                                && !crate.getCapability(ForgeCapabilities.FLUID_HANDLER, Direction.NORTH).isPresent(),
+                        "item cargo mode leaves the native receiver but closes external automation");
+                assertTrue(HbmFluidNodespace.getNetworkReceiverCount(level, pos, HbmFluids.DIESEL) == 1,
+                        "one receiver despite six adjacent conductors");
+                TestFluidProvider source = new TestFluidProvider(HbmFluids.DIESEL, 500);
+                assertTrue(HbmFluidUtil.subscribeProviderToNetwork(level, pos.north(), Direction.NORTH, HbmFluids.DIESEL, source),
+                        "diesel source joins the input pipe");
+                // A new remote face can rebuild the duct graph. Read back its current network.
+                DroneCrateBlockEntity.tick(level, crate);
+                network = HbmFluidNodespace.getNode(level, pos.north(), HbmFluids.DIESEL).getFluidNet();
+                assertTrue(network == crate.getFluidNet() && network.isSubscribed(crate) && network.isProvider(source),
+                        "the crate adopts the source pipe's rebuilt network on the next tick");
+                assertTrue(network.update() > 0L && crate.tank().getFill() > 0, "a sending crate takes fuel for loading");
+                assertTrue(500 == source.getStoredFluid() + crate.tank().getFill(), "input conserves fuel");
+                HbmFluidUtil.unsubscribeProviderFromNetwork(level, pos.north(), Direction.NORTH, HbmFluids.DIESEL, source);
+                DroneCrateBlockEntity.tick(level, crate);
+                int received = crate.tank().getFill();
+                assertTrue(crate.getFluidNode() == node, "a new remote face does not replace the crate port");
+                crate.handleLegacyButton(null, 0, DroneCrateBlockEntity.CONTROL_TOGGLE_TYPE);
+                assertTrue(crate.getFluidNode() == node && !node.isExpired(), "changing drone cargo type keeps the port");
+                // Opening a Forge handler notifies the surrounding pipes. Their graph is rebuilt independently.
+                HbmFluidNodespace.rebuildChanged(level);
+                DroneCrateBlockEntity.tick(level, crate);
+                network = crate.getFluidNet();
+                assertTrue(crate.getFluidNode() == node && network != null && network.isSubscribed(crate)
+                                && !network.isProvider(crate) && crate.tank().getFill() == received,
+                        "changing drone cargo type keeps the same node, fuel and native role");
+                crate.handleLegacyButton(null, 0, DroneCrateBlockEntity.CONTROL_TOGGLE_MODE);
+                assertTrue(node.isExpired() && !network.isSubscribed(crate), "reversing retires the previous role");
+                for (int i = 0; i < 4; i++) {
+                    DroneCrateBlockEntity.tick(level, crate);
+                    HbmFluidNodespace.tick(level);
+                }
+                var output = crate.getFluidNet(HbmFluids.DIESEL);
+                assertTrue(output != null && output.isProvider(crate) && !output.isSubscribed(crate),
+                        "an unloading crate is only a provider");
+                assertTrue(HbmFluidNodespace.getNetworkProviderCount(level, pos.east(), HbmFluids.DIESEL) == 1,
+                        "one provider on the output pipe");
+                var sink = new TestFluidReceiver(HbmFluids.DIESEL, 500);
+                assertTrue(HbmFluidUtil.subscribeReceiverToNetwork(level, pos.east(), Direction.EAST, HbmFluids.DIESEL, sink),
+                        "diesel sink joins the output pipe");
+                DroneCrateBlockEntity.tick(level, crate);
+                output = HbmFluidNodespace.getNode(level, pos.east(), HbmFluids.DIESEL).getFluidNet();
+                assertTrue(output == crate.getFluidNet() && output.isProvider(crate) && output.isSubscribed(sink),
+                        "the crate adopts the sink pipe's rebuilt network on the next tick");
+                assertTrue(output.update() > 0 && sink.getStoredFluid() > 0, "output reaches the sink");
+                assertTrue(received == sink.getStoredFluid() + crate.tank().getFill(), "output conserves fuel");
+                HbmFluidUtil.unsubscribeReceiverFromNetwork(level, pos.east(), Direction.EAST, HbmFluids.DIESEL, sink);
+                DroneCrateBlockEntity.tick(level, crate);
+                output = crate.getFluidNet();
+                crate.tank().setFill(0);
+                output.removeProvider(crate);
+                DroneCrateBlockEntity.tick(level, crate);
+                assertTrue(output.isProvider(crate) && !output.isSubscribed(crate), "empty typed tank restores a lost role");
+                var oldNode = crate.getFluidNode();
+                var cargo = crate.getCapability(ForgeCapabilities.ITEM_HANDLER, Direction.NORTH).orElseThrow(AssertionError::new);
+                var shipment = new ItemStack(Items.IRON_INGOT, 11);
+                assertTrue(cargo.insertItem(0, shipment.copy(), false).isEmpty(), "load eleven ingots before unload");
+                crate.onChunkUnloaded();
+                assertTrue(oldNode.isExpired() && !output.isProvider(crate)
+                                && HbmFluidNodespace.getNode(level, pos, HbmFluids.DIESEL) == null,
+                        "unloading disables the port and removes its subscription");
+                crate.reviveCaps();
+                crate.onLoad();
+                assertTrue(crate.getFluidNode() != null && crate.getFluidNode() != oldNode, "load recreates its port");
+                var fresh = crate.getCapability(ForgeCapabilities.ITEM_HANDLER, Direction.NORTH);
+                assertTrue(fresh.isPresent() && cargo.extractItem(0, 11, false).isEmpty()
+                                && ItemStack.matches(fresh.orElseThrow(AssertionError::new).extractItem(0, 11, false), shipment)
+                                && crate.items().getStackInSlot(0).isEmpty(),
+                        "only the new automation view can extract the conserved cargo after revival");
+                crate.tank().setTankType(HbmFluids.NONE);
+                DroneCrateBlockEntity.tick(level, crate);
+                assertTrue(crate.getFluidNode() == null && HbmFluidNodespace.getNode(level, pos, HbmFluids.DIESEL) == null,
+                        "unsetting the fluid removes the old node");
+            } finally {
+                level.removeBlock(pos, false);
+                for (Direction face : Direction.values()) level.removeBlock(pos.relative(face), false);
+            }
+            helper.succeed();
+        });
     }
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "uninosOilDrills")
@@ -27105,8 +27400,8 @@ public final class EnergyMk2GameTests {
             PneumaticNetwork network = access.getPneumaticNet();
             assertTrue(network != null && network == clutter.getRelevantNetwork(),
                     "adjacent legacy access and clutter endpoints join one pneumatic UNINOS network");
-            assertTrue(HbmFluidNodespace.getNode(level, clutterPos, HbmFluids.AIR) == null,
-                    "legacy pneumatic storage clutter does not create an unsourced ordinary AIR Fluid Mk2 node");
+            assertTrue(HbmFluidNodespace.getNode(level, clutterPos, HbmFluids.AIR) != null,
+                    "latest pneumatic storage clutter creates its source TilePort AIR node");
             assertEquals(1, network.getAccessorCount(),
                     "legacy storage access registers one live stack cache with its pneumatic network");
             assertEquals(1, network.getStorageCount(),
@@ -27123,7 +27418,9 @@ public final class EnergyMk2GameTests {
                     "unloading legacy clutter keeps its pneumatic UNINOS node alive");
             assertFalse(initialCache.hasExpired(),
                     "unloading legacy clutter detaches monitors without dissolving the access cache");
+            assertFalse(clutter.isAvailable(), "a detached storage host cannot supply stock while unloaded");
 
+            clutter.onLoad();
             PneumaticStorageAccessBlockEntity.serverTick(level, accessPos, level.getBlockState(accessPos), access);
             PneumaticStorageClutterBlockEntity.serverTick(level, clutterPos, level.getBlockState(clutterPos), clutter);
             PneumaticNodespace.tick(level);
@@ -27141,6 +27438,7 @@ public final class EnergyMk2GameTests {
             assertTrue(rebuiltCache.hasExpired(),
                     "unloading legacy storage access dissolves its stack cache");
 
+            access.onLoad();
             PneumaticStorageAccessBlockEntity.serverTick(level, accessPos, level.getBlockState(accessPos), access);
             PneumaticStorageClutterBlockEntity.serverTick(level, clutterPos, level.getBlockState(clutterPos), clutter);
             PneumaticNodespace.tick(level);
@@ -31068,22 +31366,24 @@ public final class EnergyMk2GameTests {
         }
         battery.setPower(startingPower);
 
-        for (int x = firstCablePos.getX(); x <= lastCablePos.getX(); x++) {
+        for (int x = Math.min(firstCablePos.getX(), lastCablePos.getX());
+                x <= Math.max(firstCablePos.getX(), lastCablePos.getX()); x++) {
             BlockPos cablePos = new BlockPos(x, firstCablePos.getY(), firstCablePos.getZ());
             level.removeBlock(cablePos, false);
             level.setBlock(cablePos, ModBlocks.RED_CABLE.get().defaultBlockState(), Block.UPDATE_ALL);
         }
-        for (int x = firstCablePos.getX(); x <= lastCablePos.getX(); x++) {
+        for (int x = Math.min(firstCablePos.getX(), lastCablePos.getX());
+                x <= Math.max(firstCablePos.getX(), lastCablePos.getX()); x++) {
             BlockPos cablePos = new BlockPos(x, firstCablePos.getY(), firstCablePos.getZ());
             refreshEnergyNodeAt(level, cablePos);
         }
         HbmEnergyNodespace.tick(level);
         // Cable runs vary in length. Other fixtures can contribute unrelated nodes to the world totals.
         var line = HbmEnergyUtil.getPowerNet(level, firstCablePos);
-        assertTrue(line != null && firstCablePos.getX() <= lastCablePos.getX()
-                && firstCablePos.getY() == lastCablePos.getY() && firstCablePos.getZ() == lastCablePos.getZ(),
+        assertTrue(line != null && firstCablePos.getY() == lastCablePos.getY() && firstCablePos.getZ() == lastCablePos.getZ(),
                 "expected a live horizontal red_cable line from " + firstCablePos + " to " + lastCablePos);
-        for (int x = firstCablePos.getX(); x <= lastCablePos.getX(); x++) {
+        for (int x = Math.min(firstCablePos.getX(), lastCablePos.getX());
+                x <= Math.max(firstCablePos.getX(), lastCablePos.getX()); x++) {
             BlockPos cablePos = new BlockPos(x, firstCablePos.getY(), firstCablePos.getZ());
             assertTrue(level.getBlockState(cablePos).is(ModBlocks.RED_CABLE.get()), "red_cable at " + cablePos);
             assertSame(line, HbmEnergyUtil.getPowerNet(level, cablePos), "joined red_cable at " + cablePos);
@@ -31093,13 +31393,14 @@ public final class EnergyMk2GameTests {
 
     private static void assertOutputBatteryProviderSubscribes(ServerLevel level, BlockPos batteryPos,
             BlockPos lastCablePos, MachineBatteryBlockEntity battery, String message) {
-        if (HbmEnergyUtil.subscribeProviderToNeighborNetwork(level, batteryPos, Direction.EAST,
+        Direction towardCable = lastCablePos.getX() < batteryPos.getX() ? Direction.WEST : Direction.EAST;
+        if (HbmEnergyUtil.subscribeProviderToNeighborNetwork(level, batteryPos, towardCable,
                 battery.getEnergyStorage())) {
             return;
         }
-        refreshCableLine(level, batteryPos.east(), lastCablePos);
+        refreshCableLine(level, batteryPos.relative(towardCable), lastCablePos);
         HbmEnergyNodespace.tick(level);
-        assertTrue(HbmEnergyUtil.subscribeProviderToNeighborNetwork(level, batteryPos, Direction.EAST,
+        assertTrue(HbmEnergyUtil.subscribeProviderToNeighborNetwork(level, batteryPos, towardCable,
                 battery.getEnergyStorage()), message);
     }
 
@@ -31121,7 +31422,8 @@ public final class EnergyMk2GameTests {
     }
 
     private static void refreshCableLine(ServerLevel level, BlockPos firstCablePos, BlockPos lastCablePos) {
-        for (int x = firstCablePos.getX(); x <= lastCablePos.getX(); x++) {
+        for (int x = Math.min(firstCablePos.getX(), lastCablePos.getX());
+                x <= Math.max(firstCablePos.getX(), lastCablePos.getX()); x++) {
             refreshEnergyNodeAt(level, new BlockPos(x, firstCablePos.getY(), firstCablePos.getZ()));
         }
     }

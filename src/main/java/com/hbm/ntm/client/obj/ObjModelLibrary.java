@@ -189,7 +189,6 @@ public final class ObjModelLibrary {
     public static final ResourceLocation MACHINE_CONVEYOR_PRESS_BELT_TEXTURE = ObjMachineModels.CONVEYOR_PRESS_BELT_TEXTURE;
     public static final LegacyWavefrontModel MACHINE_MICROWAVE = ObjMachineModels.MICROWAVE;
     public static final ResourceLocation MACHINE_MICROWAVE_TEXTURE = ObjMachineModels.MICROWAVE_TEXTURE;
-    public static final LegacyWavefrontModel MACHINE_PISTON_INSERTER = ObjMachineModels.PISTON_INSERTER;
     public static final LegacyWavefrontModel MACHINE_IGEN = ObjMachineModels.IGEN;
     public static final LegacyWavefrontModel MACHINE_DELIVERY_DRONE = ObjMachineModels.DELIVERY_DRONE;
 

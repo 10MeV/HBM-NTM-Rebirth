@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:smelting",
+  "category": "misc",
+  "cookingtime": 200,
+  "experience": 2.0,
+  "ingredient": {
+    "item": "hbm_ntm_rebirth:crystal_titanium"
+  },
+  "result": {
+    "item": "hbm_ntm_rebirth:ingot_titanium",
+    "count": 2
+  }
+}

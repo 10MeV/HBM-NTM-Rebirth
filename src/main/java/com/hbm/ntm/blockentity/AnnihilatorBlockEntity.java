@@ -90,9 +90,9 @@ public class AnnihilatorBlockEntity extends HbmFluidNetworkBlockEntity
         }
     };
     /** Full inventory capability for menu/internal callers (side == null only). */
-    private final LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> items);
+    private LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> items);
     /** Legacy ISidedInventory contract for pipes and other external automation. */
-    private final LazyOptional<IItemHandler> externalItemHandler = LazyOptional.of(AccessibleItemHandler::new);
+    private LazyOptional<IItemHandler> externalItemHandler = com.hbm.ntm.util.MachineItemCapability.create(AccessibleItemHandler::new);
 
     private String pool = DEFAULT_POOL;
     private BigInteger monitorBigInt = BigInteger.ZERO;
@@ -488,6 +488,13 @@ public class AnnihilatorBlockEntity extends HbmFluidNetworkBlockEntity
         } catch (NumberFormatException ignored) {
             return BigInteger.ZERO;
         }
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        internalItemHandler = LazyOptional.of(() -> items);
+        externalItemHandler = com.hbm.ntm.util.MachineItemCapability.create(AccessibleItemHandler::new);
     }
 
     @Override

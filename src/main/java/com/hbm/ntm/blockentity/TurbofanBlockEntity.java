@@ -61,7 +61,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 public class TurbofanBlockEntity extends HbmEnergyAndFluidBlockEntity
-        implements com.hbm.ntm.energy.HbmEnergyProvider, MenuProvider, HbmStandardFluidTransceiver, HbmFluidCopiable {
+        implements com.hbm.ntm.energy.HbmEnergyProvider, MenuProvider, HbmStandardFluidTransceiver, HbmFluidCopiable, com.hbm.ntm.api.tile.LegacyUpgradeInfoProvider {
     public static final int SLOT_FLUID_INPUT = 0;
     public static final int SLOT_FLUID_OUTPUT = 1;
     public static final int SLOT_AFTERBURN = 2;
@@ -114,7 +114,7 @@ public class TurbofanBlockEntity extends HbmEnergyAndFluidBlockEntity
     };
     // TileEntityMachineBase exposes no slots to sided automation. The complete
     // inventory is reserved for the unsided menu/internal capability query.
-    private final LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> items);
+    private LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> items);
 
     private int afterburner;
     private boolean wasOn;
@@ -646,6 +646,12 @@ public class TurbofanBlockEntity extends HbmEnergyAndFluidBlockEntity
     }
 
     @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        internalItemHandler = LazyOptional.of(() -> items);
+    }
+
+    @Override
     public void invalidateCaps() {
         super.invalidateCaps();
         internalItemHandler.invalidate();
@@ -661,4 +667,9 @@ public class TurbofanBlockEntity extends HbmEnergyAndFluidBlockEntity
         return super.getCapability(capability, side);
     }
 
+
+    @Override
+    public java.util.Map<UpgradeType, Integer> getValidUpgrades() {
+        return VALID_UPGRADES;
+    }
 }

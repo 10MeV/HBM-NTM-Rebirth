@@ -73,7 +73,6 @@ import com.hbm.ntm.blockentity.DroneCrateBlockEntity;
 import com.hbm.ntm.blockentity.ElectricHeaterBlockEntity;
 import com.hbm.ntm.blockentity.ElectricFurnaceBlockEntity;
 import com.hbm.ntm.blockentity.ElectricPressBlockEntity;
-import com.hbm.ntm.blockentity.PistonInserterBlockEntity;
 import com.hbm.ntm.blockentity.ElectrolyserBlockEntity;
 import com.hbm.ntm.blockentity.ExcavatorBlockEntity;
 import com.hbm.ntm.blockentity.ExposureChamberBlockEntity;
@@ -180,6 +179,7 @@ import com.hbm.ntm.blockentity.PASourceBlockEntity;
 import com.hbm.ntm.blockentity.Mk2PileCoreBlockEntity;
 import com.hbm.ntm.blockentity.Mk2PileMemberBlockEntity;
 import com.hbm.ntm.blockentity.Mk2PileDeviceBlockEntity;
+import com.hbm.ntm.blockentity.PneumaticPipeAnchorBlockEntity;
 import com.hbm.ntm.blockentity.PneumaticTubeBlockEntity;
 import com.hbm.ntm.blockentity.PneumaticTubePaintableBlockEntity;
 import com.hbm.ntm.blockentity.PneumaticStorageAccessBlockEntity;
@@ -209,6 +209,7 @@ import com.hbm.ntm.blockentity.RadioTorchControllerBlockEntity;
 import com.hbm.ntm.blockentity.RadioTorchCounterBlockEntity;
 import com.hbm.ntm.blockentity.RadioTorchLogicBlockEntity;
 import com.hbm.ntm.blockentity.RadioTorchReaderBlockEntity;
+import com.hbm.ntm.blockentity.RadioTorchRelayBlockEntity;
 import com.hbm.ntm.blockentity.RadioTorchReceiverBlockEntity;
 import com.hbm.ntm.blockentity.RadioTorchSenderBlockEntity;
 import com.hbm.ntm.blockentity.RBMKAutoloaderBlockEntity;
@@ -314,11 +315,6 @@ public final class ModBlockEntities {
                     BlockEntityType.Builder.of(ConveyorPressBlockEntity::new,
                             ModBlocks.MACHINE_CONVEYOR_PRESS.get()).build(null));
 
-    public static final RegistryObject<BlockEntityType<PistonInserterBlockEntity>> PISTON_INSERTER =
-            BLOCK_ENTITIES.register("piston_inserter", () ->
-                    BlockEntityType.Builder.of(PistonInserterBlockEntity::new,
-                            ModBlocks.PISTON_INSERTER.get()).build(null));
-
     public static final RegistryObject<BlockEntityType<CapacitorBlockEntity>> CAPACITOR =
             BLOCK_ENTITIES.register("capacitor", () ->
                     BlockEntityType.Builder.of(CapacitorBlockEntity::new,
@@ -389,6 +385,13 @@ public final class ModBlockEntities {
             BLOCK_ENTITIES.register("cable_detector", () ->
                     BlockEntityType.Builder.of(PoweredRedCableBlockEntity::detectorEntity,
                             ModBlocks.CABLE_DETECTOR.get()).build(null));
+
+    public static final RegistryObject<BlockEntityType<com.hbm.ntm.blockentity.NetworkSeparatorBlockEntity>> NETWORK_SEPARATOR =
+            BLOCK_ENTITIES.register("network_separator", () -> BlockEntityType.Builder.of(
+                    com.hbm.ntm.blockentity.NetworkSeparatorBlockEntity::new, ModBlocks.NETWORK_SEPARATOR.get()).build(null));
+    public static final RegistryObject<BlockEntityType<com.hbm.ntm.blockentity.FlowControlPumpBlockEntity>> FLOW_CONTROL_PUMP =
+            BLOCK_ENTITIES.register("flow_control_pump", () -> BlockEntityType.Builder.of(
+                    com.hbm.ntm.blockentity.FlowControlPumpBlockEntity::new, ModBlocks.FLOW_CONTROL_PUMP.get()).build(null));
 
     public static final RegistryObject<BlockEntityType<CableDiodeBlockEntity>> CABLE_DIODE =
             BLOCK_ENTITIES.register("cable_diode", () ->
@@ -462,6 +465,11 @@ public final class ModBlockEntities {
             BLOCK_ENTITIES.register("radio_torch_reader", () ->
                     BlockEntityType.Builder.of(RadioTorchReaderBlockEntity::new,
                             ModBlocks.RADIO_TORCH_READER.get()).build(null));
+
+    public static final RegistryObject<BlockEntityType<RadioTorchRelayBlockEntity>> RADIO_TORCH_RELAY =
+            BLOCK_ENTITIES.register("radio_torch_relay", () ->
+                    BlockEntityType.Builder.of(RadioTorchRelayBlockEntity::new,
+                            ModBlocks.RADIO_TORCH_RELAY.get()).build(null));
 
     public static final RegistryObject<BlockEntityType<RadioTorchControllerBlockEntity>> RADIO_TORCH_CONTROLLER =
             BLOCK_ENTITIES.register("radio_torch_controller", () ->
@@ -597,6 +605,11 @@ public final class ModBlockEntities {
             BLOCK_ENTITIES.register("pipe_anchor", () ->
                     BlockEntityType.Builder.of(FluidPipeAnchorBlockEntity::new,
                             ModBlocks.PIPE_ANCHOR.get()).build(null));
+
+    public static final RegistryObject<BlockEntityType<PneumaticPipeAnchorBlockEntity>> PNEUMATIC_PIPE_ANCHOR =
+            BLOCK_ENTITIES.register("pipe_anchor_pneumatic", () ->
+                    BlockEntityType.Builder.of(PneumaticPipeAnchorBlockEntity::new,
+                            ModBlocks.PIPE_ANCHOR_PNEUMATIC.get()).build(null));
 
     public static final RegistryObject<BlockEntityType<FluidBarrelBlockEntity>> FLUID_BARREL =
             BLOCK_ENTITIES.register("fluid_barrel", () ->
@@ -928,6 +941,9 @@ public final class ModBlockEntities {
                             ModBlocks.CHIMNEY_BRICK.get(),
                             ModBlocks.CHIMNEY_INDUSTRIAL.get()).build(null));
 
+    public static final RegistryObject<BlockEntityType<com.hbm.ntm.blockentity.BlackHoleCompressorBlockEntity>> BLACK_HOLE_COMPRESSOR =
+            BLOCK_ENTITIES.register("machine_black_hole_compressor", () -> BlockEntityType.Builder.of(
+                    com.hbm.ntm.blockentity.BlackHoleCompressorBlockEntity::new, ModBlocks.BLACK_HOLE_COMPRESSOR.get()).build(null));
     public static final RegistryObject<BlockEntityType<com.hbm.ntm.blockentity.EuvLithographyBlockEntity>> EUV_LITHOGRAPHY =
             BLOCK_ENTITIES.register("euv_lithography", () -> BlockEntityType.Builder.of(
                     com.hbm.ntm.blockentity.EuvLithographyBlockEntity::new, ModBlocks.EUV_LITHOGRAPHY.get()).build(null));

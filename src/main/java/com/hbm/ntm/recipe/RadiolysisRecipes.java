@@ -25,6 +25,13 @@ public final class RadiolysisRecipes {
         }
     }
 
+    private static final RecipeSnapshot<List<RadiolysisRecipe>> ORDERED_RADIOLYSIS = RecipeSnapshot.ordered(
+            () -> ModRecipes.RADIOLYSIS.type().get(), Comparator.comparingInt(RadiolysisRecipe::sourceOrder)
+                    .thenComparing(recipe -> recipe.getId().toString()));
+
+    private static final RecipeSnapshot<Map<FluidType, Result>> RESULTS =
+            new RecipeSnapshot<>(RadiolysisRecipes::buildRecipes);
+
     private RadiolysisRecipes() {
     }
 
@@ -61,10 +68,12 @@ public final class RadiolysisRecipes {
         if (recipeManager == null) {
             return FALLBACK_RECIPES;
         }
+        return RESULTS.get(recipeManager);
+    }
+
+    private static Map<FluidType, Result> buildRecipes(RecipeManager recipeManager) {
         Map<FluidType, Result> recipes = new LinkedHashMap<>();
-        recipeManager.getAllRecipesFor(ModRecipes.RADIOLYSIS.type().get()).stream()
-                .sorted(Comparator.comparingInt(RadiolysisRecipe::sourceOrder)
-                        .thenComparing(recipe -> recipe.getId().toString()))
+        ORDERED_RADIOLYSIS.get(recipeManager).stream()
                 .forEach(recipe -> recipes.put(recipe.input().type(),
                         new Result(recipe.output1(), recipe.output2())));
         List<Map.Entry<FluidType, LegacyOilFluidRecipes.PairRecipe>> cracking =

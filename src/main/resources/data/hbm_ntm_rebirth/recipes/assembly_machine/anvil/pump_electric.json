@@ -1,0 +1,50 @@
+{
+  "type": "hbm_ntm_rebirth:assembly_machine",
+  "internal_name": "ass.anvil.pump_electric",
+  "duration": 200,
+  "power": 100,
+  "input_items": [
+    {
+      "ingredient": {
+        "tag": "forge:stone_bricks/normal"
+      },
+      "count": 8
+    },
+    {
+      "ingredient": {
+        "tag": "forge:plates/steel"
+      },
+      "count": 16,
+      "legacy_ore": "plateSteel"
+    },
+    {
+      "ingredient": {
+        "tag": "forge:pipes/lead"
+      },
+      "count": 4,
+      "legacy_ore": "pipeLead"
+    },
+    {
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:motor"
+      },
+      "count": 2
+    },
+    {
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:circuit_vacuum_tube"
+      },
+      "count": 4,
+      "legacy_id": "hbm:circuit",
+      "legacy_meta": 0
+    }
+  ],
+  "input_fluids": [],
+  "output_items": [
+    {
+      "item": "hbm_ntm_rebirth:pump_electric"
+    }
+  ],
+  "output_fluids": [],
+  "pools": []
+}

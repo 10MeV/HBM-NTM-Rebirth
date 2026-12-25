@@ -269,6 +269,29 @@ public final class MultiblockHelper {
                 ? block.getMultiblockDummyState(core.state(), offset) : ModBlocks.DUMMY_BLOCK.get().defaultBlockState();
     }
 
+    private static boolean carriesCollision(BlockState state) {
+        return (state.hasProperty(DummyBlock.CRUCIBLE_PART) && state.getValue(DummyBlock.CRUCIBLE_PART) != 0)
+                || (state.hasProperty(DummyBlock.LEGACY_COLLISION_PROFILE)
+                && state.getValue(DummyBlock.LEGACY_COLLISION_PROFILE) != 0);
+    }
+
+    /** Upgrade a pre-fix generic cell only when both it and its owning core are already available. */
+    public static void restoreLoadedCollision(MultiblockDummyBlockEntity dummy) {
+        Level level = dummy.getLevel();
+        BlockPos pos = dummy.getBlockPos();
+        BlockPos owner = dummy.getCorePos();
+        if (level == null || level.isClientSide || owner == null || owner.equals(pos)
+                || dummy.getBlockState() != ModBlocks.DUMMY_BLOCK.get().defaultBlockState()) return;
+        CoreLookup core = findCoreAt(level, owner);
+        if (core == null || !(core.state().getBlock() instanceof com.hbm.ntm.block.LegacyVisibleMultiblockMachineBlock block)
+                || !block.definition().hasCollisionShapeFactory() || !HbmRegistryUtil.isCurrentBlockEntity(dummy)
+                || !ownsDummy(level, core, pos)) return;
+        BlockState expected = dummyStateFor(core, pos.subtract(owner));
+        if (expected.is(dummy.getBlockState().getBlock()) && carriesCollision(expected)) {
+            level.setBlock(pos, expected, Block.UPDATE_CLIENTS);
+        }
+    }
+
     public static boolean isLayoutComplete(BlockGetter level, BlockPos corePos, LegacyMultiblockLayout layout) {
         for (BlockPos offset : layout.checkOffsets()) {
             if (!isExpectedLayoutSpace(level, corePos, layout, offset)) {
@@ -663,8 +686,7 @@ public final class MultiblockHelper {
             return false;
         }
         BlockState expected = dummyStateFor(findCoreAt(level, corePos), offset);
-        if (expected.hasProperty(DummyBlock.CRUCIBLE_PART) && expected.getValue(DummyBlock.CRUCIBLE_PART) != 0
-                && level.getBlockState(pos) != expected) {
+        if (carriesCollision(expected) && level.getBlockState(pos) != expected) {
             return false;
         }
         if (expected.getBlock() instanceof LegacyIndependentDummyBlock && !level.getBlockState(pos).is(expected.getBlock())) {
@@ -707,8 +729,7 @@ public final class MultiblockHelper {
             return LayoutProblemType.WRONG_CORE;
         }
         BlockState expected = dummyStateFor(findCoreAt(level, corePos), offset);
-        if (expected.hasProperty(DummyBlock.CRUCIBLE_PART) && expected.getValue(DummyBlock.CRUCIBLE_PART) != 0
-                && level.getBlockState(pos) != expected) {
+        if (carriesCollision(expected) && level.getBlockState(pos) != expected) {
             return LayoutProblemType.WRONG_DUMMY_STATE;
         }
         if (expected.getBlock() instanceof LegacyIndependentDummyBlock && !level.getBlockState(pos).is(expected.getBlock())) {
@@ -770,10 +791,9 @@ public final class MultiblockHelper {
             if (owner != null && !corePos.equals(owner)) {
                 return false;
             }
-            if (dummyState.hasProperty(DummyBlock.CRUCIBLE_PART) && dummyState.getValue(DummyBlock.CRUCIBLE_PART) != 0
-                    && existingState.is(dummyState.getBlock()) && existingState != dummyState) {
+            if (carriesCollision(dummyState) && existingState.is(dummyState.getBlock()) && existingState != dummyState) {
                 // Same block: preserve the proxy instance and its capability lifecycle.
-                level.setBlock(pos, dummyState, Block.UPDATE_CLIENTS);
+                if (!level.setBlock(pos, dummyState, Block.UPDATE_CLIENTS)) return false;
             }
             if (dummyState.getBlock() instanceof LegacyIndependentDummyBlock && !existingState.is(dummyState.getBlock())) {
                 // Upgrade only the source-authorized cell; keep saved link data and suppress core teardown.

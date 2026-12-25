@@ -2,6 +2,8 @@ package com.hbm.ntm.fluid;
 
 import com.hbm.ntm.recipe.CompressorRecipe;
 import com.hbm.ntm.recipe.ModRecipes;
+import com.hbm.ntm.recipe.RecipeSnapshot;
+import java.util.Collections;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -18,6 +20,21 @@ public final class HbmFluidCompressorRecipes {
             defaultRecipe(HbmFluids.PERFLUOROMETHYL, 0, 1_000, HbmFluids.PERFLUOROMETHYL, 1_000, 1, 50),
             defaultRecipe(HbmFluids.PERFLUOROMETHYL, 1, 1_000, HbmFluids.PERFLUOROMETHYL_COLD, 1_000, 0, 50));
     private static final Map<Key, Recipe> RUNTIME_RECIPES = new LinkedHashMap<>();
+
+    private static final RecipeSnapshot<DatapackView> DATAPACK = new RecipeSnapshot<>(manager -> {
+        Map<Key, Recipe> first = new LinkedHashMap<>();
+        Map<Key, RecipeEntry> last = new LinkedHashMap<>();
+        for (CompressorRecipe recipe : manager.getAllRecipesFor(ModRecipes.COMPRESSOR.type().get())) {
+            RecipeEntry entry = fromDatapack(recipe);
+            Key key = new Key(entry.inputType(), entry.inputPressure());
+            first.putIfAbsent(key, entry.recipe());
+            last.put(key, entry);
+        }
+        return new DatapackView(Collections.unmodifiableMap(first), Collections.unmodifiableMap(last));
+    });
+
+    private record DatapackView(Map<Key, Recipe> first, Map<Key, RecipeEntry> last) {
+    }
 
     public static void register(FluidType inputType, int inputPressure, int inputAmount,
             FluidType outputType, int outputAmount, int outputPressure, int duration) {
@@ -52,14 +69,13 @@ public final class HbmFluidCompressorRecipes {
     public static @Nullable Recipe find(@Nullable Level level, FluidType inputType, int inputPressure) {
         Key key = new Key(inputType, HbmFluidTank.clampPressure(inputPressure));
         if (level != null) {
-            List<CompressorRecipe> datapackRecipes =
-                    level.getRecipeManager().getAllRecipesFor(ModRecipes.COMPRESSOR.type().get());
-            Recipe recipe = findDatapack(datapackRecipes, key);
+            DatapackView datapack = DATAPACK.get(level.getRecipeManager());
+            Recipe recipe = datapack.first().get(key);
             if (recipe != null) {
                 return recipe;
             }
             recipe = RUNTIME_RECIPES.get(key);
-            if (recipe != null || !datapackRecipes.isEmpty()) {
+            if (recipe != null || !datapack.first().isEmpty()) {
                 return recipe;
             }
         }
@@ -111,10 +127,7 @@ public final class HbmFluidCompressorRecipes {
     public static List<RecipeEntry> recipes(@Nullable RecipeManager recipeManager) {
         Map<Key, RecipeEntry> entries = new LinkedHashMap<>();
         if (recipeManager != null) {
-            for (CompressorRecipe recipe : recipeManager.getAllRecipesFor(ModRecipes.COMPRESSOR.type().get())) {
-                RecipeEntry entry = fromDatapack(recipe);
-                entries.put(new Key(entry.inputType(), entry.inputPressure()), entry);
-            }
+            entries.putAll(DATAPACK.get(recipeManager).last());
         }
         for (Map.Entry<Key, Recipe> entry : RUNTIME_RECIPES.entrySet()) {
             entries.putIfAbsent(entry.getKey(),
@@ -137,16 +150,6 @@ public final class HbmFluidCompressorRecipes {
     private static @Nullable Recipe findDefault(FluidType inputType, int inputPressure) {
         Key key = new Key(inputType, HbmFluidTank.clampPressure(inputPressure));
         for (RecipeEntry entry : DEFAULT_RECIPES) {
-            if (new Key(entry.inputType(), entry.inputPressure()).equals(key)) {
-                return entry.recipe();
-            }
-        }
-        return null;
-    }
-
-    private static @Nullable Recipe findDatapack(List<CompressorRecipe> recipes, Key key) {
-        for (CompressorRecipe recipe : recipes) {
-            RecipeEntry entry = fromDatapack(recipe);
             if (new Key(entry.inputType(), entry.inputPressure()).equals(key)) {
                 return entry.recipe();
             }

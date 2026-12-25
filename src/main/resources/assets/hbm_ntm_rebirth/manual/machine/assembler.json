@@ -15,7 +15,7 @@
     "zh_cn": "装配机"
   },
   "content": {
-    "en_us": "Universal machine for building things with up to twelve item inputs. Important early on and used widely throughout progression. Built in an [[anvil|Anvil]], using plates from a [[press|Press]].",
-    "zh_cn": "用于装配物品的通用机器，最多能够输入十二种物品。前期的重要机器，并且在 整个游戏流程中广泛使用。在[[砧|Anvil]]中使用金属板等合成，需要的金属板可在[[锻压机|Press]]中制造。"
+    "en_us": "Universal machine for building things with up to twelve item inputs. Important early on and used widely throughout progression. Built in an [[anvil|Anvil]], using plates from a [[press|Press]]. The anvil's machine construction recipes are also available in the recipe selector, using the same materials. When a material exceeds its stack limit, fill the separate input slots shown in the recipe. For example, the arc welder needs one graphite electrode in each of two slots.",
+    "zh_cn": "用于装配物品的通用机器，最多能够输入十二种物品。前期的重要机器，并且在整个游戏流程中广泛使用。在[[砧|Anvil]]中使用金属板等合成，需要的金属板可在[[锻压机|Press]]中制造。砧中的机器组装配方也可在配方选择器中选择，所需材料相同。同一种材料的数量超过其堆叠上限时，按配方显示分别放入多个输入槽。例如，电弧焊机需要在两个槽中各放一根石墨电极。"
   }
 }

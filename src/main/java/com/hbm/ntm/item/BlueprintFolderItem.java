@@ -1,13 +1,9 @@
 package com.hbm.ntm.item;
 
-import com.hbm.ntm.recipe.GenericMachineRecipe;
-import com.hbm.ntm.recipe.GenericMachineRecipeRuntime;
+import com.hbm.ntm.itempool.HbmItemPoolRegistry;
 import com.hbm.ntm.recipe.LegacyBlueprintPools;
 import com.hbm.ntm.util.HbmItemStackUtil;
-import java.util.ArrayList;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Set;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.player.Player;
@@ -26,48 +22,30 @@ public class BlueprintFolderItem extends Item {
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
-        if (level.isClientSide) {
+        if (LegacyBlueprintPools.matchingPools(level.getRecipeManager(), kind.prefix).isEmpty()) {
             return InteractionResultHolder.pass(stack);
         }
 
-        List<String> pools = matchingPools(level);
-        if (pools.isEmpty()) {
-            return InteractionResultHolder.pass(stack);
+        if (level instanceof ServerLevel server) {
+            ItemStack consumed = stack.copy();
+            stack.shrink(1);
+            HbmItemStackUtil.giveOrDropAllAfterConsumption(player, stack, consumed,
+                    HbmItemPoolRegistry.rollConsumptionTable(server, kind.action, consumed, player));
         }
-
-        stack.shrink(1);
-        String chosen = pools.get(player.getRandom().nextInt(pools.size()));
-        HbmItemStackUtil.giveOrDrop(player, ItemBlueprints.make(chosen));
-        return InteractionResultHolder.success(stack);
-    }
-
-    private List<String> matchingPools(Level level) {
-        Set<String> pools = new LinkedHashSet<>();
-        for (GenericMachineRecipe.Machine machine : GenericMachineRecipe.Machine.values()) {
-            for (GenericMachineRecipe recipe : GenericMachineRecipeRuntime.recipes(level, machine)) {
-                for (String pool : recipe.getPools()) {
-                    if (kind.matches(pool)) {
-                        pools.add(pool);
-                    }
-                }
-            }
-        }
-        return new ArrayList<>(pools);
+        return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
     }
 
     public enum Kind {
-        ALT(LegacyBlueprintPools.PREFIX_ALT),
-        DISCOVER(LegacyBlueprintPools.PREFIX_DISCOVER),
-        SECRET(LegacyBlueprintPools.PREFIX_SECRET);
+        ALT(LegacyBlueprintPools.PREFIX_ALT, "blueprint_folder"),
+        DISCOVER(LegacyBlueprintPools.PREFIX_DISCOVER, "blueprint_folder_discover"),
+        SECRET(LegacyBlueprintPools.PREFIX_SECRET, "blueprint_folder_secret");
 
         private final String prefix;
+        private final String action;
 
-        Kind(String prefix) {
+        Kind(String prefix, String action) {
             this.prefix = prefix;
-        }
-
-        private boolean matches(String pool) {
-            return pool != null && pool.startsWith(prefix);
+            this.action = action;
         }
     }
 }

@@ -1,0 +1,34 @@
+{
+  "parent": "minecraft:recipes/root",
+  "rewards": {
+    "recipes": [
+      "hbm_ntm_rebirth:smelting/crystal_phosphorus_to_powder_fire"
+    ]
+  },
+  "criteria": {
+    "has_crystal_phosphorus_to_powder_fire": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "hbm_ntm_rebirth:crystal_phosphorus"
+            ]
+          }
+        ]
+      }
+    },
+    "has_the_recipe": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": {
+        "recipe": "hbm_ntm_rebirth:smelting/crystal_phosphorus_to_powder_fire"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_crystal_phosphorus_to_powder_fire",
+      "has_the_recipe"
+    ]
+  ]
+}

@@ -1,5 +1,6 @@
 package com.hbm.ntm.compat.jei;
 
+import com.hbm.ntm.recipe.RecipeDisplayStacks;
 import com.hbm.ntm.HbmNtm;
 import com.hbm.ntm.recipe.AmmoPressRecipe;
 import java.util.Comparator;
@@ -94,6 +95,7 @@ public final class AmmoPressRecipeCategory implements HbmJeiRecipeCategory<AmmoP
 
     static List<AmmoPressRecipe> sorted(List<AmmoPressRecipe> recipes) {
         return recipes.stream()
+                .filter(RecipeDisplayStacks::hasResolvedInputs)
                 .sorted(Comparator.comparingInt(AmmoPressRecipe::sourceOrder)
                         .thenComparing(recipe -> recipe.getId().toString()))
                 .toList();

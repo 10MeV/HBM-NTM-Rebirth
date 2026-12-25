@@ -74,7 +74,7 @@ import java.util.Map;
 
 public class LegacyGenericSelectorMachineBlockEntity extends BlockEntity implements MenuProvider, HbmEnergyReceiver,
         HbmEnergyPortInspectable, MachineFluidTransceiver, ProductionMachineHost, LegacyLookOverlayProvider,
-        RORValueProvider {
+        RORValueProvider, com.hbm.ntm.api.tile.LegacyUpgradeInfoProvider {
     private static final String TAG_KIND = "kind";
     private static final String TAG_INVENTORY = "Inventory";
     private static final String TAG_ENERGY = "Energy";
@@ -106,9 +106,9 @@ public class LegacyGenericSelectorMachineBlockEntity extends BlockEntity impleme
     private final List<HbmFluidTank> outputTankList;
     private final List<HbmFluidTank> allTankList;
     @Nullable private final PrecassCleanroomCycle cleanroomCycle;
-    private final LazyOptional<IItemHandler> internalItemHandler;
-    private final LazyOptional<IItemHandler> externalItemHandler;
-    private final LazyOptional<IEnergyStorage> energyHandler;
+    private LazyOptional<IItemHandler> internalItemHandler;
+    private LazyOptional<IItemHandler> externalItemHandler;
+    private LazyOptional<IEnergyStorage> energyHandler;
     private final MachineFluidCapability fluidHandler;
 
     private double progress;
@@ -154,8 +154,8 @@ public class LegacyGenericSelectorMachineBlockEntity extends BlockEntity impleme
         this.allTankList = java.util.stream.Stream.concat(inputTankList.stream(), outputTankList.stream()).toList();
         this.cleanroomCycle = kind == Kind.PRECASS ? new PrecassCleanroomCycle(this, inputTankList, outputTankList) : null;
         this.internalItemHandler = LazyOptional.of(() -> items);
-        this.externalItemHandler = LazyOptional.of(() -> new AccessibleItemHandler());
-        this.energyHandler = LazyOptional.of(() -> new ForgeEnergyAdapter(energy, true, false));
+        this.externalItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new AccessibleItemHandler());
+        this.energyHandler = com.hbm.ntm.util.MachineCapabilityLease.create(live -> new ForgeEnergyAdapter(energy, true, false, live));
         this.fluidHandler = MachineFluidCapability.recipe(inputTankList, outputTankList,
                 this::onFluidContentsChanged, this::isLoaded);
     }
@@ -925,6 +925,9 @@ public class LegacyGenericSelectorMachineBlockEntity extends BlockEntity impleme
     @Override
     public void reviveCaps() {
         super.reviveCaps();
+        internalItemHandler = LazyOptional.of(() -> items);
+        externalItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new AccessibleItemHandler());
+        energyHandler = com.hbm.ntm.util.MachineCapabilityLease.create(live -> new ForgeEnergyAdapter(energy, true, false, live));
         fluidHandler.revive();
     }
 
@@ -1106,5 +1109,10 @@ public class LegacyGenericSelectorMachineBlockEntity extends BlockEntity impleme
             }
             return false;
         }
+    }
+
+    @Override
+    public java.util.Map<UpgradeType, Integer> getValidUpgrades() {
+        return VALID_UPGRADES;
     }
 }

@@ -56,7 +56,7 @@ import java.util.Arrays;
 import java.util.List;
 
 public class CraneLogisticsBlockEntity extends BlockEntity implements MenuProvider, HbmLegacyControlReceiver,
-        HbmLegacyBufPacketReceiver, CopiableSettings {
+        HbmLegacyBufPacketReceiver, CopiableSettings, com.hbm.ntm.api.tile.LegacyUpgradeInfoProvider {
     public static final ModelProperty<CraneRenderData> RENDER_DATA_PROPERTY = new ModelProperty<>();
     private static final String TAG_ITEMS = "items";
     private static final String TAG_INPUT_SIDE = "inputSide";
@@ -81,12 +81,12 @@ public class CraneLogisticsBlockEntity extends BlockEntity implements MenuProvid
      * menu was backed by the complete IInventory, not its ISidedInventory
      * view.
      */
-    private final LazyOptional<IItemHandler> itemCapability;
+    private LazyOptional<IItemHandler> itemCapability;
     /**
      * Physical automation surface.  Unlike the menu surface, this is the
      * exact modern equivalent of each legacy crane's ISidedInventory contract.
      */
-    private final LazyOptional<IItemHandler> sidedItemCapability;
+    private LazyOptional<IItemHandler> sidedItemCapability;
     private Direction inputSide;
     private Direction outputOverride;
     private boolean destroyer = true;
@@ -126,7 +126,7 @@ public class CraneLogisticsBlockEntity extends BlockEntity implements MenuProvid
             }
         };
         this.itemCapability = LazyOptional.of(() -> items);
-        this.sidedItemCapability = LazyOptional.of(CraneSidedItemHandler::new);
+        this.sidedItemCapability = com.hbm.ntm.util.MachineItemCapability.create(CraneSidedItemHandler::new);
         this.inputSide = defaultInput(state);
         this.outputOverride = null;
         this.patternMatcher = new LegacyPatternMatcher(kind.filterSlots);
@@ -1058,8 +1058,32 @@ public class CraneLogisticsBlockEntity extends BlockEntity implements MenuProvid
         return amount - remainder.getCount();
     }
 
+    @Override
+    public java.util.Map<UpgradeType, Integer> getValidUpgrades() {
+        return switch (kind) {
+            case EXTRACTOR, GRABBER, UNBOXER -> java.util.Map.of(UpgradeType.STACK, 3, UpgradeType.EJECTOR, 3);
+            default -> java.util.Map.of();
+        };
+    }
+
+    @Override
+    public void provideInfo(UpgradeType type, int level, List<Component> info, boolean extendedInfo) {
+        if (!canProvideInfo(type, level, extendedInfo)) return;
+        info.add(Component.literal(">>> ").append(Component.translatable(getBlockState().getBlock().getDescriptionId()))
+                .append(" <<<").withStyle(net.minecraft.ChatFormatting.YELLOW));
+        if (type == UpgradeType.STACK) {
+            info.add(Component.translatable(KEY_PRODUCTIVITY, "x" + ejectionAmount(level)));
+        } else if (type == UpgradeType.EJECTOR) {
+            info.add(Component.translatable(KEY_DELAY, ejectionDelay(level) + "t"));
+        }
+    }
+
     private int ejectionDelay() {
-        return switch (upgradeTier(ejectorUpgradeSlot(), UpgradeType.EJECTOR)) {
+        return ejectionDelay(upgradeTier(ejectorUpgradeSlot(), UpgradeType.EJECTOR));
+    }
+
+    private static int ejectionDelay(int tier) {
+        return switch (tier) {
             case 1 -> 10;
             case 2 -> 5;
             case 3 -> 2;
@@ -1068,7 +1092,11 @@ public class CraneLogisticsBlockEntity extends BlockEntity implements MenuProvid
     }
 
     private int ejectionAmount() {
-        return switch (upgradeTier(stackUpgradeSlot(), UpgradeType.STACK)) {
+        return ejectionAmount(upgradeTier(stackUpgradeSlot(), UpgradeType.STACK));
+    }
+
+    private static int ejectionAmount(int tier) {
+        return switch (tier) {
             case 1 -> 4;
             case 2 -> 16;
             case 3 -> 64;
@@ -1386,6 +1414,13 @@ public class CraneLogisticsBlockEntity extends BlockEntity implements MenuProvid
             case UNBOXER -> "craneUnboxer";
             case PARTITIONER -> "partitioner";
         });
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        itemCapability = LazyOptional.of(() -> items);
+        sidedItemCapability = com.hbm.ntm.util.MachineItemCapability.create(CraneSidedItemHandler::new);
     }
 
     @Override

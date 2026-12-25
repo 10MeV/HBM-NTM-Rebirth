@@ -1,0 +1,25 @@
+// Optional audit, loaded only by --init-script. Keep the verifier out of the mod.
+gradle.projectsEvaluated {
+    def project = gradle.rootProject
+    def classes = project.layout.buildDirectory.dir('animation-check/classes')
+    def app = project.sourceSets.main.output.classesDirs + project.configurations.compileClasspath
+    def compileCheck = project.tasks.register('compileAnimationCheck', JavaCompile) {
+        dependsOn project.tasks.named('compileJava')
+        source project.file('tools/verification/CompareModelAnimation.java')
+        destinationDirectory.set(classes)
+        classpath = app
+        options.compilerArgs.add('-proc:none')
+    }
+    project.tasks.register('compareModelAnimation', JavaExec) {
+        dependsOn compileCheck
+        classpath = project.files(classes) + app
+        mainClass = 'com.hbm.ntm.client.anim.CompareModelAnimation'
+        workingDir project.layout.buildDirectory.get().asFile
+        def values = ['beforeJar', 'afterJar', 'scenePath'].collect { key ->
+            def value = project.findProperty(key)
+            if (!value) throw new GradleException("Missing -P${key} for compareModelAnimation")
+            value
+        }
+        args project.file(values[0]).absolutePath, project.file(values[1]).absolutePath, values[2]
+    }
+}

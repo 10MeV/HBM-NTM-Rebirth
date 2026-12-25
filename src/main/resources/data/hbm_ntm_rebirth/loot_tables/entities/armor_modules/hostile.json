@@ -19,22 +19,6 @@
           "name": "hbm_ntm_rebirth:heart_piece"
         }
       ]
-    },
-    {
-      "rolls": 1,
-      "entries": [
-        {
-          "type": "minecraft:item",
-          "name": "hbm_ntm_rebirth:launch_code_piece"
-        }
-      ],
-      "conditions": [
-        {
-          "condition": "hbm_ntm_rebirth:context_state",
-          "state": "random_int_zero",
-          "bound": 250
-        }
-      ]
     }
   ]
 }

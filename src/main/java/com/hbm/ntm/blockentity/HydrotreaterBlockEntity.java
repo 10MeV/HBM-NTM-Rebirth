@@ -49,8 +49,7 @@ public class HydrotreaterBlockEntity extends LegacyRemoteFluidMachineBlockEntity
     private final HbmFluidTank hydrogenTank;
     private final HbmFluidTank desulfurizedOilTank;
     private final HbmFluidTank sourGasTank;
-    private final LazyOptional<IItemHandler> internalItemHandler =
-            LazyOptional.of(() -> java.util.Objects.requireNonNull(getItems()));
+    private LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> java.util.Objects.requireNonNull(getItems()));
 
     public HydrotreaterBlockEntity(BlockPos pos, BlockState state) {
         this(pos, state,
@@ -246,6 +245,12 @@ public class HydrotreaterBlockEntity extends LegacyRemoteFluidMachineBlockEntity
         LegacyFluidTankPacket.read(data, hydrogenTank);
         LegacyFluidTankPacket.read(data, desulfurizedOilTank);
         LegacyFluidTankPacket.read(data, sourGasTank);
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        internalItemHandler = LazyOptional.of(() -> java.util.Objects.requireNonNull(getItems()));
     }
 
     @Override

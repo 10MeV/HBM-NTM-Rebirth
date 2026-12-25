@@ -97,6 +97,12 @@ public class HbmPowerNet extends HbmNodeNet<HbmEnergyReceiver, HbmEnergyProvider
         return providerEntries.size();
     }
 
+    /** Read-only endpoint snapshot for the legacy network separator's downstream survey. */
+    public synchronized List<HbmEnergyReceiver> getReceiverSnapshot() {
+        pruneStale(System.currentTimeMillis());
+        return List.copyOf(receiverEntries.keySet());
+    }
+
     public synchronized DebugSnapshot createDebugSnapshot() {
         long timestamp = System.currentTimeMillis();
         pruneStale(timestamp);

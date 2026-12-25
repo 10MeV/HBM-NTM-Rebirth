@@ -1,6 +1,7 @@
 package com.hbm.ntm.client.screen;
 
 import com.hbm.ntm.fluid.HbmFluidGuiHelper;
+import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.ResourceLocation;
@@ -9,6 +10,29 @@ final class LegacyFluidGuiRenderer {
     private static final int TILE_SIZE = 16;
 
     private LegacyFluidGuiRenderer() {
+    }
+
+    static void renderMoltenLayer(GuiGraphics graphics, ResourceLocation texture, int x, int y,
+            int u, int v, int width, int height, int color) {
+        if (height <= 0) {
+            return;
+        }
+        try {
+            RenderSystem.disableBlend();
+            graphics.setColor(((color >> 16) & 255) / 255.0F, ((color >> 8) & 255) / 255.0F,
+                    (color & 255) / 255.0F, 1.0F);
+            graphics.blit(texture, x, y, u, v, width, height);
+
+            // GUICrucible and GUIMachineArcFurnaceLarge add the highlight without dimming the base.
+            RenderSystem.enableBlend();
+            RenderSystem.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE);
+            graphics.setColor(1.0F, 1.0F, 1.0F, 0.3F);
+            graphics.blit(texture, x, y, u, v, width, height);
+        } finally {
+            RenderSystem.disableBlend();
+            RenderSystem.defaultBlendFunc();
+            graphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
+        }
     }
 
     static void renderVerticalTank(GuiGraphics graphics, int left, int bottom, int width, int height,

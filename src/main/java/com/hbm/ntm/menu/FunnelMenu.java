@@ -10,6 +10,7 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -64,6 +65,17 @@ public class FunnelMenu extends AbstractContainerMenu {
     }
 
     @Override
+    public void clicked(int slotId, int button, ClickType clickType, Player player) {
+        super.clicked(slotId, button, clickType, player);
+        // Vanilla may grow the existing stack directly without a handler callback.
+        if (!player.level().isClientSide && (slotId >= FunnelBlockEntity.SLOT_INPUT_START
+                && slotId <= FunnelBlockEntity.SLOT_INPUT_END
+                || clickType == ClickType.QUICK_CRAFT || clickType == ClickType.PICKUP_ALL)) {
+            blockEntity.requestInputMerge();
+        }
+    }
+
+    @Override
     public ItemStack quickMoveStack(Player player, int index) {
         if (index < 0 || index >= slots.size()) {
             return ItemStack.EMPTY;
@@ -82,6 +94,9 @@ public class FunnelMenu extends AbstractContainerMenu {
             return ItemStack.EMPTY;
         }
         HbmInventoryMenuHelper.finishQuickMove(slot, stack);
+        if (!player.level().isClientSide && (index <= FunnelBlockEntity.SLOT_INPUT_END || index >= MACHINE_SLOT_COUNT)) {
+            blockEntity.requestInputMerge();
+        }
         return original;
     }
 

@@ -1,0 +1,37 @@
+{
+  "type": "hbm_ntm_rebirth:assembly_machine",
+  "internal_name": "ass.anvil.machine_industrial_boiler",
+  "duration": 200,
+  "power": 100,
+  "input_items": [
+    {
+      "ingredient": {
+        "tag": "forge:cast_plates/steel"
+      },
+      "count": 8,
+      "legacy_ore": "plateCastSteel"
+    },
+    {
+      "ingredient": {
+        "tag": "forge:ingots/copper"
+      },
+      "count": 8,
+      "legacy_ore": "ingotCopper"
+    },
+    {
+      "ingredient": {
+        "tag": "forge:ingots/any_plastic"
+      },
+      "count": 4,
+      "legacy_ore": "ingotAnyPlastic"
+    }
+  ],
+  "input_fluids": [],
+  "output_items": [
+    {
+      "item": "hbm_ntm_rebirth:machine_industrial_boiler"
+    }
+  ],
+  "output_fluids": [],
+  "pools": []
+}

@@ -79,11 +79,11 @@ public final class EuvLithographyBlockEntity extends HbmEnergyNetworkBlockEntity
             new HbmFluidTank(HbmFluids.PHOTORESIST, EuvLithographyConfig.tankCapacity()));
     private final SemiconductorFluidInputs feeds = new SemiconductorFluidInputs(tanks);
     private final HbmFluidPortSubscriptionTracker fluidSubscriptions = new HbmFluidPortSubscriptionTracker();
-    private LazyOptional<IItemHandler> itemCapability = LazyOptional.of(UtilityItems::new);
+    private LazyOptional<IItemHandler> itemCapability = com.hbm.ntm.util.MachineItemCapability.create(UtilityItems::new);
     private final MachineFluidCapability fluidCapability =
             new MachineFluidCapability(this::isEnergyLoaded, this::createFluidAdapter);
-    private LazyOptional<net.minecraftforge.energy.IEnergyStorage> energyCapability = LazyOptional.of(() ->
-            new com.hbm.ntm.energy.ForgeEnergyAdapter(this, true, false));
+    private LazyOptional<net.minecraftforge.energy.IEnergyStorage> energyCapability = com.hbm.ntm.util.MachineCapabilityLease.create(live ->
+            new com.hbm.ntm.energy.ForgeEnergyAdapter(this, true, false, live));
     private final ItemPort input = new ItemPort(true);
     private final ItemPort output = new ItemPort(false);
     private final SemiconductorSync displaySync = new SemiconductorSync(tanks.size(), 0);
@@ -428,10 +428,10 @@ public final class EuvLithographyBlockEntity extends HbmEnergyNetworkBlockEntity
     @Override public void reviveCaps() {
         super.reviveCaps();
         capabilitiesAvailable = true;
-        itemCapability = LazyOptional.of(UtilityItems::new);
+        itemCapability = com.hbm.ntm.util.MachineItemCapability.create(UtilityItems::new);
         fluidCapability.revive();
-        energyCapability = LazyOptional.of(() -> new com.hbm.ntm.energy.ForgeEnergyAdapter(this, true, false));
-        input.cap = LazyOptional.of(() -> input); output.cap = LazyOptional.of(() -> output);
+        energyCapability = com.hbm.ntm.util.MachineCapabilityLease.create(live -> new com.hbm.ntm.energy.ForgeEnergyAdapter(this, true, false, live));
+        input.cap = com.hbm.ntm.util.MachineItemCapability.create(() -> input); output.cap = com.hbm.ntm.util.MachineItemCapability.create(() -> output);
     }
     @Override public void setRemoved() {
         if (level != null && !level.isClientSide) fluidSubscriptions.detachAllTracked(level, worldPosition, this, null);
@@ -475,7 +475,7 @@ public final class EuvLithographyBlockEntity extends HbmEnergyNetworkBlockEntity
 
     private final class ItemPort implements ICapabilityProvider, IItemHandler {
         private final boolean insertion;
-        private LazyOptional<IItemHandler> cap = LazyOptional.of(() -> this);
+        private LazyOptional<IItemHandler> cap = com.hbm.ntm.util.MachineItemCapability.create(() -> this);
         private ItemPort(boolean insertion) { this.insertion = insertion; }
         @Override public <T> LazyOptional<T> getCapability(Capability<T> capability, @Nullable Direction side) {
             // A wafer aperture exposes its single slot only to a connection on the front face.

@@ -137,15 +137,15 @@ public class RotaryFurnaceBlockEntity extends HbmFluidBlockEntity
     };
     // A null side is Forge's internal/menu view. The physical core has no item
     // automation face, so non-null side requests remain denied below.
-    private final LazyOptional<IItemHandler> coreItemHandler = LazyOptional.of(() -> items);
+    private LazyOptional<IItemHandler> coreItemHandler = LazyOptional.of(() -> items);
     private final IItemHandler input0Handler = new InsertOnlySlotHandler(SLOT_INPUT_0);
     private final IItemHandler input1Handler = new InsertOnlySlotHandler(SLOT_INPUT_1);
     private final IItemHandler input2Handler = new InsertOnlySlotHandler(SLOT_INPUT_2);
     private final IItemHandler fuelHandler = new InsertOnlySlotHandler(SLOT_FUEL);
-    private final ItemDelegate input0Delegate = new ItemDelegate(input0Handler);
-    private final ItemDelegate input1Delegate = new ItemDelegate(input1Handler);
-    private final ItemDelegate input2Delegate = new ItemDelegate(input2Handler);
-    private final ItemDelegate fuelDelegate = new ItemDelegate(fuelHandler);
+    private ItemDelegate input0Delegate = new ItemDelegate(input0Handler);
+    private ItemDelegate input1Delegate = new ItemDelegate(input1Handler);
+    private ItemDelegate input2Delegate = new ItemDelegate(input2Handler);
+    private ItemDelegate fuelDelegate = new ItemDelegate(fuelHandler);
 
     private boolean isProgressing;
     private float progress;
@@ -449,6 +449,16 @@ public class RotaryFurnaceBlockEntity extends HbmFluidBlockEntity
     @Override
     public long getProviderSpeed(FluidType type, int pressure) {
         return Math.max(1L, type == HbmFluids.SPENTSTEAM ? spentSteamTank.getFill() : smokeTank.getFill());
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        input0Delegate = new ItemDelegate(input0Handler);
+        input1Delegate = new ItemDelegate(input1Handler);
+        input2Delegate = new ItemDelegate(input2Handler);
+        fuelDelegate = new ItemDelegate(fuelHandler);
+        coreItemHandler = LazyOptional.of(() -> items);
     }
 
     @Override
@@ -836,7 +846,7 @@ public class RotaryFurnaceBlockEntity extends HbmFluidBlockEntity
         private final LazyOptional<IItemHandler> handler;
 
         private ItemDelegate(IItemHandler handler) {
-            this.handler = LazyOptional.of(() -> handler);
+            this.handler = com.hbm.ntm.util.MachineItemCapability.create(() -> handler);
         }
 
         private void invalidate() {

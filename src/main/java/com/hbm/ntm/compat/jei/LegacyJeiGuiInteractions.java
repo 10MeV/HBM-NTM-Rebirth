@@ -5,6 +5,7 @@ import com.hbm.ntm.blockentity.ProcessingMachineBlockEntity;
 import com.hbm.ntm.client.screen.AnvilScreen;
 import com.hbm.ntm.client.screen.ArcWelderScreen;
 import com.hbm.ntm.client.screen.BasicMachineScreen;
+import com.hbm.ntm.client.screen.BlackHoleCompressorScreen;
 import com.hbm.ntm.client.screen.BreedingReactorScreen;
 import com.hbm.ntm.client.screen.CombinationOvenScreen;
 import com.hbm.ntm.client.screen.CyclotronScreen;
@@ -14,6 +15,9 @@ import com.hbm.ntm.client.screen.EuvLithographyScreen;
 import com.hbm.ntm.client.screen.ExposureChamberScreen;
 import com.hbm.ntm.client.screen.GasCentScreen;
 import com.hbm.ntm.client.screen.MixerScreen;
+import com.hbm.ntm.client.screen.PneumaticStorageExporterScreen;
+import com.hbm.ntm.client.screen.PneumaticStorageMonoScreen;
+import com.hbm.ntm.client.screen.PneumaticTubeScreen;
 import com.hbm.ntm.client.screen.ProcessingMachineScreen;
 import com.hbm.ntm.client.screen.PyroOvenScreen;
 import com.hbm.ntm.client.screen.RBMKOutgasserScreen;
@@ -25,17 +29,24 @@ import com.hbm.ntm.client.screen.SemiconductorMachineScreen;
 import com.hbm.ntm.client.screen.ShredderScreen;
 import com.hbm.ntm.client.screen.SilexScreen;
 import com.hbm.ntm.client.screen.SolderingStationScreen;
+import com.hbm.ntm.menu.PneumaticFilterMenu;
+import com.hbm.ntm.network.ModMessages;
+import com.hbm.ntm.util.HbmInventoryMenuHelper;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.function.Predicate;
+import mezz.jei.api.gui.handlers.IGhostIngredientHandler;
 import mezz.jei.api.gui.handlers.IGuiClickableArea;
 import mezz.jei.api.gui.handlers.IGuiContainerHandler;
+import mezz.jei.api.ingredients.ITypedIngredient;
 import mezz.jei.api.recipe.IFocusFactory;
 import mezz.jei.api.recipe.RecipeType;
 import mezz.jei.api.registration.IGuiHandlerRegistration;
 import mezz.jei.api.runtime.IRecipesGui;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.renderer.Rect2i;
+import net.minecraft.world.item.ItemStack;
 
 /** Restores machine recipe lookup areas from the 1.7.10 NEI handlers. */
 final class LegacyJeiGuiInteractions {
@@ -47,6 +58,10 @@ final class LegacyJeiGuiInteractions {
     }
 
     static void register(IGuiHandlerRegistration registration) {
+        registration.addGhostIngredientHandler(PneumaticTubeScreen.class, new PatternDrops<>());
+        registration.addGhostIngredientHandler(PneumaticStorageMonoScreen.class, new PatternDrops<>());
+        registration.addGhostIngredientHandler(PneumaticStorageExporterScreen.class, new PatternDrops<>());
+
         // Keep the machine GUI rectangles from loadTransferRects, separate from recipe-page areas.
         addNeiArea(registration, AnvilScreen.class, 11, 42, 36, 18, HbmJeiPlugin.ANVIL_CONSTRUCTION);
         addNeiArea(registration, AnvilScreen.class, 65, 42, 36, 18, HbmJeiPlugin.ANVIL_CONSTRUCTION);
@@ -82,6 +97,7 @@ final class LegacyJeiGuiInteractions {
         // Modern-only areas already use GUI coordinates.
         registration.addRecipeClickArea(BreedingReactorScreen.class, 53, 32, 70, 20,
                 HbmJeiPlugin.BREEDING_REACTOR);
+        registration.addGuiContainerHandler(BlackHoleCompressorScreen.class, blackHoleCompressorRecipeClickArea());
         registration.addRecipeClickArea(EuvLithographyScreen.class, 121, 34, 8, 13, HbmJeiPlugin.EUV_LITHOGRAPHY);
         registration.addGuiContainerHandler(SemiconductorMachineScreen.class, semiconductorRecipeClickArea());
     }
@@ -107,6 +123,34 @@ final class LegacyJeiGuiInteractions {
         });
     }
 
+    /** Adapt GuiInfoContainer.handleDragNDrop without granting access to real inventories. */
+    private static final class PatternDrops<T extends AbstractContainerScreen<? extends PneumaticFilterMenu>>
+            implements IGhostIngredientHandler<T> {
+        @Override
+        public <I> List<Target<I>> getTargetsTyped(T screen, ITypedIngredient<I> ingredient, boolean doStart) {
+            if (ingredient.getItemStack().isEmpty()) return List.of();
+            var menu = screen.getMenu();
+            List<Target<I>> targets = new ArrayList<>();
+            for (var slot : menu.slots) {
+                if (!menu.acceptsPattern(slot.index)) continue;
+                Rect2i area = new Rect2i(screen.getGuiLeft() + slot.x, screen.getGuiTop() + slot.y, 16, 16);
+                targets.add(new Target<>() {
+                    @Override public Rect2i getArea() { return area; }
+
+                    @Override
+                    public void accept(I value) {
+                        if (!(value instanceof ItemStack stack) || !menu.acceptsPattern(slot.index)) return;
+                        var data = HbmInventoryMenuHelper.legacyPatternDropTag(menu.slots, slot.index, stack);
+                        if (data != null) ModMessages.sendMenuAction(PneumaticFilterMenu.ACTION_SET_PATTERN, menu.containerId, data);
+                    }
+                });
+            }
+            return targets;
+        }
+
+        @Override public void onComplete() { }
+    }
+
     // Legacy NEI suppressed only the "Recipes" hint while carrying a stack.
     private record ClickOnlyArea(IGuiClickableArea delegate) implements IGuiClickableArea {
         @Override
@@ -123,6 +167,20 @@ final class LegacyJeiGuiInteractions {
         public void onClick(IFocusFactory focusFactory, IRecipesGui recipesGui) {
             delegate.onClick(focusFactory, recipesGui);
         }
+    }
+
+    private static IGuiContainerHandler<BlackHoleCompressorScreen> blackHoleCompressorRecipeClickArea() {
+        IGuiClickableArea area = IGuiClickableArea.createBasic(45, 81, 117, 15, HbmJeiPlugin.BLACK_HOLE_COMPRESSOR);
+        List<IGuiClickableArea> normal = List.of(area);
+        List<IGuiClickableArea> clickOnly = List.of(new ClickOnlyArea(area));
+        return new IGuiContainerHandler<>() {
+            @Override
+            public Collection<IGuiClickableArea> getGuiClickableAreas(BlackHoleCompressorScreen screen,
+                    double guiMouseX, double guiMouseY) {
+                return screen.getMenu().machine().getProcessMillis() > 0 || !screen.getMenu().getCarried().isEmpty()
+                        ? clickOnly : normal;
+            }
+        };
     }
 
     private static IGuiContainerHandler<SemiconductorMachineScreen> semiconductorRecipeClickArea() {

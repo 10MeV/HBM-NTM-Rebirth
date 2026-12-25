@@ -17,7 +17,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraftforge.items.ItemStackHandler;
 
-public class SolidifierMenu extends AbstractContainerMenu {
+public class SolidifierMenu extends AbstractContainerMenu implements com.hbm.ntm.api.tile.LegacyUpgradeInfoMenu {
     private static final int MACHINE_SLOT_COUNT = SolidifierBlockEntity.ITEM_COUNT;
     private static final int PLAYER_INVENTORY_START = MACHINE_SLOT_COUNT;
     private static final int PLAYER_SLOT_END = PLAYER_INVENTORY_START + 36;
@@ -107,5 +107,10 @@ public class SolidifierMenu extends AbstractContainerMenu {
             return solidifier;
         }
         throw new IllegalStateException("Expected solidifier block entity at " + pos);
+    }
+
+    @Override
+    public com.hbm.ntm.api.tile.LegacyUpgradeInfoProvider getUpgradeInfoProvider() {
+        return blockEntity;
     }
 }

@@ -1,0 +1,21 @@
+{
+  "name": "Redstone-over-Radio Calculation Relay",
+  "icon": [
+    "hbm:tile.radio_torch_relay",
+    1,
+    0
+  ],
+  "trigger": [
+    [
+      "hbm:tile.radio_torch_relay"
+    ]
+  ],
+  "title": {
+    "en_us": "Redstone-over-Radio Calculation Relay",
+    "zh_cn": "无线红石计算中继器"
+  },
+  "content": {
+    "en_us": "The calculation relay substitutes the readings from one or more [[redstone over radio|Redstone over Radio]] channels into an expression and sends the result on another channel.<br><br>Suppose two [[item counters|Redstone-over-Radio Item Counter]] in Polling mode send their counts on left and right. Right-click the relay, set the output channel to total, select Calculate and enter $left$+$right$ in the lower field. Click the floppy disk to save. A [[numeric display|Redstone-over-Radio Numeric Display]] tuned to total will now show the number of items in both containers combined.<br><br>Each pair of dollar signs encloses a channel name. In Concatenate mode the relay substitutes the readings and leaves the rest of the text alone. For example, if level reads 12, the expression Level=$level$ sends Level=12.<br><br>At least one input channel must have received a signal before the relay can transmit. In Polling mode expired readings count as 0. To act on the result, drag total from Inputs in the [[AUTOCAL|AUTOCAL Automatic Calculator]] Library onto the canvas and connect it to a Test node.",
+    "zh_cn": "计算中继器可以将一个或多个[[无线红石|Redstone over Radio]]频道的读数代入同一个表达式，再把结果发送到另一个频道。<br><br>例如，若两台[[物品计数器|Redstone-over-Radio Item Counter]]分别在 left 和 right 频道上轮询发送物品数量，右击中继器，将输出频道设为 total，选择“计算表达式”，在下方填入 $left$+$right$ 并点击软盘保存。将[[数字显示器|Redstone-over-Radio Numeric Display]]设为接收 total，就能看到两个容器中的物品总数。<br><br>每对 $ 之间的文字都是一个频道名。选择“拼接文本”时，中继器只替换频道名，保留其余文字。例如，若 level 上的读数为 12，表达式 Level=$level$ 就会发出 Level=12。<br><br>至少有一个输入频道收到过信号，中继器才会开始发送。轮询时，过期的读数按 0 处理。要根据结果控制机器，可将 total 从 [[AUTOCAL|AUTOCAL Automatic Calculator]] 频道库的“输入频道”拖到画布上，再接一个“判断”节点。"
+  }
+}

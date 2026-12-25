@@ -34,11 +34,9 @@ public class FoundryTankScreen extends AbstractContainerScreen<FoundryTankMenu> 
                 previous += stack.amount;
                 int top = FoundryTankLayout.height(previous, menu.capacity());
                 if (top <= bottom) continue;
-                int color = stack.material.moltenColor;
-                graphics.setColor(((color >> 16) & 255) / 255F, ((color >> 8) & 255) / 255F, (color & 255) / 255F, 1);
                 int u = stack.material.smeltable == NTMMaterial.SmeltingBehavior.ADDITIVE ? 210 : 176;
-                graphics.blit(TEXTURE, x, y + FoundryTankLayout.HEIGHT - top, u, 89 - top,
-                        FoundryTankLayout.WIDTH, top - bottom);
+                LegacyFluidGuiRenderer.renderMoltenLayer(graphics, TEXTURE, x, y + FoundryTankLayout.HEIGHT - top,
+                        u, 89 - top, FoundryTankLayout.WIDTH, top - bottom, stack.material.moltenColor);
             }
         } finally { graphics.setColor(1, 1, 1, 1); graphics.disableScissor(); }
     }

@@ -70,6 +70,8 @@ public final class LegacyLootOperators {
             () -> new LootItemFunctionType(new FunctionSerializer("printed_text")));
     static final RegistryObject<LootItemFunctionType> LEGACY_CONTENTS = FUNCTIONS.register("set_legacy_contents",
             () -> new LootItemFunctionType(new LegacyContainerContentsFunction.Serializer()));
+    static final RegistryObject<LootItemFunctionType> BLUEPRINT_POOL = FUNCTIONS.register("set_blueprint_pool",
+            () -> new LootItemFunctionType(new BlueprintPoolFunction.Serializer()));
     private static final RegistryObject<LootItemConditionType> DYNAMIC_DROP_PRESENT = CONDITIONS.register("dynamic_drop_present",
             () -> new LootItemConditionType(new DynamicDropPresentSerializer()));
 
@@ -249,7 +251,7 @@ public final class LegacyLootOperators {
                         "skeleton", "wither_skeleton", "zombie", "creeper", "magma_cube", "slime", "player", "hostile", "player_reputation_at_least",
                         "drone_express", "drone_chunkloading", "cart_base", "cart_empty", "cart_powder", "cart_semtex",
                         "cart_destroyer", "crate_cart_oversized" -> Set.of(LootContextParams.THIS_ENTITY);
-                case "boiler_exploded", "radiobox_infinite" -> Set.of(LootContextParams.BLOCK_ENTITY);
+                case "boiler_exploded", "radiobox_infinite", "pneumatic_clutter_keeps_contents" -> Set.of(LootContextParams.BLOCK_ENTITY);
                 case "rbmk_lid_standard", "rbmk_lid_glass" -> Set.of(LootContextParams.BLOCK_STATE);
                 case "skeleton_killer" -> Set.of(LootContextParams.KILLER_ENTITY);
                 default -> Set.of();
@@ -297,6 +299,9 @@ public final class LegacyLootOperators {
                 case "boiler_exploded" -> context.getParamOrNull(LootContextParams.BLOCK_ENTITY) instanceof BoilerBlockEntity boiler
                         && boiler.hasExploded();
                 case "crate_keep_contents" -> com.hbm.ntm.config.ServerConfig.crateKeepContentsEnabled();
+                case "pneumatic_clutter_keeps_contents" -> context.getParamOrNull(LootContextParams.BLOCK_ENTITY)
+                        instanceof com.hbm.ntm.blockentity.PneumaticStorageClutterBlockEntity clutter
+                        && clutter.keepsContentsInDrop();
                 case "random_int_zero" -> context.getRandom().nextInt(bound) == 0;
                 case "random_int_at_least" -> context.getRandom().nextInt(bound) >= threshold;
                 case "player_random_int_zero" -> entity instanceof net.minecraft.world.entity.player.Player player
@@ -315,7 +320,7 @@ public final class LegacyLootOperators {
         @Override public State deserialize(JsonObject json, JsonDeserializationContext context) {
             String state = GsonHelper.getAsString(json, "state");
             int bound = GsonHelper.getAsInt(json, "bound", 1);
-            if (!Set.of("wet", "fat", "boiler_exploded", "random_int_zero", "random_int_at_least", "player_random_int_zero", "crate_keep_contents",
+            if (!Set.of("wet", "fat", "boiler_exploded", "random_int_zero", "random_int_at_least", "player_random_int_zero", "crate_keep_contents", "pneumatic_clutter_keeps_contents",
                     "random_int_below_looting", "recently_hit", "skeleton_killer", "baby", "cow", "radiobox_infinite", "max_health_above",
                     "skeleton", "wither_skeleton", "zombie", "creeper", "magma_cube", "slime", "player", "hostile", "player_reputation_at_least",
                     "drone_express", "drone_chunkloading", "cart_base", "cart_empty", "cart_powder", "cart_semtex",

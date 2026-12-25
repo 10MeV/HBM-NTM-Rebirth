@@ -91,7 +91,7 @@ public class TurretTauonBlockEntity extends TurretBlockEntityBase {
             return;
         }
         EntityDamageUtil.attackEntityFromNt(target, ModDamageSources.source(level, ModDamageSources.ELECTRICITY),
-                30.0F + level.random.nextInt(11));
+                com.hbm.ntm.bullet.SednaDamageScaling.turretBaseDamage("turret_tauon") + level.random.nextInt(21));
         consumeAmmo(config);
         playTurretSound("hbm:weapon.tauShoot", 4.0F, 0.9F + level.random.nextFloat() * 0.3F);
         sendBeamShotPacket();

@@ -31,6 +31,7 @@ public class RadioTorchRenderer implements BlockEntityRenderer<RadioTorchBlockEn
     private static final TextureAtlasSprite RECEIVER_ON = sprite("rtty_rec_on");
     private static final TextureAtlasSprite LOGIC_OFF = sprite("rtty_logic_off");
     private static final TextureAtlasSprite LOGIC_ON = sprite("rtty_logic_on");
+    private static final TextureAtlasSprite RELAY = sprite("rtty_relay");
     private static final TextureAtlasSprite READER = sprite("rtty_reader");
     private static final TextureAtlasSprite COUNTER = sprite("rtty_counter");
     private static final TextureAtlasSprite CONTROLLER = sprite("rtty_controller");
@@ -83,6 +84,9 @@ public class RadioTorchRenderer implements BlockEntityRenderer<RadioTorchBlockEn
         }
         if (torch instanceof RadioTorchLogicBlockEntity logic) {
             return logic.redstoneOutput() > 0 ? LOGIC_ON : LOGIC_OFF;
+        }
+        if (torch instanceof com.hbm.ntm.blockentity.RadioTorchRelayBlockEntity) {
+            return RELAY;
         }
         if (torch instanceof RadioTorchReaderBlockEntity) {
             return READER;

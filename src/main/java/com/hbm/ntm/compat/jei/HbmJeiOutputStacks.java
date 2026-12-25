@@ -2,6 +2,8 @@ package com.hbm.ntm.compat.jei;
 
 import com.hbm.ntm.recipe.GenericMachineRecipe;
 import com.hbm.ntm.recipe.HbmItemOutput;
+import com.hbm.ntm.recipe.ItemProcessingRecipe;
+import com.hbm.ntm.recipe.RecipeDisplayStacks;
 import com.hbm.ntm.util.HbmItemStackUtil;
 import java.util.List;
 import java.util.Locale;
@@ -23,6 +25,13 @@ final class HbmJeiOutputStacks {
         return recipe.getItemInputs().stream().allMatch(input -> input.displayStacks().stream()
                         .anyMatch(HbmJeiOutputStacks::isRealOutput))
                 && recipe.getItemOutputEntries().stream().allMatch(output ->
+                        output.displayOptions().stream().noneMatch(option -> option.chance() > 0.0F)
+                                || !of(output).isEmpty());
+    }
+
+    static boolean hasResolvedItems(ItemProcessingRecipe recipe) {
+        return RecipeDisplayStacks.hasResolvedInputs(recipe)
+                && recipe.outputs().stream().allMatch(output ->
                         output.displayOptions().stream().noneMatch(option -> option.chance() > 0.0F)
                                 || !of(output).isEmpty());
     }

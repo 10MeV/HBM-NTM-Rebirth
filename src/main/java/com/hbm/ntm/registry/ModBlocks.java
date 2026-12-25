@@ -269,11 +269,11 @@ import com.hbm.ntm.block.NuclearDeviceBlock;
 import com.hbm.ntm.block.OilburnerBlock;
 import com.hbm.ntm.block.OilSpillBlock;
 import com.hbm.ntm.block.OrbusBlock;
-import com.hbm.ntm.block.PistonInserterBlock;
 import com.hbm.ntm.block.Mk2PileBrickBlock;
 import com.hbm.ntm.block.Mk2PileStructureBlock;
 import com.hbm.ntm.block.Mk2PileDeviceBlock;
 import com.hbm.ntm.item.Mk2PileDeviceBlockItem;
+import com.hbm.ntm.block.PneumaticPipeAnchorBlock;
 import com.hbm.ntm.block.PneumaticTubeBlock;
 import com.hbm.ntm.block.PneumaticTubePaintableBlock;
 import com.hbm.ntm.block.PneumaticStorageAccessBlock;
@@ -311,6 +311,7 @@ import com.hbm.ntm.block.RadioTorchControllerDeviceBlock;
 import com.hbm.ntm.block.RadioTorchCounterDeviceBlock;
 import com.hbm.ntm.block.RadioTorchLogicBlock;
 import com.hbm.ntm.block.RadioTorchReaderDeviceBlock;
+import com.hbm.ntm.block.RadioTorchRelayBlock;
 import com.hbm.ntm.block.RadioTorchReceiverBlock;
 import com.hbm.ntm.block.RadioTorchSenderBlock;
 import com.hbm.ntm.block.RustedLaunchPadBlock;
@@ -437,7 +438,6 @@ import com.hbm.ntm.multiblock.LegacyMultiblockLayout;
 import com.hbm.ntm.multiblock.DummyBlock;
 import com.hbm.ntm.multiblock.MultiblockHelper;
 import com.hbm.ntm.neutron.RBMKPanelPlanner;
-import com.hbm.ntm.item.PistonInserterBlockItem;
 import com.hbm.ntm.recipe.LegacyMetaItemMappings;
 import com.hbm.ntm.radiation.RadiationConstants;
 import com.hbm.ntm.sound.LegacySoundPlayer;
@@ -463,6 +463,7 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.FallingBlock;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.LadderBlock;
@@ -589,13 +590,17 @@ public final class ModBlocks {
     public static final RegistryObject<Block> PRESS_PREHEATER = pressPreheater("press_preheater");
     public static final RegistryObject<Block> MACHINE_EPRESS = electricPressMachine("machine_epress");
     public static final RegistryObject<Block> MACHINE_CONVEYOR_PRESS = conveyorPressMachine("machine_conveyor_press");
-    public static final RegistryObject<Block> PISTON_INSERTER = pistonInserter("piston_inserter");
     public static final RegistryObject<Block> MACHINE_ELECTRIC_FURNACE_OFF = electricFurnaceMachine("machine_electric_furnace_off", false);
     public static final RegistryObject<Block> MACHINE_ELECTRIC_FURNACE_ON = electricFurnaceMachine("machine_electric_furnace_on", true);
     public static final RegistryObject<Block> MACHINE_BOILER_OFF = boilerMachine("machine_boiler_off");
     public static final RegistryObject<Block> MACHINE_SHREDDER = shredderMachine("machine_shredder");
     public static final RegistryObject<Block> MACHINE_AUTOCRAFTER = autocrafterMachine("machine_autocrafter");
     public static final RegistryObject<Block> MACHINE_DETECTOR = powerDetector("machine_detector");
+    public static final RegistryObject<com.hbm.ntm.block.BlackHoleCompressorBlock> BLACK_HOLE_COMPRESSOR =
+            registerBlockWithItem("machine_black_hole_compressor", () -> new com.hbm.ntm.block.BlackHoleCompressorBlock(
+                    BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(5F, 10F)
+                            .sound(SoundType.METAL).noOcclusion().requiresCorrectToolForDrops()),
+                    block -> new com.hbm.ntm.item.BlackHoleCompressorBlockItem(block.get(), new Item.Properties()));
     public static final RegistryObject<com.hbm.ntm.block.EuvLithographyBlock> EUV_LITHOGRAPHY =
             registerBlockWithItem("euv_lithography", () -> new com.hbm.ntm.block.EuvLithographyBlock(
                     BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(5F, 10F)
@@ -698,6 +703,8 @@ public final class ModBlocks {
     public static final RegistryObject<Block> CABLE_DETECTOR = poweredRedCable("cable_detector",
             PoweredRedCableBlock.Kind.DETECTOR);
     public static final RegistryObject<Block> CABLE_DIODE = cableDiode("cable_diode");
+    public static final RegistryObject<Block> NETWORK_SEPARATOR = networkControl("network_separator", false);
+    public static final RegistryObject<Block> FLOW_CONTROL_PUMP = networkControl("flow_control_pump", true);
     public static final RegistryObject<Block> RED_CONNECTOR =
             redConnector("red_connector", LegacyConnectorBlock.Kind.NORMAL);
     public static final RegistryObject<Block> RED_CONNECTOR_SUPER =
@@ -719,6 +726,7 @@ public final class ModBlocks {
     public static final RegistryObject<Block> RADIO_TORCH_COUNTER = radioTorchCounter("radio_torch_counter");
     public static final RegistryObject<Block> RADIO_TORCH_LOGIC = radioTorchLogic("radio_torch_logic");
     public static final RegistryObject<Block> RADIO_TORCH_READER = radioTorchReader("radio_torch_reader");
+    public static final RegistryObject<Block> RADIO_TORCH_RELAY = radioTorchRelay("radio_torch_relay");
     public static final RegistryObject<Block> RADIO_TORCH_CONTROLLER = radioTorchController("radio_torch_controller");
     public static final RegistryObject<Block> RADIO_AUTOCAL = radioAutocal("radio_autocal");
     public static final RegistryObject<Block> RADIO_TELEX = radioTelex("radio_telex");
@@ -791,6 +799,8 @@ public final class ModBlocks {
     public static final RegistryObject<Block> FLUID_DUCT_PAINTABLE_BLOCK_EXHAUST =
             fluidDuctPaintableExhaust("fluid_duct_paintable_block_exhaust");
     public static final RegistryObject<Block> PIPE_ANCHOR = fluidPipeAnchor("pipe_anchor");
+    public static final RegistryObject<Block> PIPE_ANCHOR_PNEUMATIC = registerBlockWithItem("pipe_anchor_pneumatic",
+            () -> new PneumaticPipeAnchorBlock(fluidPipeProperties("pipe_anchor_pneumatic")));
     public static final RegistryObject<Block> BARREL_PLASTIC =
             fluidBarrel("barrel_plastic", FluidBarrelBlock.Variant.PLASTIC);
     public static final RegistryObject<Block> BARREL_CORRODED =
@@ -1312,9 +1322,9 @@ public final class ModBlocks {
     public static final RegistryObject<Block> MACHINE_INDUSTRIAL_GENERATOR = industrialGeneratorMachine(
             "machine_industrial_generator", industrialGeneratorDefinition());
     public static final RegistryObject<Block> PUMP_STEAM = waterPumpMachine("pump_steam",
-            pumpDefinition("pump", proxyFluid(), "block_copper"));
+            pumpDefinition("pump", proxyFluid(), state -> Blocks.COPPER_BLOCK.defaultBlockState()));
     public static final RegistryObject<Block> PUMP_ELECTRIC = waterPumpMachine("pump_electric",
-            pumpDefinition("pump", "pump_electric", proxyPowerFluid(), "block_steel"));
+            pumpDefinition("pump_electric", proxyPowerFluid(), legacyBlockParticleState("block_steel")));
     public static final RegistryObject<Block> HEATER_HEATEX = heaterHeatexMachine("heater_heatex",
             heaterHeatexDefinition());
     public static final RegistryObject<Block> HEATER_FIREBOX = fireboxHeaterMachine("heater_firebox",
@@ -1784,12 +1794,13 @@ public final class ModBlocks {
             RED_CABLE_GAUGE,
             CABLE_SWITCH,
             CABLE_DETECTOR,
-            CABLE_DIODE,
+            NETWORK_SEPARATOR,
             RADIO_TORCH_SENDER,
             RADIO_TORCH_RECEIVER,
             RADIO_TORCH_COUNTER,
             RADIO_TORCH_LOGIC,
             RADIO_TORCH_READER,
+            RADIO_TORCH_RELAY,
             RADIO_TORCH_CONTROLLER,
             RADIO_AUTOCAL,
             RADIO_TELEX,
@@ -1833,13 +1844,14 @@ public final class ModBlocks {
             FLUID_VALVE,
             FLUID_SWITCH,
             FLUID_COUNTER_VALVE,
-            FLUID_PUMP,
+            FLOW_CONTROL_PUMP,
             FLUID_DUCT_BOX,
             FLUID_DUCT_GAUGE,
             FLUID_DUCT_EXHAUST,
             FLUID_DUCT_PAINTABLE,
             FLUID_DUCT_PAINTABLE_BLOCK_EXHAUST,
             PIPE_ANCHOR,
+            PIPE_ANCHOR_PNEUMATIC,
             BARREL_PLASTIC,
             BARREL_STEEL,
             BARREL_TCALLOY,
@@ -2340,7 +2352,6 @@ public final class ModBlocks {
             "block_titanium:block_titanium",
             "block_sulfur:block_sulfur",
             "block_niter:block_niter",
-            "block_copper:block_copper",
             "block_red_copper:block_red_copper",
             "block_tungsten:block_tungsten",
             "block_aluminium:block_aluminium",
@@ -2692,6 +2703,14 @@ public final class ModBlocks {
                 .requiresCorrectToolForDrops()
                 .noOcclusion()),
                 block -> new ObjMachineBlockItem(block.get(), new Item.Properties()));
+    }
+
+    private static RegistryObject<Block> networkControl(String name, boolean pump) {
+        return registerBlockWithItem(name, () -> new com.hbm.ntm.block.NetworkControlBlock(
+                BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
+                        .strength(5.0F, legacyBlastResistance(name, 10.0F))
+                        .sound(legacyBlockSound(name, SoundType.METAL)).requiresCorrectToolForDrops().noOcclusion(), pump),
+                block -> new MultiblockBlockItem(block.get(), new Item.Properties()));
     }
 
     private static RegistryObject<Block> refuelerMachine(String name) {
@@ -3149,6 +3168,11 @@ public final class ModBlocks {
                 block -> new RadioTorchBlockItem(block.get(), new Item.Properties()));
     }
 
+    private static RegistryObject<Block> radioTorchRelay(String name) {
+        return registerBlockWithItem(name, () -> new RadioTorchRelayBlock(radioTorchProperties(name)),
+                block -> new RadioTorchBlockItem(block.get(), new Item.Properties()));
+    }
+
     private static RegistryObject<Block> radioTorchController(String name) {
         return registerBlockWithItem(name, () -> new RadioTorchControllerDeviceBlock(radioTorchProperties(name)),
                 block -> new RadioTorchBlockItem(block.get(), new Item.Properties()));
@@ -3320,16 +3344,6 @@ public final class ModBlocks {
             return new LegacySpeedyStairsBlock(baseBlock.defaultBlockState(),
                     BlockBehaviour.Properties.copy(baseBlock).requiresCorrectToolForDrops());
         });
-    }
-
-    private static RegistryObject<Block> pistonInserter(String name) {
-        return registerBlockWithItem(name, () -> new PistonInserterBlock(BlockBehaviour.Properties.of()
-                        .mapColor(MapColor.METAL)
-                        .strength(5.0F, legacyBlastResistance(name, 10.0F))
-                        .sound(legacyBlockSound(name, SoundType.METAL))
-                        .requiresCorrectToolForDrops()
-                        .noOcclusion()),
-                block -> new PistonInserterBlockItem(block.get(), new Item.Properties()));
     }
 
     private static RegistryObject<Block> mk2PileBrick(String name) {
@@ -5836,13 +5850,8 @@ public final class ModBlocks {
     }
 
     private static LegacyMachineDefinition pumpDefinition(String textureName, LegacyProxyMode extraProxyMode,
-            String particleBlock) {
-        return pumpDefinition(textureName, textureName, extraProxyMode, particleBlock);
-    }
-
-    private static LegacyMachineDefinition pumpDefinition(String modelName, String textureName,
-            LegacyProxyMode extraProxyMode, String particleBlock) {
-        return LegacyMachineDefinition.builder(machineModel(modelName), machineTexture(textureName))
+            Function<BlockState, BlockState> particleState) {
+        return LegacyMachineDefinition.builder(machineModel("pump"), machineTexture(textureName))
                 .legacyXrDimensions(3, 0, 1, 1, 1, 1)
                 .legacyOffset(1)
                 .layout(facing -> LegacyMultiblockLayout.ofLegacyXrChecked(new int[] { 3, 0, 1, 1, 1, 1 }, facing)
@@ -5851,7 +5860,7 @@ public final class ModBlocks {
                 .legacyItemScale(2.5F)
                 .yRotation(ModBlocks::pumpRotation)
                 .renderProfile(LegacyMachineRenderProfile.PUMP_RUNNING_PARTS)
-                .particleState(legacyBlockParticleState(particleBlock))
+                .particleState(particleState)
                 .renderBoundingBox(pos -> new AABB(pos.offset(-1, 0, -1), pos.offset(2, 5, 2)))
                 .build();
     }
@@ -7309,8 +7318,8 @@ public final class ModBlocks {
         return LegacyMultiblockOffsets.combine(
                 rearCornerProxyOffsets(facing),
                 List.of(
-                        LegacyMultiblockOffsets.relative(facing, rot, -2, 2, 0),
-                        LegacyMultiblockOffsets.relative(facing, rot, -2, -2, 0)));
+                        LegacyMultiblockOffsets.relative(facing, rot, 0, 2, 0),
+                        LegacyMultiblockOffsets.relative(facing, rot, 0, -2, 0)));
     }
 
     private static float catalyticRotation(Direction facing) {
@@ -9320,7 +9329,7 @@ public final class ModBlocks {
             case "block_fallout", "block_scrap", "dirt_dead", "dirt_oily", "fallout",
                     "gravel_obsidian", "impact_dirt" -> SoundType.GRAVEL;
             case "barrel_antimatter", "barrel_corroded", "barrel_steel", "barrel_tcalloy", "block_actinium",
-                    "block_aluminium", "block_c4", "block_coke", "block_copper", "block_electrical_scrap",
+                    "block_aluminium", "block_c4", "block_coke", "block_electrical_scrap",
                     "block_graphite", "block_mox_fuel", "block_neptunium", "block_plutonium", "block_plutonium_fuel",
                     "block_polonium", "block_pu238", "block_pu239", "block_pu240", "block_pu_mix",
                     "block_ra226", "block_schrabidate", "block_schrabidium", "block_schrabidium_fuel", "block_schraranium",
@@ -9330,7 +9339,7 @@ public final class ModBlocks {
                     "lamp_demon", "lantern", "lantern_behemoth", "mass_storage", "pa_beamline",
                     "pa_detector", "pa_dipole", "pa_quadrupole", "pa_rfc", "pa_source",
                     "safe", "trapdoor_steel" -> SoundType.METAL;
-            case "fluid_duct_box", "fluid_duct_exhaust", "fluid_duct_neo", "pipe_anchor", "pneumatic_storage_access",
+            case "fluid_duct_box", "fluid_duct_exhaust", "fluid_duct_neo", "pipe_anchor", "pipe_anchor_pneumatic", "pneumatic_storage_access",
                     "pneumatic_storage_clutter", "pneumatic_storage_exporter", "pneumatic_storage_importer", "pneumatic_storage_mono", "pneumatic_tube" -> PIPE_SOUND;
             case "platemetal" -> PLATEMETAL_SOUND;
             case "ash_digamma", "block_red_phosphorus", "block_yellowcake", "moon_turf", "ore_oil_sand",
@@ -9413,14 +9422,14 @@ public final class ModBlocks {
                     "ore_nether_sulfur", "ore_nether_uranium", "ore_nether_uranium_scorched", "ore_niter", "ore_oil",
                     "ore_oil_empty", "ore_sellafield_diamond", "ore_sellafield_emerald", "ore_sellafield_radgem", "ore_sellafield_schrabidium",
                     "ore_sellafield_uranium_scorched", "ore_sulfur", "ore_uranium", "ore_uranium_scorched", "ore_volcano",
-                    "part_emitter", "pedestal", "pink_barrel", "piston_inserter", "pneumatic_tube_paintable",
+                    "part_emitter", "pedestal", "pink_barrel", "pneumatic_tube_paintable",
                     "pole_satellite_receiver", "pole_top", "press_preheater", "pribris", "pribris_burning",
                     "pribris_digamma", "pribris_radiating", "pump_electric", "pump_steam", "pwr_block",
                     "pwr_casing", "pwr_channel", "pwr_control", "pwr_controller", "pwr_fuel",
                     "pwr_heatex", "pwr_heatsink", "pwr_neutron_source", "pwr_port", "pwr_reflector",
                     "qe_containment", "qe_sliding_door", "rad_absorber", "radar_screen", "radio_autocal",
                     "radio_telex", "radio_torch_controller", "radio_torch_counter", "radio_torch_logic", "radio_torch_reader",
-                    "radio_torch_receiver", "radio_torch_sender", "radiobox", "radiorec", "rail_booster",
+                    "radio_torch_receiver", "radio_torch_relay", "radio_torch_sender", "radiobox", "radiorec", "rail_booster",
                     "rail_highspeed", "rail_large_buffer", "rail_large_curve", "rail_large_curve_7", "rail_large_curve_9",
                     "rail_large_ramp", "rail_large_straight", "rail_large_straight_short", "rail_large_switch", "rail_large_switch_flipped",
                     "rail_narrow", "rail_narrow_curve", "rail_narrow_straight", "rail_wood", "rbmk_absorber",
@@ -9562,13 +9571,13 @@ public final class ModBlocks {
                     "ore_oil", "ore_oil_empty", "ore_rare", "ore_sulfur", "ore_thorium", "ore_tikite", "ore_titanium",
                     "ore_tungsten", "ore_uranium", "ore_uranium_scorched", "pa_beamline", "pa_detector", "pa_dipole",
                     "pa_quadrupole", "pa_rfc", "pa_source", "pedestal", "pile_block", "pile_brick", "pile_device", "pipe_anchor",
-                    "piston_inserter", "platemetal", "pneumatic_storage_access", "pneumatic_storage_clutter",
+                    "pipe_anchor_pneumatic", "platemetal", "pneumatic_storage_access", "pneumatic_storage_clutter",
                     "pneumatic_storage_exporter", "pneumatic_storage_importer", "pneumatic_storage_mono", "pneumatic_tube",
                     "pneumatic_tube_paintable", "press_preheater", "pump_electric", "pump_steam", "pwr_block", "pwr_casing",
                     "pwr_channel", "pwr_control", "pwr_controller", "pwr_fuel", "pwr_heatex", "pwr_heatsink",
                     "pwr_neutron_source", "pwr_port", "pwr_reflector", "rad_absorber", "radar_screen", "radio_autocal",
                     "radio_telex", "radio_torch_controller", "radio_torch_counter", "radio_torch_logic", "radio_torch_reader",
-                    "radio_torch_receiver", "radio_torch_sender", "radiobox", "radiorec", "rail_booster", "rail_highspeed",
+                    "radio_torch_receiver", "radio_torch_relay", "radio_torch_sender", "radiobox", "radiorec", "rail_booster", "rail_highspeed",
                     "rail_large_buffer", "rail_large_curve", "rail_large_curve_7", "rail_large_curve_9", "rail_large_ramp",
                     "rail_large_straight", "rail_large_straight_short", "rail_large_switch", "rail_large_switch_flipped",
                     "rail_narrow", "rail_narrow_curve", "rail_narrow_straight", "rail_wood", "reactor_research", "red_cable",
@@ -9589,7 +9598,7 @@ public final class ModBlocks {
                     "ore_asbestos", "ore_beryllium", "ore_lignite", "pole_satellite_receiver", "pole_top", "steel_beam",
                     "steel_corner", "steel_poles", "steel_roof", "steel_scaffold", "steel_wall", "tape_recorder", "wood_barrier",
                     "wood_structure" -> 9.0F;
-            case "block_aluminium", "block_beryllium", "block_copper", "block_tungsten", "brick_light", "brick_light_stairs",
+            case "block_aluminium", "block_beryllium", "block_tungsten", "brick_light", "brick_light_stairs",
                     "concrete_super_broken", "deco_emitter", "machine_autocrafter", "machine_compressor",
                     "machine_compressor_compact", "machine_deuterium_tower", "machine_electrolyser", "machine_fluidtank",
                     "machine_fracking_tower", "machine_funnel", "machine_intake", "machine_liquefactor", "machine_pumpjack",

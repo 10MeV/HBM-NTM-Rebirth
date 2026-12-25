@@ -100,8 +100,9 @@ public class FluidSiphonItem extends Item {
         if (!availablePipette.isEmpty() && tank.getFill() < 1_000
                 && availablePipette.getItem() instanceof FluidPipetteItem pipette
                 && pipette.acceptsFluid(tankType, availablePipette)) {
-            tank.setFill(pipette.tryFill(tankType, tank.getFill(), availablePipette));
-            drained = true;
+            int before = tank.getFill();
+            tank.setFill(pipette.tryFill(tankType, before, availablePipette));
+            drained |= tank.getFill() < before;
         }
         return drained;
     }

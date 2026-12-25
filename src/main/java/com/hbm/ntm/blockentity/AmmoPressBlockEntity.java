@@ -68,9 +68,9 @@ public class AmmoPressBlockEntity extends BlockEntity implements MenuProvider, H
         }
     };
     /** Full inventory capability for menu/internal callers (side == null only). */
-    private final LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> items);
+    private LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> items);
     /** Legacy ISidedInventory contract for pipes and other external automation. */
-    private final LazyOptional<IItemHandler> externalItemHandler = LazyOptional.of(AccessibleItemHandler::new);
+    private LazyOptional<IItemHandler> externalItemHandler = com.hbm.ntm.util.MachineItemCapability.create(AccessibleItemHandler::new);
 
     private int selectedRecipe = -1;
     private int playAnimation;
@@ -361,6 +361,13 @@ public class AmmoPressBlockEntity extends BlockEntity implements MenuProvider, H
     @Override
     public AbstractContainerMenu createMenu(int containerId, Inventory inventory, Player player) {
         return new AmmoPressMenu(containerId, inventory, this);
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        internalItemHandler = LazyOptional.of(() -> items);
+        externalItemHandler = com.hbm.ntm.util.MachineItemCapability.create(AccessibleItemHandler::new);
     }
 
     @Override

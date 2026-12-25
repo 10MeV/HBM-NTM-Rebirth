@@ -124,7 +124,6 @@ public class AnvilMenu extends AbstractContainerMenu implements HbmTypedMenuActi
                 return ItemStack.EMPTY;
             }
             slot.onQuickCraft(stack, original);
-            slot.onTake(player, original);
         } else if (index <= INPUT_RIGHT) {
             if (!moveItemStackTo(stack, PLAYER_INVENTORY_START, HOTBAR_END, true)) {
                 return ItemStack.EMPTY;
@@ -133,6 +132,10 @@ public class AnvilMenu extends AbstractContainerMenu implements HbmTypedMenuActi
             return ItemStack.EMPTY;
         }
         HbmInventoryMenuHelper.finishQuickMove(slot, stack);
+        if (index == OUTPUT) {
+            // Taking the result consumes inputs and installs the next preview. Clear the old stack first.
+            slot.onTake(player, original);
+        }
         return original;
     }
 

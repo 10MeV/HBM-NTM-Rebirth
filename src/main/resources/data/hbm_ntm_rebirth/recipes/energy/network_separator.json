@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "SCS",
+    "DTD",
+    "SCS"
+  ],
+  "key": {
+    "S": {
+      "tag": "forge:plates/steel"
+    },
+    "C": {
+      "item": "hbm_ntm_rebirth:circuit_basic"
+    },
+    "D": {
+      "item": "hbm_ntm_rebirth:coil_copper"
+    },
+    "T": {
+      "item": "hbm_ntm_rebirth:machine_transformer"
+    }
+  },
+  "result": {
+    "item": "hbm_ntm_rebirth:network_separator"
+  }
+}

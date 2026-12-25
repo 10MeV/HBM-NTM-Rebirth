@@ -18,7 +18,7 @@ public class RadioTorchReceiverBlockEntity extends RadioTorchDeviceBlockEntity {
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, RadioTorchReceiverBlockEntity torch) {
-        if (!torch.radio.channel().isEmpty()) {
+        if (!torch.radio.channel().isEmpty() || torch.radio.polling()) {
             RTTYSystem.RTTYChannel channel = RTTYSystem.listen(level, torch.radio.channel());
             RTTYDeviceState.RedstoneReceiveResult result = torch.radio.receiveRedstoneSignal(channel, level.getGameTime());
             if (result.received()) {

@@ -202,6 +202,12 @@ public final class SpecialRemovalGameTests {
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "allMachineInventoryRemoval", timeoutTicks = 1200)
     public static void everyRegisteredInventoryDrainPreservesActualStoredSlotsAndNbtAcrossRemovalModes(GameTestHelper helper) throws Exception {
+        try (var ignored = enableBlockDrops(helper.getLevel())) {
+            verifyInventoryDrains(helper);
+        }
+    }
+
+    private static void verifyInventoryDrains(GameTestHelper helper) throws Exception {
         var level = helper.getLevel(); var pos = helper.absolutePos(new BlockPos(4, 8, 4));
         loadLayoutChunks(level, pos);
         var player = new FakePlayer(level, new GameProfile(UUID.randomUUID(), "AllInventoryRemoval"));
@@ -229,7 +235,6 @@ public final class SpecialRemovalGameTests {
                     || probe instanceof com.hbm.ntm.blockentity.SupplyCrateBlockEntity) route = "existing_packed_container_native_matrix";
             else if (block instanceof RBMKColumnBlock || block instanceof RBMKAutoloaderBlock) route = "rbmk_raw_slot_matrix";
             else if (surface == null && !(probe instanceof com.hbm.ntm.blockentity.LegacyPedestalBlockEntity)
-                    && !(probe instanceof com.hbm.ntm.blockentity.PistonInserterBlockEntity)
                     && !(probe instanceof com.hbm.ntm.blockentity.RBMKCraneConsoleBlockEntity)) route = "no_actual_inventory_surface";
             else {
                 try { route = List.class.isAssignableFrom(probe.getClass().getMethod("getDrops").getReturnType()) ? "list_inventory_four_modes" : "other_inventory_four_modes"; }
@@ -317,6 +322,12 @@ public final class SpecialRemovalGameTests {
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "otherInventoryRemoval", timeoutTicks = 1200)
     public static void allOtherRegisteredInventorySurfacesFollowSourceRemovalContract(GameTestHelper helper) throws Exception {
+        try (var ignored = enableBlockDrops(helper.getLevel())) {
+            verifyOtherInventorySurfaces(helper);
+        }
+    }
+
+    private static void verifyOtherInventorySurfaces(GameTestHelper helper) throws Exception {
         var level = helper.getLevel(); var pos = helper.absolutePos(new BlockPos(4, 8, 4));
         loadLayoutChunks(level, pos);
         var player = new FakePlayer(level, new GameProfile(UUID.randomUUID(), "OtherSlots"));
@@ -335,7 +346,6 @@ public final class SpecialRemovalGameTests {
             catch (NoSuchMethodException ignored) { }
             var handler = inventory(probe);
             boolean scalar = probe instanceof com.hbm.ntm.blockentity.LegacyPedestalBlockEntity
-                    || probe instanceof com.hbm.ntm.blockentity.PistonInserterBlockEntity
                     || probe instanceof com.hbm.ntm.blockentity.RBMKCraneConsoleBlockEntity;
             if (handler == null && !scalar) continue;
             String id = ForgeRegistries.BLOCKS.getKey(block).getPath(); ids.add(id);
@@ -347,7 +357,6 @@ public final class SpecialRemovalGameTests {
                 for (int slot = 0; slot < slots; slot++) {
                     var stack = new ItemStack(Items.DIAMOND); stack.getOrCreateTag().putString("audit", "other-source-slot"); stack.getTag().putInt("slot", slot);
                     if (entity instanceof com.hbm.ntm.blockentity.LegacyPedestalBlockEntity pedestal) pedestal.setItem(stack);
-                    else if (entity instanceof com.hbm.ntm.blockentity.PistonInserterBlockEntity piston) piston.loadOne(stack);
                     else if (entity instanceof com.hbm.ntm.blockentity.RBMKCraneConsoleBlockEntity) {
                         var field = entity.getClass().getDeclaredField("loadedItem"); field.setAccessible(true); field.set(entity, stack);
                     }
@@ -357,7 +366,6 @@ public final class SpecialRemovalGameTests {
                 for (int slot = 0; slot < slots; slot++) {
                     ItemStack stored;
                     if (entity instanceof com.hbm.ntm.blockentity.LegacyPedestalBlockEntity pedestal) stored = pedestal.getItem();
-                    else if (entity instanceof com.hbm.ntm.blockentity.PistonInserterBlockEntity piston) stored = piston.getSlot();
                     else if (entity instanceof com.hbm.ntm.blockentity.RBMKCraneConsoleBlockEntity) {
                         var field = entity.getClass().getDeclaredField("loadedItem"); field.setAccessible(true); stored = (ItemStack) field.get(entity);
                     } else stored = handler.getStackInSlot(slot);
@@ -453,11 +461,8 @@ public final class SpecialRemovalGameTests {
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "allStorageCrateRemoval")
     public static void allFiveStorageCratesKeepLockAndContentsBranchesForNativePlayerRemoval(GameTestHelper helper) throws Exception {
-        // Reuse the project's established temporary ForgeConfigSpec lifecycle.
-        Class<?> scopeClass = java.util.Arrays.stream(ParityRepairGameTests.class.getDeclaredClasses())
-                .filter(value -> value.getSimpleName().equals("CommonConfigScope")).findFirst().orElseThrow();
-        var constructor = scopeClass.getDeclaredConstructor(); constructor.setAccessible(true);
-        try (AutoCloseable scope = (AutoCloseable) constructor.newInstance()) {
+        try (var scope = new ParityRepairGameTests.CommonConfigScope();
+                var ignored = enableBlockDrops(helper.getLevel())) {
             var level = helper.getLevel(); var pos = helper.absolutePos(new BlockPos(4, 6, 4));
             var player = new FakePlayer(level, new GameProfile(UUID.randomUUID(), "AllCrates"));
             player.setPos(pos.getX() + 3, pos.getY(), pos.getZ() + 3);
@@ -569,6 +574,14 @@ public final class SpecialRemovalGameTests {
 
     private static List<ItemStack> drops(ServerLevel level, BlockPos pos) {
         return level.getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(64)).stream().map(entity -> entity.getItem().copy()).toList();
+    }
+
+    /** GameTest worlds may start with doTileDrops disabled. Restore the caller's setting even on a failed assertion. */
+    private static AutoCloseable enableBlockDrops(ServerLevel level) {
+        var rule = level.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DOBLOCKDROPS);
+        boolean previous = rule.get();
+        rule.set(true, level.getServer());
+        return () -> rule.set(previous, level.getServer());
     }
 
     private static void clear(ServerLevel level, BlockPos pos) {

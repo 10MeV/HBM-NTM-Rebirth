@@ -16,7 +16,9 @@ import com.hbm.ntm.config.RadiationConfig;
 import com.hbm.ntm.entity.mob.EntityPigeon;
 import com.hbm.ntm.entity.projectile.DynamiteStickEntity;
 import com.hbm.ntm.event.CommonForgeEvents;
+import com.hbm.ntm.fluid.HbmFluidItemTransfer;
 import com.hbm.ntm.fluid.HbmFluidNodespace;
+import com.hbm.ntm.fluid.HbmFluidTank;
 import com.hbm.ntm.fluid.HbmFluids;
 import com.hbm.ntm.item.UniversalGrenadeItem;
 import com.hbm.ntm.player.HbmLivingProperties;
@@ -1251,25 +1253,9 @@ public final class ParityRepairGameTests {
         check(chamber.getItems().getStackInSlot(com.hbm.ntm.blockentity.ExposureChamberBlockEntity.SLOT_INGREDIENT).isEmpty()
                 && chamber.getSavedParticles() == 0, "eight inputs and all eight particle charges consumed");
 
-        // Follow the published acquisition chain through a second real machine batch.
-        var dineutronium = output.copy();
-        var digamma = new ItemStack(ModItems.PARTICLE_DIGAMMA.get());
-        chamber.getItems().setStackInSlot(com.hbm.ntm.blockentity.ExposureChamberBlockEntity.SLOT_OUTPUT, ItemStack.EMPTY);
-        check(chamber.getItems().insertItem(com.hbm.ntm.blockentity.ExposureChamberBlockEntity.SLOT_PARTICLE,
-                digamma, false).isEmpty(), "exposure chamber accepts Digamma from published recipes");
-        check(chamber.getItems().insertItem(com.hbm.ntm.blockentity.ExposureChamberBlockEntity.SLOT_INGREDIENT,
-                dineutronium, false).isEmpty(), "Digamma exposure accepts the produced DNT ingots");
-        for (int i = 0; i < 8 * com.hbm.ntm.blockentity.ExposureChamberBlockEntity.PROCESS_TIME_BASE; i++) {
-            chamber.getEnergyStorage().setPower(com.hbm.ntm.blockentity.ExposureChamberBlockEntity.MAX_POWER);
-            com.hbm.ntm.blockentity.ExposureChamberBlockEntity.serverTick(level, pos, chamber.getBlockState(), chamber);
-        }
-        var electronium = chamber.getItems().getStackInSlot(com.hbm.ntm.blockentity.ExposureChamberBlockEntity.SLOT_OUTPUT);
-        check(electronium.is(ModItems.legacyItem("ingot_electronium").get()) && electronium.getCount() == 8,
-                "one Digamma capsule converts eight DNT ingots into eight Electronium ingots");
-        check(chamber.getItems().getStackInSlot(com.hbm.ntm.blockentity.ExposureChamberBlockEntity.SLOT_INGREDIENT).isEmpty()
-                && chamber.getItems().getStackInSlot(com.hbm.ntm.blockentity.ExposureChamberBlockEntity.SLOT_PARTICLE).isEmpty()
-                && chamber.getItems().getStackInSlot(com.hbm.ntm.blockentity.ExposureChamberBlockEntity.SLOT_PARTICLE_CACHE).isEmpty()
-                && chamber.getSavedParticles() == 0, "Digamma batch consumes its inputs and clears the particle cache");
+        check(com.hbm.ntm.recipe.ExposureChamberRecipeRuntime.find(level,
+                new ItemStack(ModItems.PARTICLE_DIGAMMA.get()), output) == null,
+                "Digamma exposure no longer converts DNT into electron-degenerate matter");
         var fensu = level.getRecipeManager().byKey(id("plasma_forge/fensu")).orElseThrow();
         check(fensu.getResultItem(level.registryAccess()).is(ModBlocks.MACHINE_BATTERY_REDD.get().asItem()),
                 "published FEnSU recipe produces the current flywheel storage block");
@@ -1355,7 +1341,8 @@ public final class ParityRepairGameTests {
         for (String row : LegacyBlastSourceFixtures.ROWS.split(" ")) {
             String[] cells = row.split(":");
             var id = new ResourceLocation(HbmNtm.MOD_ID, cells[0]);
-            if (!net.minecraftforge.registries.ForgeRegistries.BLOCKS.containsKey(id)) { missing.add(cells[0]); continue; }
+            // Compare the source resistance of registered blocks, excluding migration aliases in older saves.
+            if (!net.minecraftforge.registries.ForgeRegistries.BLOCKS.getKeys().contains(id)) { missing.add(cells[0]); continue; }
             registered++; float expected = Float.parseFloat(cells[1]); float actual = net.minecraftforge.registries.ForgeRegistries.BLOCKS.getValue(id).getExplosionResistance();
             if (Float.compare(actual, expected) != 0 && (!Float.isFinite(actual) || !Float.isFinite(expected)
                     || Math.abs(actual - expected) > Math.max(0.00001F, Math.abs(expected) * 0.000001F)))
@@ -2193,7 +2180,7 @@ public final class ParityRepairGameTests {
         var level = helper.getLevel();
         var definitions = new java.util.ArrayList<net.minecraft.data.recipes.FinishedRecipe>();
         com.hbm.ntm.datagen.LegacyPowderAndFuelRecipes.generate(definitions::add);
-        check(definitions.size() == 59, "42 powder and 17 fuel defaults");
+        check(definitions.size() == 57, "40 powder and 17 fuel defaults after excluding workbench steelmaking");
         var defaultIds = definitions.stream().map(net.minecraft.data.recipes.FinishedRecipe::getId)
                 .collect(java.util.stream.Collectors.toSet());
         definitions.clear();
@@ -2209,7 +2196,12 @@ public final class ParityRepairGameTests {
         } catch (ReflectiveOperationException exception) {
             throw new AssertionError("Cannot inspect the actual default recipe provider", exception);
         }
-        check(definitions.size() == 59, "actual default provider retains all powder and fuel recipe IDs");
+        check(definitions.size() == 57, "actual default provider retains all powder and fuel recipe IDs");
+        for (String removed : new String[] {"scraps_steel", "scraps_steel_batch"}) {
+            var removedId = id("parts/" + removed);
+            check(!defaultIds.contains(removedId) && level.getRecipeManager().byKey(removedId).isEmpty(),
+                    "workbench steelmaking stays excluded from provider and published recipes: " + removed);
+        }
         var grid = powderFuelCraftingGrid(level);
         for (var definition : definitions) {
             var recipe = (net.minecraft.world.item.crafting.CraftingRecipe) level.getRecipeManager()
@@ -2255,9 +2247,9 @@ public final class ParityRepairGameTests {
                 buffer.release();
             }
         }
-        String[] scraps = {"scraps_mingrade_from_dusts", "scraps_magnetized_tungsten", "scraps_tcalloy", "scraps_steel", "scraps_steel_batch"};
-        int[] materials = {31, 38, 36, 30, 30};
-        int[] amounts = {144, 72, 72, 72, 288};
+        String[] scraps = {"scraps_mingrade_from_dusts", "scraps_magnetized_tungsten", "scraps_tcalloy"};
+        int[] materials = {31, 38, 36};
+        int[] amounts = {144, 72, 72};
         for (int i = 0; i < scraps.length; i++) {
             var output = level.getRecipeManager().byKey(id("parts/" + scraps[i])).orElseThrow()
                     .getResultItem(level.registryAccess());
@@ -4404,7 +4396,7 @@ public final class ParityRepairGameTests {
                 states++;
             }
         }
-        check(rows.size() == 1257, "973HBM+171vanilla source construction audit maps to1257retained modern carriers");
+        check(rows.size() == 1257, "source full-block audit includes the pneumatic anchor");
         for (var block : List.of(Blocks.MANGROVE_LEAVES, Blocks.BAMBOO_BLOCK, Blocks.CHERRY_LOG, Blocks.SCULK_SENSOR))
             for (var state : block.getStateDefinition().getPossibleStates()) {
                 check(!state.is(TagKey.create(Registries.BLOCK, new ResourceLocation(HbmNtm.MOD_ID, "legacy_full_block/source_domain"))), "modern-only carrier remains outside old-source domain");
@@ -5235,6 +5227,33 @@ public final class ParityRepairGameTests {
         helper.succeed();
     }
 
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "pneumaticAnchorAlias")
+    public static void pneumaticAnchorLegacyNameRoundTripsEveryFacing(GameTestHelper helper) throws Exception {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(3, 4, 3));
+        var previous = level.getBlockState(pos);
+        var name = "hbm:tile.pipe_anchor_pneumatic";
+        var block = ModBlocks.PIPE_ANCHOR_PNEUMATIC.get();
+        try (var scope = new FalloutLogConfigScope()) {
+            for (var facing : Direction.values()) {
+                int meta = facing.get3DDataValue();
+                var toAnchor = falloutLogRule("minecraft:stone", null, name);
+                toAnchor.getAsJsonArray("primarySubstitution").get(0).getAsJsonArray().set(1, new com.google.gson.JsonPrimitive(meta));
+                scope.custom(toAnchor, falloutLogRule(name, meta, "minecraft:gold_block"));
+                check(com.hbm.ntm.radiation.LegacyFalloutConversions.loadReport().warnings().isEmpty(), "anchor alias accepted");
+                level.setBlock(pos, Blocks.STONE.defaultBlockState(), Block.UPDATE_NONE);
+                var target = block.defaultBlockState().setValue(com.hbm.ntm.block.PneumaticPipeAnchorBlock.FACING, facing);
+                check(com.hbm.ntm.radiation.LegacyFalloutConversions.apply(level, pos, Blocks.STONE.defaultBlockState(), 20D).matched()
+                                && level.getBlockState(pos).equals(target), "legacy anchor output keeps " + facing);
+                check(com.hbm.ntm.radiation.LegacyFalloutConversions.apply(level, pos, target, 20D).matched()
+                                && level.getBlockState(pos).is(Blocks.GOLD_BLOCK), "legacy anchor input matches " + facing);
+            }
+        } finally {
+            level.setBlock(pos, previous, Block.UPDATE_NONE);
+        }
+        helper.succeed();
+    }
+
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "falloutSourceRegistryInputs")
     public static void falloutFullSourceRegistryNamesMatchAllAnchoredBlockStates(GameTestHelper helper) throws Exception {
         var level = helper.getLevel(); var pos = helper.absolutePos(new BlockPos(3, 4, 3));
@@ -5242,6 +5261,7 @@ public final class ParityRepairGameTests {
         var rules = new ArrayList<com.google.gson.JsonObject>();
         for (var value : fixture) rules.add(falloutLogRule(value.getAsJsonObject().get("source").getAsString(), null, "minecraft:barrier"));
         int states = 0;
+        var mismatches = new ArrayList<String>();
         try (var scope = new FalloutLogConfigScope()) {
             scope.custom(rules.toArray(com.google.gson.JsonObject[]::new));
             check(com.hbm.ntm.radiation.LegacyFalloutConversions.loadReport().warnings().isEmpty(), "every source full registry name loads without skip/default");
@@ -5250,7 +5270,11 @@ public final class ParityRepairGameTests {
                 var row = fixture.get(index).getAsJsonObject(); var key = new ResourceLocation(row.get("modern").getAsString());
                 var block = net.minecraftforge.registries.ForgeRegistries.BLOCKS.getValue(key);
                 check(block != null && net.minecraftforge.registries.ForgeRegistries.BLOCKS.containsKey(key), "source same-binding modern carrier actually registered: " + key);
-                check(block.getStateDefinition().getPossibleStates().size() == row.get("states").getAsInt(), "current state inventory for source carrier: " + key);
+                int count = block.getStateDefinition().getPossibleStates().size();
+                if (count != row.get("states").getAsInt()) {
+                    mismatches.add(key.getPath() + " expected=" + row.get("states") + " actual=" + count
+                            + " fields=" + block.getStateDefinition().getProperties().stream().map(p -> p.getName() + "/" + p.getPossibleValues().size()).toList());
+                }
                 var predicate = falloutLoadedPredicate(entries.get(index));
                 for (var state : block.getStateDefinition().getPossibleStates()) {
                     boolean expected = !row.get("source").getAsString().equals("hbm:tile.machine_furnace_brick_off")
@@ -5259,6 +5283,7 @@ public final class ParityRepairGameTests {
                 }
                 check(!predicate.test(falloutLoadedContext(level, pos, Blocks.STONE.defaultBlockState())), "source alias never broadens into foreign native stone");
             }
+            check(mismatches.isEmpty(), "current state inventories for source carriers, total=" + states + " mismatches=" + mismatches);
             var original = level.getBlockState(pos);
             try {
                 for (String path : List.of("ore_uranium", "waste_log", "sellafield", "glyphid_base")) {
@@ -5275,7 +5300,7 @@ public final class ParityRepairGameTests {
                 }
             } finally { level.setBlock(pos, original, Block.UPDATE_NONE); }
         }
-        check(fixture.size() == 834 && states == 60171, "all834source names; original60138 states plus33 restored source-carrier states exercised");
+        check(fixture.size() == 834 && states == 60590, "all names, wet and dry decorations and six facings for both terminal and pneumatic anchor");
         helper.succeed();
     }
 
@@ -5284,19 +5309,49 @@ public final class ParityRepairGameTests {
         var level = helper.getLevel(); var pos = helper.absolutePos(new BlockPos(3, 4, 3));
         var fixture = com.google.gson.JsonParser.parseString(FalloutRegistryNameFixtures.DATA).getAsJsonArray();
         var rules = new ArrayList<com.google.gson.JsonObject>();
-        for (var value : fixture) rules.add(falloutLogRule("minecraft:stone", null, value.getAsJsonObject().get("source").getAsString()));
+        for (var value : fixture) {
+            var row = value.getAsJsonObject();
+            var rule = falloutLogRule("minecraft:stone", null, row.get("source").getAsString());
+            // Conveyors and the radio use 2..5 for ordinary placement. Their metadata 0
+            // is deliberately rejected by the separate raw device projection tests.
+            if (row.has("output_meta")) {
+                rule.getAsJsonArray("primarySubstitution").get(0).getAsJsonArray().set(1, row.get("output_meta"));
+            }
+            rules.add(rule);
+        }
         try (var scope = new FalloutLogConfigScope()) {
             scope.custom(rules.toArray(com.google.gson.JsonObject[]::new));
-            check(com.hbm.ntm.radiation.LegacyFalloutConversions.loadReport().warnings().isEmpty(), "all source registry outcome names load without lost substitutions");
+            var warnings = com.hbm.ntm.radiation.LegacyFalloutConversions.loadReport().warnings();
+            check(warnings.isEmpty(), "all source registry outcome names load without lost substitutions: " + warnings);
             var entries = falloutLoadedEntries(); check(entries.size() == fixture.size(), "all source output rows retained in order");
-            var context = falloutLoadedContext(level, pos, Blocks.STONE.defaultBlockState());
-            for (int index = 0; index < fixture.size(); index++) {
-                var row = fixture.get(index).getAsJsonObject(); var expected = net.minecraftforge.registries.ForgeRegistries.BLOCKS.getValue(new ResourceLocation(row.get("modern").getAsString()));
-                var states = falloutLoadedPrimaryStates(entries.get(index), context);
-                check(states.size() == 1 && states.get(0).is(expected), "actual loaded output resolves exact source block identity, including four renamed registrations: " + row);
-            }
             var original = level.getBlockState(pos);
             try {
+                level.setBlock(pos, Blocks.STONE.defaultBlockState(), Block.UPDATE_NONE);
+                var context = falloutLoadedContext(level, pos, Blocks.STONE.defaultBlockState());
+                for (int index = 0; index < fixture.size(); index++) {
+                    var row = fixture.get(index).getAsJsonObject();
+                    var key = new ResourceLocation(row.get("modern").getAsString());
+                    var expected = net.minecraftforge.registries.ForgeRegistries.BLOCKS.getValue(key);
+                    var states = falloutLoadedPrimaryStates(entries.get(index), context);
+                    // A conversion cannot manufacture multiblock ownership from an unrelated stone.
+                    // Supply the corresponding live metadata-zero carrier for the positive identity check.
+                    BlockState carrier = switch (key.getPath()) {
+                        case "icf_block", "pwr_block", "pile_block", "sat_dock", "compact_launcher" -> expected.defaultBlockState();
+                        case "pile_device", "launch_table" -> expected.defaultBlockState()
+                                .setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING, Direction.NORTH);
+                        default -> null;
+                    };
+                    if (carrier != null) {
+                        check(states.size() == 1 && states.get(0) == null, "no detached assembly substitution: " + key);
+                        level.setBlock(pos, carrier, Block.UPDATE_NONE);
+                        check(level.getBlockState(pos) == carrier, "existing assembly fixture keeps its state: " + key);
+                        states = falloutLoadedPrimaryStates(entries.get(index), falloutLoadedContext(level, pos, carrier));
+                        check(states.size() == 1 && states.get(0) == carrier, "existing assembly resolves its exact identity: " + key);
+                        level.setBlock(pos, Blocks.STONE.defaultBlockState(), Block.UPDATE_NONE);
+                    }
+                    check(states.size() == 1 && states.get(0) != null && states.get(0).is(expected),
+                            "actual loaded output resolves exact source block identity, including four renamed registrations: " + row);
+                }
                 for (String path : List.of("waste_log", "waste_planks", "sellafield", "sellafield_slaked")) for (boolean secondary : new boolean[]{false, true}) {
                     var rule = falloutLogRule("minecraft:stone", null, "hbm:tile." + path);
                     if (secondary) { rule.add("secondarySubstitutions", rule.remove("primarySubstitution")); rule.addProperty("chance", 0D); }
@@ -5315,7 +5370,60 @@ public final class ParityRepairGameTests {
                 }
             } finally { level.setBlock(pos, original, Block.UPDATE_NONE); }
         }
-        check(fixture.size() == 834, "all834same-binding source output identities exercised");
+        check(fixture.size() == 834, "all source output identities including the pneumatic anchor");
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "falloutVanillaCopperReuse")
+    public static void falloutCopperSourceReusesNativeBlockWithoutChangingRedCopperOrMetadata(GameTestHelper helper) throws Exception {
+        var level = helper.getLevel(); var pos = helper.absolutePos(new BlockPos(3, 4, 3));
+        var original = level.getBlockState(pos); var copper = Blocks.COPPER_BLOCK.defaultBlockState();
+        var redCopper = ModBlocks.legacyBlock("block_red_copper").get().defaultBlockState();
+        check(!net.minecraftforge.registries.ForgeRegistries.BLOCKS.getKeys().contains(id("block_copper")),
+                "ordinary copper is reused from vanilla instead of retaining an HBM block registration");
+        check(com.hbm.ntm.util.HbmBlockStateUtil.isLegacyFullBlock(copper, level, pos),
+                "vanilla copper keeps the source copper block's cached full-block contract");
+        try (var scope = new FalloutLogConfigScope()) {
+            for (String name : List.of("hbm:tile.block_copper", "minecraft:copper_block")) {
+                for (int meta : new int[]{0, 1}) {
+                    scope.custom(falloutLogRule(name, meta, "minecraft:barrier"));
+                    check(com.hbm.ntm.radiation.LegacyFalloutConversions.loadReport().warnings().isEmpty(),
+                            "copper source and modern identity remain available: " + name);
+                    var predicate = falloutLoadedPredicate(falloutLoadedEntries().get(0));
+                    check(predicate.test(falloutLoadedContext(level, pos, copper)) == (meta == 0),
+                            "ordinary copper retains its sole source metadata zero");
+                    check(!predicate.test(falloutLoadedContext(level, pos, redCopper))
+                                    && !predicate.test(falloutLoadedContext(level, pos, Blocks.EXPOSED_COPPER.defaultBlockState())),
+                            "ordinary copper source identity does not broaden into red copper or oxidation variants");
+                }
+            }
+            for (boolean secondary : new boolean[]{false, true}) {
+                var rule = falloutLogRule("minecraft:stone", null, "hbm:tile.block_copper");
+                if (secondary) { rule.add("secondarySubstitutions", rule.remove("primarySubstitution")); rule.addProperty("chance", 0D); }
+                scope.custom(rule); level.setBlock(pos, Blocks.STONE.defaultBlockState(), Block.UPDATE_NONE);
+                check(com.hbm.ntm.radiation.LegacyFalloutConversions.apply(level, pos, Blocks.STONE.defaultBlockState(), 20D).matched()
+                                && level.getBlockState(pos).is(Blocks.COPPER_BLOCK),
+                        "both source outcome branches emit the single registered vanilla copper identity");
+            }
+            var invalid = falloutLogRule("minecraft:stone", null, "hbm:tile.block_copper");
+            invalid.getAsJsonArray("primarySubstitution").get(0).getAsJsonArray().set(1, new com.google.gson.JsonPrimitive(1));
+            invalid.getAsJsonArray("primarySubstitution").add(falloutLogRule("minecraft:stone", null,
+                    "minecraft:gold_block").getAsJsonArray("primarySubstitution").get(0));
+            scope.custom(invalid);
+            check(com.hbm.ntm.radiation.LegacyFalloutConversions.loadReport().warnings().size() == 1,
+                    "source copper output rejects unavailable metadata instead of silently dropping it");
+            var outcomes = falloutLoadedPrimaryStates(falloutLoadedEntries().get(0),
+                    falloutLoadedContext(level, pos, Blocks.STONE.defaultBlockState()));
+            check(outcomes.size() == 1 && outcomes.get(0).is(Blocks.GOLD_BLOCK),
+                    "rejecting invalid copper metadata preserves the valid sibling outcome");
+            var material = falloutLogRule("minecraft:stone", null, "minecraft:barrier");
+            material.remove("matchesBlock"); material.addProperty("matchesMaterial", "iron");
+            scope.custom(material);
+            var predicate = falloutLoadedPredicate(falloutLoadedEntries().get(0));
+            check(predicate.test(falloutLoadedContext(level, pos, copper))
+                            && predicate.test(falloutLoadedContext(level, pos, redCopper)),
+                    "source iron material applies to reused ordinary copper and retained red copper independently");
+        } finally { level.setBlock(pos, original, Block.UPDATE_NONE); }
         helper.succeed();
     }
 
@@ -5341,7 +5449,8 @@ public final class ParityRepairGameTests {
                 check(predicate.test(falloutLoadedContext(level, pos, block.defaultBlockState())), "actually registered foreign/native ID keeps exact matcher identity");
                 for (var value : fixture) {
                     var own = net.minecraftforge.registries.ForgeRegistries.BLOCKS.getValue(new ResourceLocation(value.getAsJsonObject().get("modern").getAsString()));
-                    check(!predicate.test(falloutLoadedContext(level, pos, own.defaultBlockState())), "real native same-path identity never broadens to HBM carriers");
+                    check(predicate.test(falloutLoadedContext(level, pos, own.defaultBlockState())) == (own == block),
+                            "real native identity matches only itself, including intentionally reused vanilla copper");
                 }
             }
             var source = ModBlocks.legacyBlock("ore_uranium").get().defaultBlockState();
@@ -5359,7 +5468,7 @@ public final class ParityRepairGameTests {
                             "source tile prefix/renames apply only to the actual old namespace: " + namespace + ":tile." + path);
                 }
         } finally { level.setBlock(pos, original, Block.UPDATE_NONE); }
-        check(rejected + registered.size() == 2502, "three explicit namespaces x834same-path source carriers checked");
+        check(rejected + registered.size() == 2502, "three explicit namespaces for each of 834 source carriers");
         helper.succeed();
     }
 
@@ -5405,7 +5514,7 @@ public final class ParityRepairGameTests {
                                 && level.getBlockState(pos).is(Blocks.GOLD_BLOCK), "existing unqualified/short-owned/modern explicit input spelling remains supported: " + alias);
             }
         } finally { level.setBlock(pos, original, Block.UPDATE_NONE); }
-        check(rejected + registered.size() == 2502, "three explicit namespaces x834same-path output collisions checked");
+        check(rejected + registered.size() == 2502, "three explicit namespaces for each of 834 output collisions");
         helper.succeed();
     }
 
@@ -8187,7 +8296,7 @@ public final class ParityRepairGameTests {
             checked++;
         }
         check(errors.isEmpty(), "default factory runtime inventory errors: " + errors);
-        check(checked == 619, "all619 literal default block anchors inspected");
+        check(checked == 618, "all 618 remaining HBM default block anchors inspected");
         helper.succeed();
     }
 
@@ -9526,6 +9635,82 @@ public final class ParityRepairGameTests {
         helper.succeed();
     }
 
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "pipetteCapacity")
+    public static void pipetteCapacityCapabilityMatchesSettingAndTransfersPrecisely(GameTestHelper helper) {
+        var player = helper.makeMockSurvivalPlayer();
+        for (var item : List.of(ModItems.PIPETTE.get(), ModItems.PIPETTE_BORON.get(), ModItems.PIPETTE_LABORATORY.get())) {
+            var pipette = (com.hbm.ntm.item.FluidPipetteItem) item;
+            var stack = new ItemStack(item);
+            int step = pipette.getKind() == com.hbm.ntm.item.FluidPipetteItem.Kind.LABORATORY ? 1 : 50;
+            int capacity = pipette.getMaxFill() - step;
+            player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, stack);
+            player.setShiftKeyDown(true);
+            pipette.use(helper.getLevel(), player, net.minecraft.world.InteractionHand.MAIN_HAND);
+            check(pipette.getCapacity(stack) == capacity, "empty right-click decreases capacity by source step");
+            var handler = stack.getCapability(net.minecraftforge.common.capabilities.ForgeCapabilities.FLUID_HANDLER_ITEM)
+                    .orElseThrow(() -> new IllegalStateException("pipette fluid handler missing"));
+            check(handler.getTankCapacity(0) == capacity, "capability must expose adjustable capacity: " + pipette.getKind());
+            var fluid = com.hbm.ntm.fluid.HbmFluidForgeMappings.toForge(HbmFluids.LAVA, 2000);
+            check(handler.fill(fluid, net.minecraftforge.fluids.capability.IFluidHandler.FluidAction.SIMULATE) == capacity
+                    && pipette.getFill(stack) == 0, "fill simulation preserves original pipette");
+            check(handler.fill(fluid, net.minecraftforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE) == capacity
+                    && pipette.getFill(stack) == capacity, "actual fill respects adjustable capacity");
+            pipette.use(helper.getLevel(), player, net.minecraft.world.InteractionHand.MAIN_HAND);
+            check(pipette.getCapacity(stack) == capacity, "nonempty pipette cannot change its capacity");
+            check(pipette.tryFill(HbmFluids.XPJUICE, 10, stack) == 10
+                    && !pipette.acceptsFluid(HbmFluids.AMAT, stack), "reject mixing and antimatter");
+            check(handler.drain(2000, net.minecraftforge.fluids.capability.IFluidHandler.FluidAction.SIMULATE).getAmount() == capacity
+                    && pipette.getFill(stack) == capacity, "drain simulation preserves original pipette");
+            check(handler.drain(2000, net.minecraftforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE).getAmount() == capacity
+                    && pipette.getFill(stack) == 0 && pipette.getFirstFluidType(stack) == HbmFluids.NONE,
+                    "emptying preserves quantity and resets type");
+            player.setShiftKeyDown(false);
+            pipette.use(helper.getLevel(), player, net.minecraft.world.InteractionHand.MAIN_HAND);
+            check(handler.getTankCapacity(0) == pipette.getMaxFill(), "same capability observes later capacity changes");
+            player.setShiftKeyDown(true);
+            for (int i = 0; i < 60; i++) pipette.use(helper.getLevel(), player, net.minecraft.world.InteractionHand.MAIN_HAND);
+            check(pipette.getCapacity(stack) == step, "capacity clamps at source minimum");
+            var source = new com.hbm.ntm.fluid.HbmFluidTank(HbmFluids.LAVA, 2000); source.setFill(1200);
+            var slots = new net.minecraftforge.items.ItemStackHandler(2); slots.setStackInSlot(0, stack);
+            check(com.hbm.ntm.fluid.HbmFluidItemTransfer.unloadTankToSlot(slots, 0, 1, source)
+                    && source.getFill() == 1200 - step && pipette.getFill(slots.getStackInSlot(0)) == step,
+                    "machine slot fills exact setting and leaves pipette in place");
+            var destination = new com.hbm.ntm.fluid.HbmFluidTank(HbmFluids.LAVA, 2000);
+            check(com.hbm.ntm.fluid.HbmFluidItemTransfer.loadTankFromSlot(slots, 0, 1, destination)
+                    && destination.getFill() == step && pipette.getFill(slots.getStackInSlot(0)) == 0,
+                    "machine slot unloads exact amount without consuming pipette");
+            var corrosive = new ItemStack(item);
+            check(pipette.tryFill(HbmFluids.SULFURIC_ACID, 10, corrosive) == 0
+                    && corrosive.isEmpty() == (pipette.getKind() == com.hbm.ntm.item.FluidPipetteItem.Kind.NORMAL),
+                    "source corrosive destruction only applies to normal pipette");
+            var peroxide = new ItemStack(item);
+            check(pipette.tryFill(HbmFluids.PEROXIDE, 10, peroxide) == 0 && !peroxide.isEmpty(),
+                    "peroxide is the source corrosion exception");
+        }
+        player.getInventory().clearContent();
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "siphonNoProgress")
+    public static void siphonFullPipetteDoesNotBlockLaterTank(GameTestHelper helper) throws Exception {
+        var player = helper.makeMockSurvivalPlayer(); var inventory = player.getInventory(); inventory.clearContent();
+        var pipette = (com.hbm.ntm.item.FluidPipetteItem) ModItems.PIPETTE.get();
+        var stack = new ItemStack(pipette); pipette.tryFill(HbmFluids.LAVA, 1000, stack); inventory.setItem(2, stack);
+        var first = new com.hbm.ntm.fluid.HbmFluidTank(HbmFluids.LAVA, 4000); first.setFill(750);
+        var second = new com.hbm.ntm.fluid.HbmFluidTank(HbmFluids.XPJUICE, 4000); second.setFill(100);
+        var scan = com.hbm.ntm.item.FluidSiphonItem.class.getDeclaredMethod("siphonFirstMatchingTank", net.minecraft.world.entity.player.Player.class, List.class);
+        scan.setAccessible(true);
+        try {
+            check(!(boolean) scan.invoke(null, player, List.of(first)) && first.getFill() == 750,
+                    "full pipette cannot report successful siphoning without a fluid transfer");
+            inventory.setItem(5, new ItemStack(Items.GLASS_BOTTLE));
+            check((boolean) scan.invoke(null, player, List.of(first, second)) && first.getFill() == 750 && second.getFill() == 0
+                    && countItem(inventoryItems(inventory), Items.EXPERIENCE_BOTTLE) == 1,
+                    "full pipette must not stop the first actual transfer from a later tank");
+        } finally { inventory.clearContent(); }
+        helper.succeed();
+    }
+
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "siphonTankOrder")
     public static void siphonKeepsReceivingTankOrderUnsiphonableAndLegacyPipetteRemainderRules(GameTestHelper helper) throws Exception {
         ServerLevel level = helper.getLevel(); var player = helper.makeMockSurvivalPlayer(); var inventory = player.getInventory();
@@ -9692,6 +9877,75 @@ public final class ParityRepairGameTests {
         } finally {
             player.getAbilities().instabuild = false; player.stopUsingItem(); inventory.clearContent();
             newItemEntities(level, region, previous).forEach(ItemEntity::discard);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "ivFluidTransfer")
+    public static void ivBagsDrainAndRefillWholeUnits(GameTestHelper helper) {
+        checkIvTransfer(ModItems.IV_XP.get(), ModItems.IV_XP_EMPTY.get(), HbmFluids.XPJUICE);
+        checkIvTransfer(ModItems.IV_BLOOD.get(), ModItems.IV_EMPTY.get(), HbmFluids.BLOOD);
+        helper.succeed();
+    }
+
+    private static void checkIvTransfer(Item full, Item empty, com.hbm.ntm.fluid.FluidType type) {
+        var tank = new HbmFluidTank(type, 100);
+        var slots = new net.minecraftforge.items.ItemStackHandler(3);
+        slots.setStackInSlot(0, new ItemStack(full, 2));
+        tank.setFill(1);
+        check(!HbmFluidItemTransfer.loadTankFromSlot(slots, 0, 1, tank)
+                && tank.getFill() == 1 && slots.getStackInSlot(0).getCount() == 2
+                && slots.getStackInSlot(1).isEmpty(), full + " needs room for a whole bag");
+        tank.setFill(0);
+        slots.setStackInSlot(1, new ItemStack(empty, empty.getMaxStackSize()));
+        check(!HbmFluidItemTransfer.loadTankFromSlot(slots, 0, 1, tank)
+                && tank.getFill() == 0 && slots.getStackInSlot(0).getCount() == 2, full + " blocked return");
+        slots.setStackInSlot(1, ItemStack.EMPTY);
+        check(HbmFluidItemTransfer.loadTankFromSlot(slots, 0, 1, tank)
+                && tank.getFill() == 100 && slots.getStackInSlot(0).getCount() == 1
+                && ItemStack.matches(slots.getStackInSlot(1), new ItemStack(empty)), full + " drain");
+        check(HbmFluidItemTransfer.unloadTankToSlot(slots, 1, 2, tank)
+                && tank.getFill() == 0 && slots.getStackInSlot(1).isEmpty()
+                && ItemStack.matches(slots.getStackInSlot(2), new ItemStack(full)), full + " refill");
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "xpJuicePlant")
+    public static void chemicalPlantProcessesXpBagsAndMagic(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(1, 3, 1));
+        var state = ModBlocks.MACHINE_CHEMICAL_PLANT.get().defaultBlockState();
+        var magic = ModItems.legacyItem("powder_magic").get();
+        record Batch(String recipe, String dust, int bags, int juice) {}
+        for (Batch batch : List.of(new Batch("chem.xpjuice_emerald", "powder_emerald", 1, 300),
+                new Batch("chem.xpjuice_diamond", "powder_diamond", 1, 500),
+                new Batch("chem.powder_magic", "powder_lapis", 2, 0))) {
+            level.setBlock(pos, state, Block.UPDATE_ALL);
+            var plant = (ChemicalPlantBlockEntity) level.getBlockEntity(pos);
+            try {
+                check(plant.selectRecipe(batch.recipe()), "select " + batch.recipe());
+                plant.setPower(30_000L);
+                var slots = plant.getItems();
+                int input = ChemicalPlantBlockEntity.SLOT_ITEM_INPUT_START;
+                if (batch.juice() == 0) slots.setStackInSlot(input++, new ItemStack(magic));
+                slots.setStackInSlot(input, new ItemStack(ModItems.legacyItem(batch.dust()).get()));
+                slots.setStackInSlot(ChemicalPlantBlockEntity.SLOT_FLUID_INPUT_START,
+                        new ItemStack(ModItems.IV_XP.get(), batch.bags()));
+                for (int tick = 0; tick < 102; tick++) ChemicalPlantBlockEntity.serverTick(level, pos, state, plant);
+                check(ItemStack.matches(slots.getStackInSlot(ChemicalPlantBlockEntity.SLOT_FLUID_INPUT_RETURN_START),
+                        new ItemStack(ModItems.IV_XP_EMPTY.get(), batch.bags())), batch.recipe() + " bag return");
+                check(plant.getInputTank(0).getFill() == 0 && slots.getStackInSlot(input).isEmpty()
+                        && slots.getStackInSlot(ChemicalPlantBlockEntity.SLOT_ITEM_INPUT_START).isEmpty(),
+                        batch.recipe() + " consumes exactly one batch");
+                if (batch.juice() > 0) {
+                    check(plant.getOutputTank(0).getTankType() == HbmFluids.XPJUICE
+                            && plant.getOutputTank(0).getFill() == batch.juice(), batch.recipe() + " juice output");
+                } else {
+                    check(ItemStack.matches(slots.getStackInSlot(ChemicalPlantBlockEntity.SLOT_ITEM_OUTPUT_START),
+                            new ItemStack(magic, 2)), "magic output includes seed and one extra");
+                }
+            } finally {
+                level.removeBlock(pos, false);
+            }
         }
         helper.succeed();
     }
@@ -9897,6 +10151,173 @@ public final class ParityRepairGameTests {
         check(player.getItemInHand(hand).getItem().use(level, player, hand).getResult() == net.minecraft.world.InteractionResult.CONSUME,
                 "source drink starts use");
         var finish = LivingEntity.class.getDeclaredMethod("completeUsingItem"); finish.setAccessible(true); finish.invoke(player);
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "blueprintFolders")
+    public static void blueprintFoldersNativeUsePreservesRewardsInBothHandsAndGameModes(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var manager = level.getRecipeManager();
+        var original = List.copyOf(manager.getRecipes());
+        var player = new FakePlayer(level, new com.mojang.authlib.GameProfile(UUID.randomUUID(), "BlueprintUse"));
+        player.setPos(Vec3.atCenterOf(helper.absolutePos(new BlockPos(3, 4, 3))));
+        AABB region = player.getBoundingBox().inflate(8);
+        var previous = itemIds(level, region);
+        Item[] folders = {ModItems.BLUEPRINT_FOLDER.get(), ModItems.BLUEPRINT_FOLDER_DISCOVER.get(), ModItems.BLUEPRINT_FOLDER_SECRET.get()};
+        String[] pools = {"alt..folder_probe", "discover.folder_probe", "secret.folder_probe"};
+        try {
+            manager.replaceRecipes(List.of(blueprintFolderRecipe("folder_probe", List.of(pools))));
+            for (var mode : List.of(GameType.SURVIVAL, GameType.CREATIVE)) {
+                player.gameMode.changeGameModeForPlayer(mode);
+                for (int kind = 0; kind < folders.length; kind++) for (var hand : InteractionHand.values())
+                    for (int selected : new int[]{0, 8}) for (boolean full : new boolean[]{false, true})
+                        for (boolean merge : new boolean[]{false, true}) {
+                            player.getInventory().clearContent(); player.getInventory().selected = selected;
+                            if (full) fillMainInventory(player.getInventory());
+                            if (merge) player.getInventory().setItem(20, com.hbm.ntm.item.ItemBlueprints.make(pools[kind]).copyWithCount(63));
+                            player.setItemInHand(hand, new ItemStack(folders[kind]));
+                            check(player.gameMode.useItem(player, level, player.getItemInHand(hand), hand).consumesAction(), "folder native use succeeds");
+                            var outputs = consumedDeliveries(level, player, region, previous);
+                            check(countItem(outputs, ModItems.BLUEPRINTS.get()) == (merge ? 64 : 1),
+                                    "native use must retain exactly one reward: " + mode + " " + hand + " " + selected + " full=" + full + " merge=" + merge);
+                            String expectedPool = pools[kind];
+                            check(outputs.stream().filter(stack -> stack.is(ModItems.BLUEPRINTS.get()))
+                                    .allMatch(stack -> expectedPool.equals(com.hbm.ntm.item.ItemBlueprints.grabPool(stack))),
+                                    "folder uses its exact pool category and preserves double dots");
+                            check(countItem(outputs, folders[kind]) == (mode == GameType.CREATIVE ? 1 : 0), "platform creative restoration and survival consumption");
+                            check(player.getAbilities().instabuild == (mode == GameType.CREATIVE), "delivery retains game mode");
+                            newItemEntities(level, region, previous).forEach(ItemEntity::discard);
+                        }
+            }
+        } finally {
+            manager.replaceRecipes(original); player.getInventory().clearContent();
+            newItemEntities(level, region, previous).forEach(ItemEntity::discard);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "blueprintFolders")
+    public static void blueprintFolderPoolsFollowReloadAndUnlockPersistedBlueprints(GameTestHelper helper) {
+        var level = helper.getLevel(); var manager = level.getRecipeManager();
+        var original = List.copyOf(manager.getRecipes());
+        var player = helper.makeMockSurvivalPlayer();
+        var recipe = blueprintFolderRecipe("folder_reload", List.of("alt..first", "alt.second", "alt..first", "discover.only", "secret.only", "528.excluded"));
+        try {
+            manager.replaceRecipes(List.of(recipe, blueprintFolderRecipe("folder_duplicate", List.of("alt..first"))));
+            check(com.hbm.ntm.recipe.LegacyBlueprintPools.matchingPools(manager, "alt.").equals(List.of("alt..first", "alt.second")),
+                    "pool names are deduplicated across recipes and within a recipe");
+            check(com.hbm.ntm.recipe.LegacyBlueprintPools.matchingPools(manager, "discover.").equals(List.of("discover.only")), "discover isolation");
+            check(com.hbm.ntm.recipe.LegacyBlueprintPools.matchingPools(manager, "secret.").equals(List.of("secret.only")), "secret isolation");
+            check(com.hbm.ntm.recipe.LegacyBlueprintPools.matchingPools(manager, "528.").isEmpty(), "excluded pools cannot be drawn");
+            for (String pool : List.of("alt..first", "alt.second", "discover.only", "secret.only")) {
+                var blueprint = com.hbm.ntm.item.ItemBlueprints.make(pool);
+                var restored = ItemStack.of(blueprint.save(new CompoundTag()));
+                check(pool.equals(com.hbm.ntm.item.ItemBlueprints.grabPool(restored)), "save/load preserves exact pool NBT");
+                check(com.hbm.ntm.recipe.GenericMachineRecipeSelector.canSelect(level, recipe.getMachine(), recipe.getInternalName(), restored), "restored blueprint unlocks machine recipe");
+            }
+            check(!com.hbm.ntm.recipe.GenericMachineRecipeSelector.canSelect(level, recipe.getMachine(), recipe.getInternalName(), ItemStack.EMPTY), "pooled recipe still requires its blueprint");
+            manager.replaceRecipes(List.of());
+            for (var folder : List.of(ModItems.BLUEPRINT_FOLDER.get(), ModItems.BLUEPRINT_FOLDER_DISCOVER.get(), ModItems.BLUEPRINT_FOLDER_SECRET.get())) {
+                var input = new ItemStack(folder); player.setItemInHand(InteractionHand.MAIN_HAND, input);
+                check(folder.use(level, player, InteractionHand.MAIN_HAND).getResult() == net.minecraft.world.InteractionResult.PASS
+                        && input.getCount() == 1, "empty live pool leaves its folder intact");
+            }
+            manager.replaceRecipes(List.of(blueprintFolderRecipe("folder_new", List.of("alt.reloaded"))));
+            check(com.hbm.ntm.recipe.LegacyBlueprintPools.matchingPools(manager, "alt.").equals(List.of("alt.reloaded")), "recipe replacement removes stale candidates");
+            var output = com.hbm.ntm.itempool.HbmItemPoolRegistry.rollConsumptionTable(level, "blueprint_folder", new ItemStack(ModItems.BLUEPRINT_FOLDER.get()), player);
+            check(output.size() == 1 && "alt.reloaded".equals(com.hbm.ntm.item.ItemBlueprints.grabPool(output.get(0))), "live loot function draws newly loaded pool");
+            manager.replaceRecipes(List.of());
+            check(com.hbm.ntm.itempool.HbmItemPoolRegistry.rollConsumptionTable(level, "blueprint_folder", new ItemStack(ModItems.BLUEPRINT_FOLDER.get()), player)
+                    .stream().allMatch(ItemStack::isEmpty), "loot function has no stale fallback after pool removal");
+        } finally { manager.replaceRecipes(original); player.getInventory().clearContent(); }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "blueprintFolders")
+    public static void blueprintFoldersHonorLiveLootOverridesAndEmptyTables(GameTestHelper helper) throws Exception {
+        var level = helper.getLevel(); var recipes = level.getRecipeManager(); var originalRecipes = List.copyOf(recipes.getRecipes());
+        var manager = level.getServer().getLootData();
+        Field field = consumptionLootField(); Object originalLoot = field.get(manager);
+        var multi = consumptionOverride("""
+                {"type":"minecraft:fishing","pools":[{"rolls":1,"entries":[{"type":"minecraft:item","name":"minecraft:diamond","functions":[
+                {"function":"hbm_ntm_rebirth:set_unbounded_count","count":65},{"function":"minecraft:set_nbt","tag":"{folderOverride:1}"}]}]},
+                {"rolls":1,"entries":[{"type":"minecraft:item","name":"minecraft:emerald"}]}]}
+                """);
+        var player = new FakePlayer(level, new com.mojang.authlib.GameProfile(UUID.randomUUID(), "BlueprintLoot"));
+        player.setPos(Vec3.atCenterOf(helper.absolutePos(new BlockPos(3, 4, 3))));
+        AABB region = player.getBoundingBox().inflate(8); var previous = itemIds(level, region);
+        String[] actions = {"blueprint_folder", "blueprint_folder_discover", "blueprint_folder_secret"};
+        Item[] folders = {ModItems.BLUEPRINT_FOLDER.get(), ModItems.BLUEPRINT_FOLDER_DISCOVER.get(), ModItems.BLUEPRINT_FOLDER_SECRET.get()};
+        try {
+            recipes.replaceRecipes(List.of(blueprintFolderRecipe("folder_override", List.of("alt.test", "discover.test", "secret.test"))));
+            for (boolean empty : new boolean[]{false, true}) {
+                @SuppressWarnings("unchecked") var replacement = new HashMap<>((Map<LootDataId<?>, Object>) originalLoot);
+                for (String action : actions) replacement.put(new LootDataId<>(LootDataType.TABLE, id("gameplay/consumables/" + action)), empty ? LootTable.EMPTY : multi);
+                field.set(manager, replacement);
+                for (var mode : List.of(GameType.SURVIVAL, GameType.CREATIVE)) {
+                    player.gameMode.changeGameModeForPlayer(mode);
+                    for (int kind = 0; kind < folders.length; kind++) for (var hand : InteractionHand.values()) {
+                        player.getInventory().clearContent(); fillMainInventory(player.getInventory());
+                        player.setItemInHand(hand, new ItemStack(folders[kind]));
+                        player.gameMode.useItem(player, level, player.getItemInHand(hand), hand);
+                        var outputs = consumedDeliveries(level, player, region, previous);
+                        check(countItem(outputs, Items.DIAMOND) == (empty ? 0 : 65) && countItem(outputs, Items.EMERALD) == (empty ? 0 : 1), "live table owns output items and quantities in both hands/modes");
+                        check(countItem(outputs, ModItems.BLUEPRINTS.get()) == 0, "empty or replaced table never triggers a hardcoded blueprint");
+                        check(outputs.stream().filter(stack -> stack.is(Items.DIAMOND)).allMatch(stack -> stack.getTag().getInt("folderOverride") == 1), "split rewards preserve datapack NBT");
+                        check(countItem(outputs, folders[kind]) == (mode == GameType.CREATIVE ? 1 : 0), "table overrides preserve native input consumption");
+                        newItemEntities(level, region, previous).forEach(ItemEntity::discard);
+                    }
+                }
+            }
+        } finally {
+            recipes.replaceRecipes(originalRecipes); field.set(manager, originalLoot); player.getInventory().clearContent();
+            newItemEntities(level, region, previous).forEach(ItemEntity::discard);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "blueprintFolders")
+    public static void blueprintCopiesAcceptNamedPaperAndKeepSecretRestriction(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = new FakePlayer(level, new com.mojang.authlib.GameProfile(UUID.randomUUID(), "BlueprintCopy"));
+        player.setPos(Vec3.atCenterOf(helper.absolutePos(new BlockPos(3, 4, 3))));
+        AABB region = player.getBoundingBox().inflate(8); var previous = itemIds(level, region);
+        try {
+            for (var mode : List.of(GameType.SURVIVAL, GameType.CREATIVE)) {
+                player.gameMode.changeGameModeForPlayer(mode);
+                for (var hand : InteractionHand.values()) for (boolean full : new boolean[]{false, true}) for (int count : new int[]{1, 64}) {
+                    player.getInventory().clearContent(); if (full) fillMainInventory(player.getInventory());
+                    var blueprint = com.hbm.ntm.item.ItemBlueprints.make("alt..copy").copyWithCount(count);
+                    blueprint.setHoverName(net.minecraft.network.chat.Component.literal("Retain blueprint NBT"));
+                    player.setItemInHand(hand, blueprint);
+                    var paper = new ItemStack(Items.PAPER); paper.setHoverName(net.minecraft.network.chat.Component.literal("Named paper"));
+                    player.getInventory().setItem(20, paper);
+                    check(player.gameMode.useItem(player, level, blueprint, hand).consumesAction(), "named paper copies like ordinary paper");
+                    var outputs = consumedDeliveries(level, player, region, previous);
+                    check(countItem(outputs, ModItems.BLUEPRINTS.get()) == count + 1 && countItem(outputs, Items.PAPER) == 0, "copy spends exactly one paper and adds exactly one blueprint");
+                    check(outputs.stream().filter(stack -> stack.is(ModItems.BLUEPRINTS.get())).allMatch(stack -> stack.hasCustomHoverName()
+                            && "alt..copy".equals(com.hbm.ntm.item.ItemBlueprints.grabPool(stack))), "copy preserves complete blueprint NBT");
+                    newItemEntities(level, region, previous).forEach(ItemEntity::discard);
+                }
+            }
+            player.gameMode.changeGameModeForPlayer(GameType.SURVIVAL);
+            player.getInventory().clearContent();
+            var noPaper = com.hbm.ntm.item.ItemBlueprints.make("alt.no_paper"); player.setItemInHand(InteractionHand.MAIN_HAND, noPaper);
+            check(player.gameMode.useItem(player, level, noPaper, InteractionHand.MAIN_HAND) == net.minecraft.world.InteractionResult.PASS
+                    && noPaper.getCount() == 1, "ordinary blueprint needs a paper payment");
+            player.getInventory().clearContent();
+            var secret = com.hbm.ntm.item.ItemBlueprints.make("secret.copy"); player.setItemInHand(InteractionHand.MAIN_HAND, secret);
+            player.getInventory().setItem(20, new ItemStack(Items.PAPER));
+            check(player.gameMode.useItem(player, level, secret, InteractionHand.MAIN_HAND) == net.minecraft.world.InteractionResult.PASS
+                    && secret.getCount() == 1 && player.getInventory().countItem(Items.PAPER) == 1, "secret blueprint remains uncopyable");
+        } finally { player.getInventory().clearContent(); newItemEntities(level, region, previous).forEach(ItemEntity::discard); }
+        helper.succeed();
+    }
+
+    private static com.hbm.ntm.recipe.GenericMachineRecipe blueprintFolderRecipe(String name, List<String> pools) {
+        return new com.hbm.ntm.recipe.GenericMachineRecipe(id("assembly_machine/" + name),
+                com.hbm.ntm.recipe.GenericMachineRecipe.Machine.ASSEMBLY_MACHINE, name, 20, 0,
+                List.of(), List.of(), List.of(), List.of(), pools, ItemStack.EMPTY, false,
+                com.hbm.ntm.recipe.GenericMachineRecipeExtraData.EMPTY, null, null);
     }
 
     private static List<ItemStack> consumedDeliveries(ServerLevel level, net.minecraft.world.entity.player.Player player,
@@ -10417,6 +10838,8 @@ public final class ParityRepairGameTests {
                     drone.hurt(level.damageSources().generic(), 100);
                     check(!drone.isRemoved() && captured.isEmpty(), "nonplayer cannot collect delivery drone");
                     drone.hurt(level.damageSources().playerAttack(player), 0);
+                    check(!drone.isRemoved() && captured.isEmpty(), "player-attributed damage alone is not the melee interaction");
+                    player.attack(drone);
                     check(drone.isRemoved() && captured.stream().allMatch(drop -> drop.getY() == drone.getY() + 1), "delivery consumes before offset1 handoff");
                     stacks = captured.stream().map(ItemEntity::getItem).toList();
                     check(countItem(stacks, Items.GOLD_INGOT) == 7 && stacks.stream().filter(s -> s.is(Items.GOLD_INGOT)).allMatch(s -> ItemStack.matches(s, cargo)),
@@ -10429,7 +10852,7 @@ public final class ParityRepairGameTests {
                         check(total(returned) == 1 && returned.get(0).is(ModItems.DRONE.get())
                                 && com.hbm.ntm.item.DroneItem.typeOf(returned.get(0)) == expected, "all four drone variants survive discard");
                     } else assertActionOverride(returned, mode, "delivery drone");
-                    int size = captured.size(); drone.hurt(level.damageSources().playerAttack(player), 1);
+                    int size = captured.size(); player.attack(drone);
                     check(captured.size() == size, "duplicate delivery damage cannot return cargo again");
                     drone.captureDrops(null); captured.clear();
                 }
@@ -10437,7 +10860,7 @@ public final class ParityRepairGameTests {
                     var drone = ModEntityTypes.REQUEST_DRONE.get().create(level); drone.setPos(pos);
                     var tag = drone.saveWithoutId(new CompoundTag()); tag.put("held", cargo.save(new CompoundTag())); drone.load(tag);
                     drone.setTarget(pos.x, pos.y - 1, pos.z); drone.captureDrops(captured);
-                    if (reason == 0) drone.hurt(level.damageSources().playerAttack(player), 0);
+                    if (reason == 0) player.attack(drone);
                     else {
                         if (reason == 2) drone.addDock();
                         for (int tick = 0; tick < 8 && !drone.isRemoved(); tick++) drone.tick();
@@ -10450,7 +10873,7 @@ public final class ParityRepairGameTests {
                             && com.hbm.ntm.item.DroneItem.typeOf(returned.get(0)) == com.hbm.ntm.item.DroneItem.DroneType.REQUEST, "request variant");
                     else assertActionOverride(returned, mode, "request drone");
                     check(captured.stream().allMatch(drop -> drop.getY() == drone.getY() + 1), "all request source paths offset1");
-                    int size = captured.size(); drone.hurt(level.damageSources().playerAttack(player), 1);
+                    int size = captured.size(); player.attack(drone);
                     check(captured.size() == size, "duplicate request damage cannot return again");
                     drone.captureDrops(null); captured.clear();
                 }
@@ -11314,7 +11737,8 @@ public final class ParityRepairGameTests {
                     var drops = com.hbm.ntm.itempool.HbmItemPoolRegistry.rollRemovalTable(level, pos, block.defaultBlockState(), null);
                     check(drops.size() == 1 && drops.get(0).is(block.asItem()), "Manual table output " + name);
                     if (expected != null) check(ItemStack.isSameItemSameTags(drops.get(0), expected), "Manual container payload " + name);
-                    if (be instanceof StorageCrateBlockEntity || be instanceof MassStorageBlockEntity) {
+                    if (be instanceof StorageCrateBlockEntity || be instanceof MassStorageBlockEntity
+                            || be instanceof PneumaticStorageClutterBlockEntity) {
                         config.set(false);
                         drops = com.hbm.ntm.itempool.HbmItemPoolRegistry.rollRemovalTable(level, pos, block.defaultBlockState(), null);
                         check(drops.size() == 1 && !drops.get(0).hasTag(), "No preservation when CRATE_KEEP_CONTENTS false");
@@ -11324,6 +11748,22 @@ public final class ParityRepairGameTests {
                     field.set(manager, replacement);
                     check(com.hbm.ntm.itempool.HbmItemPoolRegistry.rollRemovalTable(level, pos, block.defaultBlockState(), null).isEmpty(),
                             "Manual path must honor empty table " + name);
+                    if (be instanceof PneumaticStorageClutterBlockEntity || be instanceof PneumaticStorageMonoBlockEntity) {
+                        var player = new FakePlayer(level, new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "PsnOverride"));
+                        player.gameMode.changeGameModeForPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+                        player.setPos(pos.getX() + 2.5D, pos.getY(), pos.getZ() + 0.5D);
+                        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_PICKAXE));
+                        var area = new AABB(pos).inflate(3);
+                        level.getEntitiesOfClass(ItemEntity.class, area).forEach(ItemEntity::discard);
+                        check(player.gameMode.destroyBlock(pos), "Harvest with overridden loot: " + name);
+                        var dropped = level.getEntitiesOfClass(ItemEntity.class, area);
+                        check(dropped.stream().noneMatch(entity -> entity.getItem().is(block.asItem())),
+                                "Real harvest honors empty table " + name);
+                        if (be instanceof PneumaticStorageClutterBlockEntity)
+                            check(countItem(dropped.stream().map(ItemEntity::getItem).toList(), Items.DIAMOND) == 7,
+                                    "Keep-off still returns the seven owned items with an empty block table");
+                        dropped.forEach(ItemEntity::discard);
+                    }
                     field.set(manager, original);
                     level.removeBlock(pos, false);
                 }
@@ -11457,11 +11897,15 @@ public final class ParityRepairGameTests {
         try (var configScope = new CommonConfigScope()) {
             ServerLevel level = helper.getLevel();
             BlockPos pos = helper.absolutePos(new BlockPos(3, 4, 3));
-            FakePlayer player = FakePlayerFactory.getMinecraft(level);
-            boolean oldCreative = player.getAbilities().instabuild;
+            var player = new FakePlayer(level, new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "CrateHarvest"));
+            player.setPos(pos.getX() + 2.5D, pos.getY(), pos.getZ() + 0.5D);
             var config = com.hbm.ntm.config.ServerConfig.CRATE_KEEP_CONTENTS;
             boolean oldConfig = config.get();
+            // This mixed fixture also harvests generic crates through Block.popResource.
+            var tileDrops = level.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DOBLOCKDROPS);
+            boolean before = tileDrops.get();
             try {
+                tileDrops.set(true, level.getServer());
                 for (String name : List.of("crate_iron", "safe", "mass_storage", "pneumatic_storage_mono", "pneumatic_storage_clutter", "crate_supply")) {
                     Block block = ModBlocks.legacyBlock(name).get();
                     for (boolean keep : List.of(false, true)) for (boolean creative : List.of(false, true)) for (boolean locked : List.of(false, true)) {
@@ -11486,20 +11930,27 @@ public final class ParityRepairGameTests {
                         }
                         level.getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(4)).forEach(ItemEntity::discard);
                         player.gameMode.changeGameModeForPlayer(creative ? net.minecraft.world.level.GameType.CREATIVE : net.minecraft.world.level.GameType.SURVIVAL);
+                        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_PICKAXE));
                         check(player.gameMode.destroyBlock(pos), "Player removal succeeds: " + name);
                         var drops = level.getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(4)).stream().map(ItemEntity::getItem).toList();
-                        check(countItem(drops, block.asItem()) == (creative ? 0 : 1), "One manual block drop: " + name);
-                        if (!creative && (!genericStorage || keep)) {
+                        check(countItem(drops, block.asItem()) == (creative ? 0 : 1), "One manual block drop: " + name
+                                + " keep=" + keep + " creative=" + creative + " locked=" + locked + " got " + drops);
+                        boolean ejectsWhenDisabled = genericStorage || be instanceof PneumaticStorageClutterBlockEntity;
+                        if (!creative && (!ejectsWhenDisabled || keep)) {
                             ItemStack expectedDrop = expected;
                             check(drops.stream().anyMatch(stack -> ItemStack.isSameItemSameTags(stack, expectedDrop)), "Player path retains exact payload: " + name);
                             check(countItem(drops, Items.DIAMOND) == 0, "No duplicate loose inventory: " + name);
-                        } else if (genericStorage && !keep) {
-                            check(countItem(drops, Items.DIAMOND) == (locked ? 0 : 7), "Keep-off honors the original lock contract: " + name);
+                        } else if (ejectsWhenDisabled && !keep) {
+                            check(countItem(drops, Items.DIAMOND) == (genericStorage && locked ? 0 : 7),
+                                    "Keep-off ejects unlocked inventory exactly once: " + name);
                         } else check(countItem(drops, Items.DIAMOND) == 0, "Creative removal clears preserved inventory: " + name);
                         level.getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(4)).forEach(ItemEntity::discard);
                     }
                 }
-            } finally { config.set(oldConfig); player.gameMode.changeGameModeForPlayer(oldCreative ? net.minecraft.world.level.GameType.CREATIVE : net.minecraft.world.level.GameType.SURVIVAL); }
+            } finally {
+                tileDrops.set(before, level.getServer());
+                config.set(oldConfig);
+            }
             helper.succeed();
         }
     }
@@ -12080,9 +12531,9 @@ public final class ParityRepairGameTests {
     }
 
     /** Keep test overrides off NightConfig's auto-saving Windows file/watcher path. */
-    private static final class CommonConfigScope implements AutoCloseable {
+    static final class CommonConfigScope implements AutoCloseable {
         private final com.electronwill.nightconfig.core.CommentedConfig previous;
-        private CommonConfigScope() {
+        CommonConfigScope() {
             var spec = com.hbm.ntm.config.HbmCommonConfig.SPEC;
             try {
                 var field = net.minecraftforge.common.ForgeConfigSpec.class.getDeclaredField("childConfig");
@@ -12510,7 +12961,7 @@ public final class ParityRepairGameTests {
                 states++;
             }
         }
-        check(states == 478 && comparisons == 9082, "fixed100 identities and all478 registered states x19 source selectors");
+        check(states == 508 && comparisons == 9652, "99 blocks including waterlogged states, 508 states x 19 selectors");
         HbmNtm.LOGGER.info("FALLOUT_R2B_FACING_STATES={} SELECTORS={}", states, comparisons); helper.succeed();
     }
 
@@ -12529,7 +12980,7 @@ public final class ParityRepairGameTests {
                 check(falloutFamilyFixtureMatches(row, function.apply(falloutLoadedContext(level, pos, Blocks.STONE.defaultBlockState()))), "output sets source-owned facing before native callbacks: " + row); outputs++;
             }
         } finally { level.setBlock(pos, previous, Block.UPDATE_NONE); }
-        check(outputs == 454, "456reader rows, two blast-door opposite-axis input duplicates have canonical N/E outputs");
+        check(outputs == 448, "450 reader rows, two blast-door opposite-axis input duplicates have canonical N/E outputs");
         HbmNtm.LOGGER.info("FALLOUT_R2B_FACING_OUTPUTS={}", outputs); helper.succeed();
     }
 
@@ -12613,13 +13064,27 @@ public final class ParityRepairGameTests {
                 for (int override = -1; override < 6; override++) for (int source = 0; source < 6; source++) {
                     check(owner.setLegacyInputSide(source), "exact setter supports six canonical source states");
                     var saved = owner.saveWithoutMetadata(); saved.putByte("CraneOutputOverride", (byte) override); owner.load(saved);
-                    // Deliberately retain an inconsistent blockstate: source metadata is the actual runtime BE input.
-                    level.setBlock(pos, level.getBlockState(pos).setValue(com.hbm.ntm.block.CraneLogisticsBlock.FACING, Direction.from3DDataValue((source + 1) % 6)), Block.UPDATE_NONE);
-                    BlockState mismatched = level.getBlockState(pos); int oldOverride = owner.getOutputOverrideOrdinal();
-                    for (int selector = -2; selector <= 6; selector++) check(com.hbm.ntm.radiation.LegacyFalloutConversions.matchesKnownLegacyMetadata(level, pos, mismatched, selector) == (selector == -1 || selector == source), "actual own inputSide wins over stale FACING");
-                    check(!com.hbm.ntm.radiation.LegacyFalloutConversions.matchesKnownLegacyMetadata(mismatched, source), "bare crane state cannot stand in for actual BE metadata");
-                    check(com.hbm.ntm.radiation.LegacyFalloutConversions.applyLegacyBuilderOutcome(level, pos, Blocks.STONE.defaultBlockState(), block, source)
-                            && level.getBlockState(pos) == mismatched && owner.getOutputOverrideOrdinal() == oldOverride && level.getBlockEntity(pos) == owner, "same source no-op does not repair stale FACING or materialize output override");
+                    // TileEntityCraneBase reads world metadata. A same-ID rotation changes that value
+                    // without rebuilding the owner or updating the older client-side input snapshot.
+                    int rotated = (source + 1) % 6;
+                    BlockState original = level.getBlockState(pos);
+                    int oldOverride = owner.getOutputOverrideOrdinal();
+                    check(level.setBlock(pos, original.setValue(com.hbm.ntm.block.CraneLogisticsBlock.FACING,
+                            Direction.from3DDataValue(rotated)), Block.UPDATE_NONE), "rotate the existing crane in place");
+                    BlockState current = level.getBlockState(pos);
+                    check(level.getBlockEntity(pos) == owner && owner.getInputSide().get3DDataValue() == rotated
+                            && owner.getOutputOverrideOrdinal() == oldOverride, "rotation retains the owner and independent output override");
+                    for (int selector = -2; selector <= 6; selector++) {
+                        check(com.hbm.ntm.radiation.LegacyFalloutConversions.matchesKnownLegacyMetadata(level, pos, current, selector)
+                                == (selector == -1 || selector == rotated), "live crane metadata wins over a stale input snapshot");
+                    }
+                    check(!com.hbm.ntm.radiation.LegacyFalloutConversions.matchesKnownLegacyMetadata(current, rotated),
+                            "bare crane state cannot stand in for a loaded owner");
+                    check(!com.hbm.ntm.radiation.LegacyFalloutConversions.matchesKnownLegacyMetadata(level, pos, original, source),
+                            "detached pre-rotation state cannot impersonate the live crane");
+                    check(com.hbm.ntm.radiation.LegacyFalloutConversions.applyLegacyBuilderOutcome(level, pos, Blocks.STONE.defaultBlockState(), block, rotated)
+                            && level.getBlockState(pos) == current && owner.getOutputOverrideOrdinal() == oldOverride && level.getBlockEntity(pos) == owner,
+                            "same live input leaves state, owner and output override unchanged");
                     int requested = (source + 2) % 6;
                     check(com.hbm.ntm.radiation.LegacyFalloutConversions.applyLegacyBuilderOutcome(level, pos, Blocks.STONE.defaultBlockState(), block, requested)
                             && owner.getInputSide().get3DDataValue() == requested && level.getBlockState(pos).getValue(com.hbm.ntm.block.CraneLogisticsBlock.FACING) == Direction.from3DDataValue(requested)

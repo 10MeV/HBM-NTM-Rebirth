@@ -94,12 +94,10 @@ public class BatteryReddBlockEntity extends HbmEnergyNetworkBlockEntity
         }
     };
     private final BigEnergy bigEnergy = new BigEnergy();
-    private final LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> items);
-    private final LazyOptional<IEnergyStorage> forgeEnergy = LazyOptional.of(() -> forgeEnergyView(true, true));
-    private final LazyOptional<IEnergyStorage> forgeEnergyInput =
-            LazyOptional.of(() -> forgeEnergyView(true, false));
-    private final LazyOptional<IEnergyStorage> forgeEnergyOutput =
-            LazyOptional.of(() -> forgeEnergyView(false, true));
+    private LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> items);
+    private LazyOptional<IEnergyStorage> forgeEnergy = createForgeEnergy(true, true);
+    private LazyOptional<IEnergyStorage> forgeEnergyInput = createForgeEnergy(true, false);
+    private LazyOptional<IEnergyStorage> forgeEnergyOutput = createForgeEnergy(false, true);
 
     private BigInteger power = BigInteger.ZERO;
     private BigInteger delta = BigInteger.ZERO;
@@ -116,10 +114,14 @@ public class BatteryReddBlockEntity extends HbmEnergyNetworkBlockEntity
         super(ModBlockEntities.BATTERY_REDD.get(), pos, state, new HbmEnergyStorage(0L));
     }
 
-    private IEnergyStorage forgeEnergyView(boolean input, boolean output) {
+    private LazyOptional<IEnergyStorage> createForgeEnergy(boolean input, boolean output) {
+        return com.hbm.ntm.util.MachineCapabilityLease.create(live -> forgeEnergyView(input, output, live));
+    }
+
+    private IEnergyStorage forgeEnergyView(boolean input, boolean output, java.util.function.BooleanSupplier live) {
         // Keep the source native defaults independent of mode, while a pipe
         // retaining a Forge capability still observes later mode changes.
-        return new ForgeEnergyAdapter(bigEnergy, input, output) {
+        return new ForgeEnergyAdapter(bigEnergy, input, output, () -> live.getAsBoolean() && isEnergyLoaded()) {
             @Override
             public boolean canReceive() {
                 int mode = getCurrentMode();
@@ -657,6 +659,15 @@ public class BatteryReddBlockEntity extends HbmEnergyNetworkBlockEntity
         forgeEnergy.invalidate();
         forgeEnergyInput.invalidate();
         forgeEnergyOutput.invalidate();
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        itemHandler = LazyOptional.of(() -> items);
+        forgeEnergy = createForgeEnergy(true, true);
+        forgeEnergyInput = createForgeEnergy(true, false);
+        forgeEnergyOutput = createForgeEnergy(false, true);
     }
 
     @Override

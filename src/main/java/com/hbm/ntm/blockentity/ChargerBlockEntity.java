@@ -43,15 +43,18 @@ public class ChargerBlockEntity extends HbmEnergyBlockEntity implements HbmEnerg
     private int lastUsingTicks;
     private int delay;
     private long lastEnergySubscriptionDemand = Long.MIN_VALUE;
-    private final LazyOptional<IEnergyStorage> equipmentEnergy = LazyOptional.of(() ->
-            new ForgeEnergyAdapter(this, true, false) {
+    private LazyOptional<IEnergyStorage> equipmentEnergy = createEquipmentEnergy();
+
+    private LazyOptional<IEnergyStorage> createEquipmentEnergy() {
+        return com.hbm.ntm.util.MachineCapabilityLease.create(live -> new ForgeEnergyAdapter(this, true, false, live) {
                 @Override
                 public int receiveEnergy(int amount, boolean simulate) {
-                    if (amount <= 0) return 0;
+                    if (!live.getAsBoolean() || amount <= 0) return 0;
                     long allowed = Math.min((long) amount, getReceiverSpeed());
                     return HbmEnergyUtil.toForgeInt(allowed - transferToEquipment(allowed, simulate));
                 }
             });
+    }
 
     public ChargerBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.CHARGER.get(), pos, state, new HbmEnergyStorage(0L, 0L, 0L));
@@ -207,6 +210,12 @@ public class ChargerBlockEntity extends HbmEnergyBlockEntity implements HbmEnerg
             return canReceiveEnergy(side) ? equipmentEnergy.cast() : LazyOptional.empty();
         }
         return super.getCapability(capability, side);
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        equipmentEnergy = createEquipmentEnergy();
     }
 
     @Override

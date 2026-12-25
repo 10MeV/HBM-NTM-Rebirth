@@ -9,6 +9,9 @@ import com.hbm.ntm.registry.ModMenuTypes;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
 import com.hbm.ntm.util.HbmMenuDataSlots;
 import com.hbm.ntm.multiblock.MultiblockHelper;
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -20,7 +23,7 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
-public class ArcFurnaceMenu extends AbstractContainerMenu {
+public class ArcFurnaceMenu extends AbstractContainerMenu implements com.hbm.ntm.api.tile.LegacyUpgradeInfoMenu {
     private static final int MACHINE_SLOT_COUNT = ArcFurnaceBlockEntity.SLOT_COUNT;
     private static final int PLAYER_INVENTORY_START = MACHINE_SLOT_COUNT;
     private static final int HOTBAR_END = PLAYER_INVENTORY_START + 36;
@@ -66,7 +69,7 @@ public class ArcFurnaceMenu extends AbstractContainerMenu {
                         44 + column * 18, 54 + row * 18) {
                     @Override
                     public boolean mayPlace(ItemStack stack) {
-                        return blockEntity.isValidManualGridInput(stack);
+                        return blockEntity.isValidManualGridInput(slot, stack);
                     }
 
                     @Override
@@ -174,7 +177,28 @@ public class ArcFurnaceMenu extends AbstractContainerMenu {
     }
 
     public int getLiquidHeight(int maxHeight) {
-        return Math.max(0, Math.min(maxHeight, liquidAmount * maxHeight / Math.max(1, maxLiquid)));
+        return getLiquidHeight(liquidAmount, maxHeight);
+    }
+
+    public int getLiquidHeight(long amount, int maxHeight) {
+        return (int) Math.max(0, Math.min(maxHeight, amount * maxHeight / Math.max(1, maxLiquid)));
+    }
+
+    public List<Mats.MaterialStack> getLiquidStacks() {
+        return blockEntity.getLiquidStacks();
+    }
+
+    public List<Component> getLiquidTooltip(boolean showMb) {
+        List<Component> lines = new ArrayList<>();
+        for (var stack : getLiquidStacks()) {
+            lines.add(Component.translatable(stack.material.getUnlocalizedName())
+                    .append(": ").append(Mats.formatAmountComponent(stack.amount, showMb))
+                    .withStyle(ChatFormatting.YELLOW));
+        }
+        if (lines.isEmpty()) {
+            lines.add(liquidTooltip(showMb).withStyle(liquidAmount > 0 ? ChatFormatting.YELLOW : ChatFormatting.RED));
+        }
+        return lines;
     }
 
     public MutableComponent liquidTooltip(boolean showMb) {
@@ -239,5 +263,10 @@ public class ArcFurnaceMenu extends AbstractContainerMenu {
             return furnace;
         }
         throw new IllegalStateException("Expected arc furnace block entity at " + pos);
+    }
+
+    @Override
+    public com.hbm.ntm.api.tile.LegacyUpgradeInfoProvider getUpgradeInfoProvider() {
+        return blockEntity;
     }
 }

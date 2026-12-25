@@ -5,6 +5,13 @@ import com.hbm.inventory.material.Mats.MaterialStack;
 import com.hbm.inventory.material.MaterialShapes;
 import com.hbm.inventory.material.NTMMaterial;
 import com.hbm.ntm.HbmNtm;
+import com.hbm.ntm.item.HotItem;
+import com.hbm.ntm.item.FoundryMoldItem;
+import com.hbm.ntm.item.ItemBlueprints;
+import com.hbm.ntm.blockentity.LegacyGenericSelectorMachineBlockEntity;
+import com.hbm.ntm.menu.AnvilMenu;
+import com.hbm.ntm.multiblock.DummyBlock;
+import com.hbm.ntm.multiblock.MultiblockHelper;
 import com.hbm.ntm.recipe.CrucibleSmeltingRecipeRuntime;
 import com.hbm.ntm.recipe.SolderingStationRecipeRuntime;
 import com.hbm.ntm.blockentity.SolderingStationBlockEntity;
@@ -31,6 +38,8 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraftforge.event.RegisterGameTestsEvent;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
 import net.minecraftforge.registries.ForgeRegistries;
@@ -1529,6 +1538,192 @@ public final class MaterialGameTests {
     }
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "materialLibrary")
+    public static void plainCopperUsesVanillaRegistriesAndCasting(GameTestHelper helper) {
+        for (String retired : List.of("block_copper", "ingot_copper", "ore_copper")) {
+            var id = new ResourceLocation(HbmNtm.MOD_ID, retired);
+            // containsKey follows saved remap aliases. Only getKeys enumerates registrations.
+            require(!ForgeRegistries.ITEMS.getKeys().contains(id) && !ForgeRegistries.BLOCKS.getKeys().contains(id),
+                    "plain copper has no duplicate registry entry " + id);
+            if (retired.equals("block_copper")) {
+                require(!ForgeRegistries.BLOCKS.containsKey(id)
+                                || ForgeRegistries.BLOCKS.getValue(id) == net.minecraft.world.level.block.Blocks.COPPER_BLOCK,
+                        "a pre-existing world's old block name may resolve only to vanilla copper");
+                require(!ForgeRegistries.ITEMS.containsKey(id)
+                                || ForgeRegistries.ITEMS.getValue(id) == net.minecraft.world.item.Items.COPPER_BLOCK,
+                        "a pre-existing world's old item name may resolve only to vanilla copper");
+            }
+        }
+        var copper = net.minecraft.world.level.block.Blocks.COPPER_BLOCK;
+        require(copper.asItem() == net.minecraft.world.item.Items.COPPER_BLOCK
+                && new ItemStack(copper).is(net.minecraftforge.common.Tags.Items.STORAGE_BLOCKS_COPPER),
+                "vanilla copper block and storage block tag");
+        var molds = com.hbm.ntm.item.FoundryMoldItem.molds();
+        var block = molds.stream().filter(m -> "block".equals(m.name())).findFirst().orElseThrow();
+        var ingot = molds.stream().filter(m -> "ingot".equals(m.name())).findFirst().orElseThrow();
+        require(ItemStack.matches(block.getOutput(Mats.MAT_COPPER), new ItemStack(copper))
+                && ItemStack.matches(ingot.getOutput(Mats.MAT_COPPER), new ItemStack(net.minecraft.world.item.Items.COPPER_INGOT)),
+                "ordinary copper molds cast vanilla items");
+        var steam = (com.hbm.ntm.block.WaterPumpBlock) ModBlocks.PUMP_STEAM.get();
+        var electric = (com.hbm.ntm.block.WaterPumpBlock) ModBlocks.PUMP_ELECTRIC.get();
+        require(steam.definition().particleState(steam.defaultBlockState()).is(copper)
+                && electric.definition().particleState(electric.defaultBlockState()).is(ModBlocks.legacyBlock("block_steel").get()),
+                "steam and electric pump particles retain their materials");
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "foundryScrewdriver")
+    public static void foundryBothScrewdriversRemoveOnlyInstalledEmptyMoldsThroughRightClick(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(level);
+        var inventory = player.getInventory().save(new net.minecraft.nbt.ListTag());
+        boolean previousSneak = player.isShiftKeyDown();
+        var mode = player.gameMode.getGameModeForPlayer();
+        var pos = helper.absolutePos(new BlockPos(2, 1, 2));
+        try {
+            player.gameMode.changeGameModeForPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+            player.setShiftKeyDown(false);
+            for (boolean basin : new boolean[]{false, true}) {
+                for (Item toolItem : List.of(ModItems.SCREWDRIVER.get(), ModItems.SCREWDRIVER_DESH.get())) {
+                    for (var hand : net.minecraft.world.InteractionHand.values()) {
+                        player.getInventory().clearContent();
+                        var tool = new ItemStack(toolItem);
+                        player.setItemInHand(hand, tool);
+                        var block = (com.hbm.ntm.block.FoundryCastingBlock) (basin
+                                ? ModBlocks.FOUNDRY_BASIN.get() : ModBlocks.FOUNDRY_MOLD.get());
+                        level.setBlock(pos, block.defaultBlockState(), Block.UPDATE_ALL);
+                        var casting = (FoundryCastingBlockEntity) level.getBlockEntity(pos);
+                        var hit = new net.minecraft.world.phys.BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
+                        require(player.gameMode.useItemOn(player, level, tool, hand, hit).consumesAction()
+                                && tool.getDamageValue() == 0, "no template means no action or wear");
+                        var mold = FoundryMoldItem.stackForId(basin ? 10 : 2);
+                        mold.getOrCreateTag().putString("CustomMoldData", "preserved");
+                        require(casting.installMold(mold), "compatible template installed");
+                        require(block.use(casting.getBlockState(), level, pos, player, hand, hit)
+                                == net.minecraft.world.InteractionResult.PASS, "screwdriver click reaches held-item action");
+                        casting.pour(level, pos, Vec3.ZERO, Direction.UP,
+                                new MaterialStack(Mats.MAT_IRON, casting.getCapacity()));
+                        int amount = casting.getAmount();
+                        require(amount > 0 && player.gameMode.useItemOn(player, level, tool, hand, hit).consumesAction(),
+                                "molten material prevents unsafe template removal");
+                        require(casting.getAmount() == amount && tool.getDamageValue() == 0
+                                && ItemStack.matches(casting.getMoldStack(), mold), "failed removal preserves molten and template");
+                        for (int tick = 0; tick < 201; tick++) {
+                            FoundryCastingBlockEntity.serverTick(level, pos, casting.getBlockState(), casting);
+                        }
+                        var product = casting.getOutputStack().copy();
+                        require(!product.isEmpty() && casting.getAmount() == 0, "normal cooling completes");
+                        require(player.gameMode.useItemOn(player, level, tool, hand, hit).consumesAction(),
+                                "both screwdrivers remove template using actual right-click path");
+                        require(casting.getMoldStack().isEmpty() && ItemStack.matches(casting.getOutputStack(), product),
+                                "template removal preserves finished product");
+                        long returned = java.util.stream.IntStream.range(0, player.getInventory().getContainerSize())
+                                .mapToObj(player.getInventory()::getItem)
+                                .filter(stack -> ItemStack.isSameItemSameTags(stack, mold)).mapToInt(ItemStack::getCount).sum();
+                        require(returned == 1 && tool.getDamageValue() == (tool.isDamageableItem() ? 1 : 0),
+                                "returns one exact NBT template and normal successful-use wear");
+                        int wear = tool.getDamageValue();
+                        require(player.gameMode.useItemOn(player, level, tool, hand, hit).consumesAction()
+                                && tool.getDamageValue() == wear && ItemStack.matches(casting.getOutputStack(), product),
+                                "repeat empty click neither duplicates template nor collects output nor wears tool");
+                        for (int slot = 0; slot < player.getInventory().items.size(); slot++) {
+                            player.getInventory().setItem(slot, new ItemStack(net.minecraft.world.item.Items.DIAMOND, 64));
+                        }
+                        player.setItemInHand(hand, tool);
+                        require(casting.installMold(mold), "template reinstalled for full inventory return");
+                        var bounds = new net.minecraft.world.phys.AABB(pos).inflate(2);
+                        int beforeDrops = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, bounds)
+                                .stream().map(net.minecraft.world.entity.item.ItemEntity::getItem)
+                                .filter(stack -> ItemStack.isSameItemSameTags(stack, mold)).mapToInt(ItemStack::getCount).sum();
+                        require(player.gameMode.useItemOn(player, level, tool, hand, hit).consumesAction()
+                                && casting.getMoldStack().isEmpty(), "full inventory still removes template");
+                        int afterDrops = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, bounds)
+                                .stream().map(net.minecraft.world.entity.item.ItemEntity::getItem)
+                                .filter(stack -> ItemStack.isSameItemSameTags(stack, mold)).mapToInt(ItemStack::getCount).sum();
+                        require(afterDrops == beforeDrops + 1 && ItemStack.matches(casting.getOutputStack(), product),
+                                "full inventory drops exactly one NBT template and preserves product");
+                        player.setItemInHand(hand, ItemStack.EMPTY);
+                        require(block.use(casting.getBlockState(), level, pos, player, hand, hit).consumesAction()
+                                && casting.getOutputStack().isEmpty(), "ordinary output collection remains functional");
+                        level.removeBlock(pos, false);
+                    }
+                }
+            }
+        } finally {
+            level.removeBlock(pos, false);
+            player.getInventory().clearContent();
+            player.getInventory().load(inventory);
+            player.setShiftKeyDown(previousSneak);
+            player.gameMode.changeGameModeForPlayer(mode);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "foundryCompoundPlates")
+    public static void compoundPlatesCannotBypassAssemblyOrPlasmaForgeThroughCasting(GameTestHelper helper) {
+        for (String path : List.of("plate_desh", "plate_dineutronium", "plate_bismuth", "plate_euphemium")) {
+            require(new ItemStack(ModItems.legacyItem(path).get()).is(FoundryMoldItem.CASTING_EXCLUDED_OUTPUTS),
+                    "published exclusion covers " + path);
+        }
+        for (var material : Mats.orderedList) {
+            for (var mold : FoundryMoldItem.molds()) {
+                require(!mold.getOutput(material).is(FoundryMoldItem.CASTING_EXCLUDED_OUTPUTS),
+                        "compound plate leaked into casting " + material.names[0] + " / " + mold.name());
+            }
+        }
+        var level = helper.getLevel();
+        for (int moldId : new int[]{3, 11}) {
+            boolean basin = moldId == 11;
+            var pos = helper.absolutePos(new BlockPos(basin ? 3 : 1, 1, 1));
+            var block = basin ? ModBlocks.FOUNDRY_BASIN.get() : ModBlocks.FOUNDRY_MOLD.get();
+            level.setBlock(pos, block.defaultBlockState(), Block.UPDATE_ALL);
+            var casting = (FoundryCastingBlockEntity) level.getBlockEntity(pos);
+            try {
+                require(casting.installMold(FoundryMoldItem.stackForId(moldId)), "plate mold installed");
+                var mold = FoundryMoldItem.getMold(FoundryMoldItem.stackForId(moldId));
+                for (var material : List.of(Mats.MAT_DESH, Mats.MAT_DNT, Mats.MAT_BISMUTH)) {
+                    require(mold.getOutput(material).isEmpty(), "plate tag and path fallback reject " + material.names[0]);
+                    require(!casting.canAcceptPartialPour(level, pos, Vec3.ZERO, Direction.UP,
+                            new MaterialStack(material, mold.cost())), "actual basin rejects compound casting");
+                }
+                require(casting.canAcceptPartialPour(level, pos, Vec3.ZERO, Direction.UP,
+                        new MaterialStack(Mats.MAT_IRON, mold.cost())), "ordinary iron plate still accepted");
+                require(mold.getOutput(Mats.MAT_IRON).getCount() == (basin ? 9 : 1), "ordinary plate batch preserved");
+            } finally {
+                casting.removeMold();
+                level.removeBlock(pos, false);
+            }
+        }
+        var castPlate = FoundryMoldItem.getMold(FoundryMoldItem.stackForId(19)).getOutput(Mats.MAT_DESH);
+        require(castPlate.is(ModItems.legacyItem("plate_cast_desh").get()), "cast Desh plate remains available");
+        for (var material : List.of(Mats.MAT_DESH, Mats.MAT_DNT, Mats.MAT_BISMUTH)) {
+            require(!FoundryMoldItem.getMold(FoundryMoldItem.stackForId(2)).getOutput(material).isEmpty(),
+                    "material ingot casting remains available " + material.names[0]);
+        }
+        var casterPos = helper.absolutePos(new BlockPos(2400, 200, 2400));
+        level.setBlock(casterPos, ModBlocks.MACHINE_STRAND_CASTER.get().defaultBlockState(), Block.UPDATE_ALL);
+        var caster = (com.hbm.ntm.blockentity.StrandCasterBlockEntity) level.getBlockEntity(casterPos);
+        try {
+            caster.setMold(FoundryMoldItem.stackForId(3));
+            var intake = casterPos.relative(caster.getBlockState().getValue(
+                    com.hbm.ntm.block.HorizontalMachineBlock.FACING), -1).above(2);
+            caster.pour(level, intake, Vec3.ZERO, Direction.UP, new MaterialStack(Mats.MAT_DESH, 648));
+            caster.pour(level, intake, Vec3.ZERO, Direction.UP, new MaterialStack(Mats.MAT_IRON, 648));
+            caster.getWaterTank().setFill(6480);
+            com.hbm.ntm.blockentity.StrandCasterBlockEntity.serverTick(level, casterPos, caster.getBlockState(), caster);
+            assertSingle("unsupported Desh remains buffered", caster.getMoltenMaterials(), Mats.MAT_DESH, 648);
+            require(caster.getItems().getStackInSlot(1).is(ModItems.legacyItem("plate_iron").get())
+                    && caster.getItems().getStackInSlot(1).getCount() == 9, "caster skips compound and casts iron");
+            require(caster.getWaterTank().getFill() == 3240 && caster.getSteamTank().getFill() == 3240,
+                    "unsupported compound consumes no utilities");
+        } finally {
+            caster.drainMoltenAsScrap();
+            for (int slot = 0; slot < 7; slot++) caster.getItems().setStackInSlot(slot, ItemStack.EMPTY);
+            level.removeBlock(casterPos, false);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "materialLibrary")
     public static void feedbackCastingHasNoSentinelsAndRecipesAreMaterialized(GameTestHelper helper) {
         var alternatives = net.minecraft.world.item.crafting.Ingredient.fromJson(
                 com.google.gson.JsonParser.parseString("[{\"tag\":\"hbm_ntm_rebirth:feedback_missing\"},"
@@ -1783,8 +1978,7 @@ public final class MaterialGameTests {
                 || heatsink.test(new ItemStack(nuggetTestItem("plate_cast_bismuth_bronze"), 4)))
             throw new AssertionError("BIGMT is Saturnite, not any bismoid bronze");
         for (String path : List.of("assembly_machine/fusion_mhdt", "assembly_machine/x_satellite_ray_scan",
-                "plasma_forge/icf_laser_capacitor", "plasma_forge/icf_laser_turbo", "plasma_forge/icf_core",
-                "plasma_forge/dfc_stabilizer")) {
+                "plasma_forge/icf_laser_capacitor", "plasma_forge/icf_laser_turbo", "plasma_forge/icf_core")) {
             var recipe = sourceMachineRecipe(helper, path);
             var sbd = recipe.getItemInputs().stream().filter(input -> "wireDenseSchrabidate".equals(input.legacyOreName()))
                     .findFirst().orElseThrow(() -> new AssertionError("missing source SBD wire " + path));
@@ -1925,6 +2119,136 @@ public final class MaterialGameTests {
         helper.succeed();
     }
 
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty")
+    public static void digammaMissileAndElectronDegenerateMatterArmor(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var manager = level.getRecipeManager();
+        var grid = new net.minecraft.world.inventory.TransientCraftingContainer(new NuggetTestMenu(), 2, 2);
+        grid.setItem(0, new ItemStack(ModItems.PARTICLE_DIGAMMA.get()));
+        grid.setItem(1, new ItemStack(nuggetTestItem("circuit_controller_advanced")));
+        grid.setItem(2, new ItemStack(nuggetTestItem("ducttape")));
+        grid.setItem(3, new ItemStack(ModItems.MISSILE_ASSEMBLY.get()));
+        var missile = manager.getRecipeFor(RecipeType.CRAFTING, grid, level).orElseThrow();
+        require(missile.assemble(grid, level.registryAccess()).is(ModItems.MISSILE_BHOLE.get())
+                && missile.getRemainingItems(grid).get(0).is(ModItems.PARTICLE_EMPTY.get()),
+                "Digamma launches the black hole missile chain and returns its empty capsule");
+        grid.setItem(0, new ItemStack(ModItems.BLACK_HOLE.get()));
+        require(manager.getRecipeFor(RecipeType.CRAFTING, grid, level).isEmpty(), "retired miniature black hole");
+
+        var chest = new net.minecraft.world.inventory.TransientCraftingContainer(new NuggetTestMenu(), 3, 3);
+        for (int i = 0; i < 9; i++) {
+            chest.setItem(i, new ItemStack(nuggetTestItem(switch (i) {
+                case 1 -> "electron_degenerate_matter";
+                case 4 -> "bj_plate_jetpack";
+                case 7 -> "ingot_chainsteel";
+                default -> "plate_armor_dnt";
+            })));
+        }
+        require(manager.getRecipeFor(RecipeType.CRAFTING, chest, level).orElseThrow()
+                .assemble(chest, level.registryAccess()).is(nuggetTestItem("dns_plate")), "electron-degenerate matter DNT chest");
+        chest.setItem(1, new ItemStack(ModItems.SINGULARITY_SPARK.get()));
+        require(manager.getRecipeFor(RecipeType.CRAFTING, chest, level).isEmpty(), "retired Spark singularity");
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty")
+    public static void crucibleRechargePreservesSwordData(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var manager = level.getRecipeManager();
+        require(manager.byKey(new ResourceLocation(HbmNtm.MOD_ID, "tungsten_crate/crucible_repair")).isEmpty(),
+                "old laser recharge retired");
+        var sword = manager.byKey(new ResourceLocation(HbmNtm.MOD_ID, "weapon/crucible")).orElseThrow()
+                .getResultItem(level.registryAccess()).copy();
+        require(sword.is(ModItems.CRUCIBLE.get()) && sword.getDamageValue() == 3, "new sword starts depleted");
+        sword.setHoverName(net.minecraft.network.chat.Component.literal("Kept name"));
+        sword.enchant(net.minecraft.world.item.enchantment.Enchantments.SHARPNESS, 2);
+        sword.getOrCreateTag().putString("owner", "saved");
+        var grid = new net.minecraft.world.inventory.TransientCraftingContainer(new NuggetTestMenu(), 2, 2);
+        grid.setItem(3, sword);
+        grid.setItem(0, new ItemStack(nuggetTestItem("electron_degenerate_matter")));
+        var recipe = (com.hbm.ntm.recipe.CrucibleRechargeRecipe)
+                manager.getRecipeFor(RecipeType.CRAFTING, grid, level).orElseThrow();
+        var serializer = com.hbm.ntm.recipe.ModRecipes.CRUCIBLE_RECHARGE.get();
+        var buffer = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+        try {
+            serializer.toNetwork(buffer, recipe);
+            var synced = serializer.fromNetwork(recipe.getId(), buffer);
+            for (var candidate : List.of(recipe, synced)) {
+                var expected = sword.copy();
+                expected.setDamageValue(0);
+                for (int damage = 0; damage <= 3; damage++) {
+                    sword.setDamageValue(damage);
+                    require(candidate.matches(grid, level) == (damage > 0), "recharge eligibility " + damage);
+                    if (damage > 0) {
+                        require(ItemStack.matches(expected, candidate.assemble(grid, level.registryAccess()))
+                                && sword.getDamageValue() == damage, "recharge preserves NBT and input " + damage);
+                    }
+                }
+            }
+        } finally {
+            buffer.release();
+        }
+        grid.setItem(1, new ItemStack(net.minecraft.world.item.Items.DIRT));
+        require(!recipe.matches(grid, level), "no extra inputs");
+        grid.removeItemNoUpdate(1);
+        grid.setItem(0, new ItemStack(ModItems.SINGULARITY_SPARK.get()));
+        require(!recipe.matches(grid, level), "only electron-degenerate matter recharges the sword");
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty")
+    public static void survivalArmorWithoutDfc(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var manager = level.getRecipeManager();
+        for (String path : List.of("plasma_forge/dfc_core", "plasma_forge/dfc_emitter", "plasma_forge/dfc_injector",
+                "plasma_forge/dfc_stabilizer", "plasma_forge/dfc_receiver", "parts/ams_lens", "ams/ams_core_thingy",
+                "parts/rune_blank", "parts/ams_catalyst_blank", "parts/black_hole", "parts/singularity",
+                "parts/singularity_counter_resonant", "parts/singularity_super_heated", "parts/singularity_spark",
+                "parts/singularity_spark_reversed")) {
+            require(manager.byKey(new ResourceLocation(HbmNtm.MOD_ID, path)).isEmpty(), "retired recipe " + path);
+        }
+        require(manager.byKey(new ResourceLocation(HbmNtm.MOD_ID, "particle_accelerator/digamma_from_sparkticle_higgs"))
+                .isPresent(), "digamma production");
+        var forge = sourceMachineRecipe(helper, "plasma_forge/yharonite");
+        var billet = forge.getItemOutputs().get(0);
+        require(billet.is(nuggetTestItem("billet_yharonite")) && billet.getCount() == 4
+                && forge.getItemInputs().get(0).test(new ItemStack(nuggetTestItem("billet_polonium"), 4))
+                && forge.getItemInputs().get(1).test(new ItemStack(nuggetTestItem("powder_spark_mix"), 2))
+                && forge.getItemInputs().get(2).test(new ItemStack(nuggetTestItem("particle_sparkticle"))),
+                "fusion billet batch");
+        for (String set : List.of("taurun", "ncrpa", "trenchmaster", "fau", "dns", "euphemium")) {
+            for (String slot : List.of("helmet", "plate", "legs", "boots")) {
+                verifySurvivalArmorCraft(helper, "armor/", set + "_" + slot);
+            }
+        }
+        for (String name : List.of("armor_polish", "ink", "black_diamond", "morning_glory", "heart_booster",
+                "heart_fab", "card_aos", "card_qos", "wild_p", "bottled_cloud", "bathwater", "bathwater_mk2",
+                "insert_doxium", "insert_yharonite")) {
+            verifySurvivalArmorCraft(helper, "armor_modules/", name);
+        }
+        helper.succeed();
+    }
+
+    private static void verifySurvivalArmorCraft(GameTestHelper helper, String folder, String name) {
+        var level = helper.getLevel();
+        var manager = level.getRecipeManager();
+        var id = new ResourceLocation(HbmNtm.MOD_ID, folder + name);
+        var recipe = (net.minecraft.world.item.crafting.ShapedRecipe) manager.byKey(id).orElseThrow();
+        var grid = new net.minecraft.world.inventory.TransientCraftingContainer(new NuggetTestMenu(), 3, 3);
+        for (int i = 0; i < recipe.getIngredients().size(); i++) {
+            var ingredient = recipe.getIngredients().get(i);
+            if (ingredient == net.minecraft.world.item.crafting.Ingredient.EMPTY) continue;
+            var options = ingredient.getItems();
+            require(options.length > 0 && !options[0].isEmpty() && !options[0].is(net.minecraft.world.item.Items.BARRIER),
+                    "empty ingredient " + i + " in " + id);
+            grid.setItem(i / recipe.getWidth() * 3 + i % recipe.getWidth(), options[0].copy());
+        }
+        var matches = manager.getRecipesFor(RecipeType.CRAFTING, grid, level);
+        require(matches.size() == 1 && matches.get(0).getId().equals(id), "missing or ambiguous craft " + id);
+        var output = matches.get(0).assemble(grid, level.registryAccess());
+        require(output.is(nuggetTestItem(name)) && output.getCount() == 1, "wrong result " + id);
+    }
+
     private static com.hbm.ntm.recipe.GenericMachineRecipe sourceMachineRecipe(GameTestHelper helper, String path) {
         return (com.hbm.ntm.recipe.GenericMachineRecipe) helper.getLevel().getRecipeManager()
                 .byKey(new ResourceLocation(HbmNtm.MOD_ID, path)).orElseThrow(() -> new AssertionError("missing source recipe " + path));
@@ -2009,6 +2333,154 @@ public final class MaterialGameTests {
                 && renamed.getTag().getString("sourceSentinel").equals("preserved"),
                 "rename preserves source NBT, converts escape and keeps reusable name tag");
         helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "anvilSmithingState")
+    public static void chainsteelHeatAndBatchSmithing(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = helper.makeMockSurvivalPlayer();
+        var menu = new AnvilMenu(1, player.getInventory(), 3);
+        var stages = ModItems.INGOT_STEEL_DUSTED_ITEMS;
+        for (String base : List.of("iron", "lead")) {
+            var upgrade = networkSmithing(sourceSmithingRecipe(helper, base + "_to_desh"));
+            var left = new ItemStack(base.equals("iron") ? ModBlocks.ANVIL_IRON.get() : ModBlocks.ANVIL_LEAD.get());
+            var desh = new ItemStack(nuggetTestItem("ingot_desh"), 10);
+            require(upgrade.match(left, desh, 1).matches() && upgrade.result(left, desh).is(ModBlocks.ANVIL_DESH.get().asItem()),
+                    "tier 3 anvil upgrade " + base);
+        }
+        ItemStack current = chainsteelCraft(helper, "ingot_steel_dusted", 1, "powder_coal ingot_steel");
+        for (int i = 0; i < 10; i++) {
+            var furnace = new net.minecraft.world.SimpleContainer(current);
+            var smelt = level.getRecipeManager().getRecipeFor(RecipeType.SMELTING, furnace, level).orElseThrow();
+            ItemStack hot = smelt.assemble(furnace, level.registryAccess());
+            require(hot.is(stages.get(i).get()) && HotItem.heatRatio(hot) == 1, "reheat stage " + i);
+            var recipe = networkSmithing(sourceSmithingRecipe(helper,
+                    "ingot_steel_dusted_" + i + "_to_" + (i == 9 ? "chainsteel" : i + 1)));
+            ItemStack half = HotItem.heatUp(hot.copy(), 0.5D);
+            require(recipe.left().displayStacks().get(0).is(hot.getItem())
+                    && recipe.right().displayStacks().get(0).is(hot.getItem())
+                    && Math.abs(HotItem.heatRatio(recipe.result(hot, half)) - 0.75D) < 0.01D,
+                    "display and inherited heat " + i);
+            require(!recipe.match(hot, hot, 2).matches() && recipe.match(hot, half, 3).matches()
+                    && !recipe.match(hot, HotItem.heatUp(new ItemStack(stages.get((i + 1) % 10).get())), 3).matches(),
+                    "tier and heat threshold " + i);
+            half.inventoryTick(level, player, 0, false);
+            require(!recipe.match(half, hot, 3).matches() && !recipe.match(hot, half, 3).matches(),
+                    "either side below threshold " + i);
+            menu.getSlot(0).set(hot.copyWithCount(3));
+            menu.getSlot(1).set(hot.copyWithCount(3));
+            Item next = i == 9 ? ModItems.INGOT_CHAINSTEEL.get() : stages.get(i + 1).get();
+            current = menu.getSlot(2).getItem().copy();
+            require(current.is(next) && current.getCount() == 1 && HotItem.heatRatio(current) == 1,
+                    "hot preview " + i);
+            menu.clicked(2, 0, ClickType.QUICK_MOVE, player);
+            require(player.getInventory().countItem(next) == 3 && !menu.getSlot(0).hasItem()
+                    && !menu.getSlot(1).hasItem() && !menu.getSlot(2).hasItem(), "batch smithing stage " + i);
+            player.getInventory().clearContent();
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "anvilSmithingState")
+    public static void chainsteelWorkbenchProducts(GameTestHelper helper) {
+        chainsteelCraft(helper, "shackles", 1, "chain S chain chain - chain S - S");
+        chainsteelCraft(helper, "dns_helmet", 1, "P circuit_quantum P P bj_helmet P P S P");
+        chainsteelCraft(helper, "dns_plate", 1, "P electron_degenerate_matter P P bj_plate_jetpack P P S P");
+        chainsteelCraft(helper, "dns_legs", 1, "P - P P bj_legs P P S P");
+        chainsteelCraft(helper, "dns_boots", 1, "P demon_core_closed P P bj_boots P P S P");
+        chainsteelCraft(helper, "parts_legendary_tier1", 1, "S ingot_asbestos A");
+        chainsteelCraft(helper, "parts_legendary_tier2", 1, "S ingot_bismuth A A");
+        chainsteelCraft(helper, "parts_legendary_tier3", 1, "S ingot_smore A A A");
+        chainsteelCraft(helper, "parts_legendary_tier1", 3, "parts_legendary_tier2");
+        chainsteelCraft(helper, "parts_legendary_tier2", 3, "parts_legendary_tier3");
+        chainsteelCraft(helper, "ncrpa_plate", 1,
+                "plate_armor_ajr circuit_controller_advanced plate_armor_ajr motor_desh ajr_plate motor_desh plate_armor_ajr L plate_armor_ajr");
+        chainsteelCraft(helper, "trenchmaster_helmet", 1, "T L T S taurun_helmet S - card_aos -");
+        chainsteelCraft(helper, "trenchmaster_plate", 1, "T card_qos T S taurun_plate S T L T");
+        chainsteelCraft(helper, "trenchmaster_legs", 1, "T L T motor_desh taurun_legs motor_desh S - S");
+        chainsteelCraft(helper, "trenchmaster_boots", 1, "S L S T taurun_boots T");
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "rpaAssembly")
+    public static void rpaBlueprintProduction(GameTestHelper helper) {
+        var level = helper.getLevel();
+        String pool = "discover..rpa";
+        var pools = com.hbm.ntm.recipe.LegacyBlueprintPools.matchingPools(level.getRecipeManager(), "discover.");
+        require(java.util.Collections.frequency(pools, pool) == 1, "one discovery entry for the whole suit");
+        var plate = FoundryMoldItem.getMold(FoundryMoldItem.stackForId(19)).getOutput(Mats.MAT_SATURN);
+        var mechanism = FoundryMoldItem.getMold(FoundryMoldItem.stackForId(26)).getOutput(Mats.MAT_SATURN);
+        require(plate.is(nuggetTestItem("plate_cast_saturnite")) && mechanism.is(nuggetTestItem("mechanism_saturnite")),
+                "both Saturnite shapes can be cast");
+        var pos = helper.absolutePos(new BlockPos(1, 2, 1));
+        level.setBlock(pos, ModBlocks.MACHINE_PRECASS.get().defaultBlockState(), Block.UPDATE_CLIENTS);
+        var machine = (LegacyGenericSelectorMachineBlockEntity) level.getBlockEntity(pos);
+        var items = machine.getItems();
+        for (String piece : List.of("helmet", "plate", "legs", "boots")) {
+            String name = "precass.rpa" + piece;
+            require(level.getRecipeManager().byKey(new ResourceLocation(HbmNtm.MOD_ID, "armor/rpa_" + piece)).isEmpty(),
+                    "obsolete RPA crafting recipe " + piece);
+            require(!machine.selectRecipe(name), "blueprint required " + piece);
+            require(items.insertItem(1, ItemBlueprints.make(pool), false).isEmpty() && machine.selectRecipe(name),
+                    "shared RPA blueprint " + piece);
+            var recipe = SemiconductorSlotGameTests.networkCopy(machine.getSelectedRecipeDefinition());
+            require(recipe.getDuration() == 3600 && recipe.getPower() == 25000 && !recipe.requiresCleanroom()
+                    && recipe.getPools().equals(List.of(pool)), "RPA process " + piece);
+            boolean large = piece.equals("plate") || piece.equals("legs");
+            var inputs = new java.util.ArrayList<ItemStack>();
+            inputs.add(new ItemStack(nuggetTestItem("plate_armor_ajr"), large ? 24 : 12));
+            inputs.add(plate.copyWithCount(large ? 8 : 4));
+            if (piece.equals("helmet")) inputs.add(new ItemStack(nuggetTestItem("circuit_advanced"), 4));
+            if (piece.equals("plate")) inputs.add(mechanism.copyWithCount(8));
+            if (large) inputs.add(new ItemStack(nuggetTestItem("motor_desh"), 8));
+            inputs.add(new ItemStack(nuggetTestItem("plate_kevlar"), large ? 16 : 8));
+            if (piece.equals("plate")) inputs.add(chainsteelCraft(helper, "parts_legendary_tier2", 1, "S ingot_bismuth A A"));
+            require(recipe.getItemInputs().size() == inputs.size(), "RPA slot count " + piece);
+            for (int i = 0; i < inputs.size(); i++) {
+                var ingredient = recipe.getItemInputs().get(i);
+                require(ingredient.test(inputs.get(i)) && ingredient.count() == inputs.get(i).getCount()
+                        && !ingredient.displayStacks().isEmpty()
+                        && items.insertItem(4 + i, inputs.get(i), false).isEmpty(), "RPA input " + i + " " + piece);
+            }
+            for (int tick = 0; tick < 3600; tick++) {
+                machine.setPower(25000);
+                LegacyGenericSelectorMachineBlockEntity.serverTick(level, pos, machine.getBlockState(), machine);
+                require(machine.getPower() == 0, "RPA energy " + piece + " " + tick);
+            }
+            var result = items.extractItem(13, 64, false);
+            require(result.is(nuggetTestItem("rpa_" + piece)) && result.getCount() == 1, "RPA output " + piece);
+            for (int i = 0; i < inputs.size(); i++) require(items.getStackInSlot(4 + i).isEmpty(), "RPA consumed " + i);
+            require(pool.equals(ItemBlueprints.grabPool(items.extractItem(1, 1, false))), "reusable RPA blueprint");
+        }
+        helper.succeed();
+    }
+
+    private static ItemStack chainsteelCraft(GameTestHelper helper, String output, int count, String pattern) {
+        var level = helper.getLevel();
+        var grid = new net.minecraft.world.inventory.TransientCraftingContainer(new NuggetTestMenu(), 3, 3);
+        int slot = 0;
+        for (String token : pattern.split(" ")) {
+            String name = switch (token) {
+                case "S" -> "ingot_chainsteel";
+                case "P" -> "plate_armor_dnt";
+                case "A" -> "gem_alexandrite";
+                case "T" -> "plate_armor_lunar";
+                case "L" -> "parts_legendary_tier2";
+                default -> token;
+            };
+            if (!name.equals("-")) {
+                var stack = new ItemStack(ForgeRegistries.ITEMS.getValue(new ResourceLocation(HbmNtm.MOD_ID, name)));
+                require(!stack.isEmpty(), "registered input " + name);
+                grid.setItem(slot, HotItem.heatUp(stack));
+            }
+            slot++;
+        }
+        var recipe = level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, grid, level)
+                .orElseThrow(() -> new AssertionError("no workbench recipe for " + output));
+        ItemStack result = recipe.assemble(grid, level.registryAccess());
+        require(result.is(ForgeRegistries.ITEMS.getValue(new ResourceLocation(HbmNtm.MOD_ID, output)))
+                && result.getCount() == count, "workbench result " + output + " from " + recipe.getId());
+        return result;
     }
 
     private static com.hbm.ntm.recipe.AnvilSmithingRecipe sourceSmithingRecipe(GameTestHelper helper, String name) {
@@ -3177,6 +3649,42 @@ public final class MaterialGameTests {
     }
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "multiblockCollisionAudit", timeoutTicks = 1200)
+    public static void staticCollisionCellsMatchOnFirstPlacementAndRepair(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(198000, 200, 198000)).atY(200);
+        for (var entry : List.of(ModBlocks.MACHINE_CRUCIBLE, ModBlocks.MACHINE_CENTRIFUGE,
+                ModBlocks.MACHINE_GASCENT, ModBlocks.MACHINE_ORE_SLOPPER, ModBlocks.MACHINE_SAWMILL,
+                ModBlocks.MACHINE_GASFLARE)) {
+            var block = (com.hbm.ntm.block.LegacyVisibleMultiblockMachineBlock) entry.get();
+            for (var facing : Direction.Plane.HORIZONTAL) {
+                var state = block.defaultBlockState().setValue(com.hbm.ntm.block.HorizontalMachineBlock.FACING, facing);
+                var layout = block.getMultiblockLayout(state, level, pos);
+                for (var offset : layout.offsets()) level.getChunkAt(pos.offset(offset));
+                level.setBlock(pos, state, Block.UPDATE_ALL);
+                block.completeDirectMultiblockPlacement(level, pos, state, null, ItemStack.EMPTY);
+                require(MultiblockHelper.findCoreLayoutProblems(level, pos).isEmpty(), "first fill " + state);
+                var offset = layout.offsets().get(layout.offsets().size() - 1);
+                var cell = pos.offset(offset);
+                var expected = block.getMultiblockDummyState(state, offset);
+                var proxy = (com.hbm.ntm.blockentity.MultiblockDummyBlockEntity) level.getBlockEntity(cell);
+                var tag = proxy.saveWithoutMetadata();
+                level.setBlock(cell, ModBlocks.DUMMY_BLOCK.get().defaultBlockState(), Block.UPDATE_CLIENTS);
+                require(!MultiblockHelper.isCoreLayoutComplete(level, pos)
+                        && MultiblockHelper.findCoreLayoutProblems(level, pos).size() == 1, "missing profile " + state);
+                require(MultiblockHelper.repairCoreLayout(level, pos) && level.getBlockState(cell) == expected,
+                        "repair exact state " + state);
+                level.setBlock(cell, ModBlocks.DUMMY_BLOCK.get().defaultBlockState(), Block.UPDATE_CLIENTS);
+                MultiblockHelper.restoreLoadedCollision(proxy);
+                require(level.getBlockState(cell) == expected && level.getBlockEntity(cell) == proxy
+                        && tag.equals(proxy.saveWithoutMetadata()), "restore in place " + state);
+                MultiblockHelper.removeLayout(level, pos, layout);
+                level.removeBlock(pos, false);
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "multiblockCollisionAudit", timeoutTicks = 1200)
     public static void sourceBackedMultiblockCollisionPalette(GameTestHelper helper) throws Exception {
         var shapes = new java.util.TreeMap<String, com.google.gson.JsonArray>();
         var owners = new java.util.TreeMap<String, Integer>();
@@ -3189,11 +3697,6 @@ public final class MaterialGameTests {
                 if (!core.usesLocalDummyCollisionShape(state, net.minecraft.world.level.EmptyBlockGetter.INSTANCE, BlockPos.ZERO)) continue;
                 var layout = core.getMultiblockLayout(state, net.minecraft.world.level.EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
                 if (layout == null) continue;
-                if (block instanceof com.hbm.ntm.block.LegacyVisibleMultiblockMachineBlock visible
-                        && visible.definition().hasCollisionShapeFactory()) {
-                    require(layout.offsets().size() <= 32,
-                            "static collision profile can encode every local cell: " + block);
-                }
                 for (var offset : layout.offsets()) {
                     var nativeState = core.getMultiblockDummyState(state, offset);
                     if (!(nativeState.getBlock() instanceof com.hbm.ntm.multiblock.DummyBlock)
@@ -3203,6 +3706,16 @@ public final class MaterialGameTests {
                     if (core.usesForwardedDummyCollisionShape(state, net.minecraft.world.level.EmptyBlockGetter.INSTANCE, BlockPos.ZERO)) {
                         shape = net.minecraft.world.phys.shapes.Shapes.joinUnoptimized(shape,
                                 net.minecraft.world.phys.shapes.Shapes.block(), net.minecraft.world.phys.shapes.BooleanOp.AND);
+                    }
+                    if (!offset.equals(BlockPos.ZERO)
+                            && block instanceof com.hbm.ntm.block.LegacyVisibleMultiblockMachineBlock visible
+                            && visible.definition().hasCollisionShapeFactory()) {
+                        require(nativeState.getValue(DummyBlock.LEGACY_COLLISION_PROFILE) != 0,
+                                "missing static collision state at " + state + " " + offset);
+                        var actual = nativeState.getCollisionShape(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, offset);
+                        require(!net.minecraft.world.phys.shapes.Shapes.joinIsNotEmpty(shape, actual,
+                                net.minecraft.world.phys.shapes.BooleanOp.NOT_SAME),
+                                "collision without proxy NBT differs at " + state + " " + offset);
                     }
                     var boxes = new com.google.gson.JsonArray();
                     var boxStrings = new java.util.TreeMap<String, com.google.gson.JsonArray>();

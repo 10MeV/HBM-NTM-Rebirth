@@ -157,8 +157,8 @@ public class CatalyticCrackerBlockEntity extends LegacyRemoteFluidMachineBlockEn
                 LegacyPort.of(-4, 1, facing.getOpposite()),
                 LegacyPort.of(-4, -2, facing.getOpposite()),
                 LegacyPort.of(2, 3, rot),
-                LegacyPort.of(2, -4, rot),
-                LegacyPort.of(-2, 3, rot.getOpposite()),
+                LegacyPort.of(2, -4, rot.getOpposite()),
+                LegacyPort.of(-2, 3, rot),
                 LegacyPort.of(-2, -4, rot.getOpposite()));
     }
 

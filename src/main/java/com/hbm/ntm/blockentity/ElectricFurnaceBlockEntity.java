@@ -12,6 +12,7 @@ import com.hbm.ntm.item.ItemMachineUpgrade;
 import com.hbm.ntm.item.ItemMachineUpgrade.UpgradeType;
 import com.hbm.ntm.menu.ElectricFurnaceMenu;
 import com.hbm.ntm.recipe.LegacyMachineUpgradeManager;
+import com.hbm.ntm.recipe.StackRecipeCache;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.registry.ModBlocks;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
@@ -26,12 +27,10 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.world.MenuProvider;
-import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.SmeltingRecipe;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -92,8 +91,8 @@ public class ElectricFurnaceBlockEntity extends HbmEnergyBlockEntity
         }
     };
 
-    private final LazyOptional<IItemHandler> internalItems = LazyOptional.of(() -> items);
-    private final LazyOptional<IItemHandler> automationItems = LazyOptional.of(AccessibleItemHandler::new);
+    private LazyOptional<IItemHandler> internalItems = LazyOptional.of(() -> items);
+    private LazyOptional<IItemHandler> automationItems = com.hbm.ntm.util.MachineItemCapability.create(AccessibleItemHandler::new);
     private int progress;
     private int maxProgress = 100;
     private int consumption = 50;
@@ -252,6 +251,7 @@ public class ElectricFurnaceBlockEntity extends HbmEnergyBlockEntity
 
     @Override
     public void provideInfo(UpgradeType type, int level, List<Component> info, boolean extendedInfo) {
+        if (!canProvideInfo(type, level, extendedInfo)) return;
         if (type == UpgradeType.SPEED) {
             info.add(Component.translatableWithFallback(KEY_DELAY, "Delay %s", "-" + (level * 25) + "%"));
             info.add(Component.translatableWithFallback(KEY_CONSUMPTION, "Consumption %s",
@@ -325,6 +325,13 @@ public class ElectricFurnaceBlockEntity extends HbmEnergyBlockEntity
     }
 
     @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        internalItems = LazyOptional.of(() -> items);
+        automationItems = com.hbm.ntm.util.MachineItemCapability.create(AccessibleItemHandler::new);
+    }
+
+    @Override
     public void invalidateCaps() {
         super.invalidateCaps();
         internalItems.invalidate();
@@ -390,7 +397,7 @@ public class ElectricFurnaceBlockEntity extends HbmEnergyBlockEntity
         if (level == null || stack.isEmpty()) {
             return java.util.Optional.empty();
         }
-        return level.getRecipeManager().getRecipeFor(RecipeType.SMELTING, new SimpleContainer(stack), level);
+        return StackRecipeCache.smelting(level, stack);
     }
 
     public static boolean isLegacyBattery(ItemStack stack) {

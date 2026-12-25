@@ -36,6 +36,15 @@ public final class ServerConfig extends RunningConfig {
     public static final ConfigWrapper<Integer> AUTOCAL_MAX_CLOCK = wrap(20,
             com.hbm.ntm.config.ServerConfig::autocalMaxClockSpeed,
             value -> setInt(com.hbm.ntm.config.ServerConfig.AUTOCAL_MAX_CLOCK, value));
+    public static final ConfigWrapper<Integer> MAX_BUFFER_LENGTH = wrap(256,
+            com.hbm.ntm.config.ServerConfig::autocalMaxBufferLength,
+            value -> setInt(com.hbm.ntm.config.ServerConfig.MAX_BUFFER_LENGTH, value));
+    public static final ConfigWrapper<Integer> MAX_STACK_SIZE = wrap(256,
+            com.hbm.ntm.config.ServerConfig::autocalMaxStackSize,
+            value -> setInt(com.hbm.ntm.config.ServerConfig.MAX_STACK_SIZE, value));
+    public static final ConfigWrapper<Boolean> ROR_ALLOW_PING = wrap(true,
+            com.hbm.ntm.config.ServerConfig::rorAllowPing,
+            value -> setBoolean(com.hbm.ntm.config.ServerConfig.ROR_ALLOW_PING, value));
 
     static {
         registerDefaults();
@@ -89,6 +98,9 @@ public final class ServerConfig extends RunningConfig {
         configMap.put("ENABLE_MKU", ENABLE_MKU);
         configMap.put("STRUCTURE_DEBUG", STRUCTURE_DEBUG);
         configMap.put("AUTOCAL_MAX_CLOCK", AUTOCAL_MAX_CLOCK);
+        configMap.put("MAX_BUFFER_LENGTH", MAX_BUFFER_LENGTH);
+        configMap.put("MAX_STACK_SIZE", MAX_STACK_SIZE);
+        configMap.put("ROR_ALLOW_PING", ROR_ALLOW_PING);
     }
 
     private static <T> ConfigWrapper<T> wrap(T fallback) {

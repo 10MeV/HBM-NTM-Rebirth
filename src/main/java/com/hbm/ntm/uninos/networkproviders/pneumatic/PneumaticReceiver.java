@@ -7,7 +7,7 @@ import org.jetbrains.annotations.Nullable;
 public record PneumaticReceiver(
         IItemHandler handler,
         Direction pipeDirection,
-        PneumaticEndpoint endpoint,
+        @Nullable PneumaticEndpoint endpoint,
         @Nullable PneumaticItemAccess access) {
 
     public PneumaticReceiver {

@@ -2,12 +2,14 @@ package com.hbm.ntm.blockentity;
 
 import com.hbm.ntm.block.CrateBlock;
 import com.hbm.ntm.recipe.ModRecipes;
+import com.hbm.ntm.recipe.RecipeSnapshot;
 import com.hbm.ntm.recipe.TungstenCrateRecipe;
 import com.hbm.ntm.api.block.LegacyLookOverlay;
 import com.hbm.ntm.api.block.LegacyLookOverlayProvider;
 import com.hbm.ntm.item.KeyPinItem;
 import com.hbm.ntm.item.PadlockItem;
 import com.hbm.ntm.menu.CrateMenu;
+import com.hbm.ntm.recipe.StackRecipeCache;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.registry.ModItems;
 import com.hbm.ntm.sound.LegacySoundPlayer;
@@ -21,14 +23,12 @@ import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.Container;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -53,12 +53,16 @@ public class StorageCrateBlockEntity extends BlockEntity
     public static final String LEGACY_CHEESABLE_TAG = "cheesable";
     public static final String LEGACY_SPIDERS_TAG = "spiders";
     public static final String LEGACY_HEAT_TIMER_TAG = "heatTimer";
+    private static final RecipeSnapshot<List<TungstenCrateRecipe>> ORDERED_TUNGSTEN_CRATE = RecipeSnapshot.ordered(
+            () -> ModRecipes.TUNGSTEN_CRATE.type().get(), java.util.Comparator.comparingInt(TungstenCrateRecipe::sourceOrder)
+                    .thenComparing(recipe -> recipe.getId().toString()));
+
     private static final int LEGACY_MAX_TOOLTIP_SCAN = 104;
     private static final int SPIDER_COUNT = 3;
 
     private final Kind kind;
     private final ItemStackHandler items;
-    private final LazyOptional<IItemHandler> itemCapability;
+    private LazyOptional<IItemHandler> itemCapability;
     private String customName;
     private int lockPins;
     private boolean locked;
@@ -81,7 +85,11 @@ public class StorageCrateBlockEntity extends BlockEntity
                 setChanged();
             }
         };
-        this.itemCapability = LazyOptional.of(() -> new IItemHandler() {
+        this.itemCapability = createItemCapability();
+    }
+
+    private LazyOptional<IItemHandler> createItemCapability() {
+        return com.hbm.ntm.util.MachineItemCapability.create(() -> new IItemHandler() {
             @Override
             public int getSlots() {
                 return items.getSlots();
@@ -122,6 +130,12 @@ public class StorageCrateBlockEntity extends BlockEntity
                 return !isRemoved() && items.isItemValid(slot, stack);
             }
         });
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        itemCapability = createItemCapability();
     }
 
     public Kind kind() {
@@ -534,8 +548,7 @@ public class StorageCrateBlockEntity extends BlockEntity
         if (level == null || stack.isEmpty()) {
             return ItemStack.EMPTY;
         }
-        return level.getRecipeManager()
-                .getRecipeFor(RecipeType.SMELTING, new SimpleContainer(stack), level)
+        return StackRecipeCache.smelting(level, stack)
                 .map(recipe -> recipe.getResultItem(level.registryAccess()).copy())
                 .orElse(ItemStack.EMPTY);
     }
@@ -545,7 +558,6 @@ public class StorageCrateBlockEntity extends BlockEntity
             return false;
         }
         if (stack.is(ModItems.legacyItem("billet_polonium").get())
-                || stack.is(ModItems.CRUCIBLE.get()) && stack.getDamageValue() > 0
                 || !getSmeltingResult(stack).isEmpty()) {
             return true;
         }
@@ -553,11 +565,7 @@ public class StorageCrateBlockEntity extends BlockEntity
     }
 
     private List<TungstenCrateRecipe> tungstenRecipes() {
-        return level == null ? List.of() : level.getRecipeManager()
-                .getAllRecipesFor(ModRecipes.TUNGSTEN_CRATE.type().get()).stream()
-                .sorted(java.util.Comparator.comparingInt(TungstenCrateRecipe::sourceOrder)
-                        .thenComparing(recipe -> recipe.getId().toString()))
-                .toList();
+        return level == null ? List.of() : ORDERED_TUNGSTEN_CRATE.get(level.getRecipeManager());
     }
 
     private boolean tryPick(Player player, ItemStack held) {

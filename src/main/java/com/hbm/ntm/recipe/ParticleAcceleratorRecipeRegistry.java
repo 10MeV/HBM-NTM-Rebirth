@@ -14,6 +14,9 @@ public final class ParticleAcceleratorRecipeRegistry {
             .comparingInt(ParticleAcceleratorRecipe::sourceOrder)
             .thenComparing(recipe -> recipe.getId().toString());
 
+    private static final RecipeSnapshot<List<ParticleAcceleratorRecipe>> ORDERED_PARTICLE_ACCELERATOR = RecipeSnapshot.ordered(
+            () -> ModRecipes.PARTICLE_ACCELERATOR.type().get(), RECIPE_ORDER);
+
     private ParticleAcceleratorRecipeRegistry() {
     }
 
@@ -28,8 +31,7 @@ public final class ParticleAcceleratorRecipeRegistry {
     public static List<Recipe> recipes(@Nullable RecipeManager recipeManager) {
         var manager = currentManager(recipeManager);
         if (manager == null) return List.of();
-        return manager.getAllRecipesFor(ModRecipes.PARTICLE_ACCELERATOR.type().get()).stream()
-                .sorted(RECIPE_ORDER)
+        return ORDERED_PARTICLE_ACCELERATOR.get(manager).stream()
                 .map(Recipe::fromDatapack)
                 .toList();
     }
@@ -47,8 +49,7 @@ public final class ParticleAcceleratorRecipeRegistry {
         if (manager == null) return null;
         // Test ingredients in priority order so an early hit skips the remaining predicates.
         // Read the live manager on every lookup and copy only the winner.
-        return manager.getAllRecipesFor(ModRecipes.PARTICLE_ACCELERATOR.type().get()).stream()
-                .sorted(RECIPE_ORDER)
+        return ORDERED_PARTICLE_ACCELERATOR.get(manager).stream()
                 .filter(recipe -> recipe.matches(input1, input2))
                 .findFirst()
                 .map(Recipe::fromDatapack)

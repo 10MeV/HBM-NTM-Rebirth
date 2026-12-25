@@ -15,6 +15,7 @@ import com.hbm.ntm.fusion.FusionPowerReceiver;
 import com.hbm.ntm.menu.FusionBreederMenu;
 import com.hbm.ntm.recipe.FusionFluidBreederRecipe;
 import com.hbm.ntm.recipe.ModRecipes;
+import com.hbm.ntm.recipe.RecipeSnapshot;
 import com.hbm.ntm.recipe.OutgasserRecipe;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.registry.ModItems;
@@ -85,7 +86,7 @@ public class FusionBreederBlockEntity extends HbmFluidNetworkBlockEntity
             };
         }
     };
-    private final LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> new AccessibleItemHandler());
+    private LazyOptional<IItemHandler> itemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new AccessibleItemHandler());
     private PlasmaNode plasmaNode;
     private Direction cachedPortFacing;
     private List<FluidPort> fluidPorts;
@@ -319,6 +320,12 @@ public class FusionBreederBlockEntity extends HbmFluidNetworkBlockEntity
     }
 
     @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        itemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new AccessibleItemHandler());
+    }
+
+    @Override
     public void invalidateCaps() {
         super.invalidateCaps();
         itemHandler.invalidate();
@@ -464,20 +471,13 @@ public class FusionBreederBlockEntity extends HbmFluidNetworkBlockEntity
         return false;
     }
 
-    private List<OutgasserRecipe> sortedOutgasserRecipes() {
-        return inSourceOrder(level.getRecipeManager().getAllRecipesFor(ModRecipes.OUTGASSER.type().get()), SOLID_ORDER);
-    }
+    private static final RecipeSnapshot<List<OutgasserRecipe>> SOLIDS =
+            RecipeSnapshot.ordered(() -> ModRecipes.OUTGASSER.type().get(), SOLID_ORDER);
+    private static final RecipeSnapshot<List<FusionFluidBreederRecipe>> LIQUIDS =
+            RecipeSnapshot.ordered(() -> ModRecipes.FUSION_FLUID_BREEDER.type().get(), LIQUID_ORDER);
 
-    // Use a fresh snapshot for reloads. Keep early matches cheap and only copy when sorting is necessary.
-    private static <T> List<T> inSourceOrder(List<T> recipes, Comparator<T> order) {
-        for (int i = 1; i < recipes.size(); i++) {
-            if (order.compare(recipes.get(i - 1), recipes.get(i)) > 0) {
-                List<T> sorted = new ArrayList<>(recipes);
-                sorted.sort(order);
-                return sorted;
-            }
-        }
-        return recipes;
+    private List<OutgasserRecipe> sortedOutgasserRecipes() {
+        return SOLIDS.get(level.getRecipeManager());
     }
 
     private boolean canProcessSpecialMeteoriteSword() {
@@ -523,8 +523,7 @@ public class FusionBreederBlockEntity extends HbmFluidNetworkBlockEntity
         if (level == null || inputTank.isEmpty()) {
             return null;
         }
-        var recipes = level.getRecipeManager().getAllRecipesFor(ModRecipes.FUSION_FLUID_BREEDER.type().get());
-        for (FusionFluidBreederRecipe recipe : inSourceOrder(recipes, LIQUID_ORDER)) {
+        for (FusionFluidBreederRecipe recipe : LIQUIDS.get(level.getRecipeManager())) {
             if (recipe.matches(inputTank.getTankType(), inputTank.getFill()) && canFitOutputFluid(recipe.output())) {
                 return recipe;
             }

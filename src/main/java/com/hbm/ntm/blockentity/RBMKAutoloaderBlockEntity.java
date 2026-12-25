@@ -76,7 +76,7 @@ public class RBMKAutoloaderBlockEntity extends BlockEntity implements MenuProvid
     };
     private final IItemHandler menuItems = new LayoutGuardedMenuItems();
     private final IItemHandler automationItems = new AutomationItems();
-    private final LazyOptional<IItemHandler> automationItemHandler = LazyOptional.of(() -> automationItems);
+    private LazyOptional<IItemHandler> automationItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> automationItems);
     private double piston;
     private double renderPiston;
     private double lastPiston;
@@ -464,6 +464,12 @@ public class RBMKAutoloaderBlockEntity extends BlockEntity implements MenuProvid
     @Override
     public ClientboundBlockEntityDataPacket getUpdatePacket() {
         return ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        automationItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> automationItems);
     }
 
     @Override

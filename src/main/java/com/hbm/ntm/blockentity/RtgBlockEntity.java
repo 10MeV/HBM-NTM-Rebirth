@@ -54,8 +54,8 @@ public class RtgBlockEntity extends HbmEnergyBlockEntity implements com.hbm.ntm.
             return isItemValid(slot, stack) ? super.insertItem(slot, stack, simulate) : stack;
         }
     };
-    private final LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> items);
-    private final LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> new AccessibleItemHandler(items));
+    private LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> items);
+    private LazyOptional<IItemHandler> itemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new AccessibleItemHandler(items));
     private int heat;
     private String customName;
 
@@ -134,6 +134,13 @@ public class RtgBlockEntity extends HbmEnergyBlockEntity implements com.hbm.ntm.
             return (side == null ? internalItemHandler : itemHandler).cast();
         }
         return super.getCapability(capability, side);
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        internalItemHandler = LazyOptional.of(() -> items);
+        itemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new AccessibleItemHandler(items));
     }
 
     @Override

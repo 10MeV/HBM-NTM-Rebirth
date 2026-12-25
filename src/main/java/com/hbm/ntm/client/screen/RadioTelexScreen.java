@@ -65,6 +65,7 @@ public class RadioTelexScreen extends AbstractContainerScreen<RadioTelexMenu> {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        RadioTooltips.beginFrame(this);
         renderBackground(graphics);
         super.render(graphics, mouseX, mouseY, partialTick);
         renderTelexTooltip(graphics, mouseX, mouseY);
@@ -230,7 +231,19 @@ public class RadioTelexScreen extends AbstractContainerScreen<RadioTelexMenu> {
     }
 
     private void renderTelexTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
-        if (hovering(mouseX, mouseY, 7, 85)) {
+        if (txFrequency.isMouseOver(mouseX, mouseY)) {
+            RadioTooltips.show(graphics, font, mouseX, mouseY, RadioTooltips.text("channel.send", 10),
+                    Component.literal(txFrequency.getValue()), RadioTooltips.text("save.required"));
+        } else if (rxFrequency.isMouseOver(mouseX, mouseY)) {
+            RadioTooltips.show(graphics, font, mouseX, mouseY, RadioTooltips.text("channel.receive", 10),
+                    Component.literal(rxFrequency.getValue()), RadioTooltips.text("save.required"));
+        } else if (LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, 7, 7, 242, 74)) {
+            RadioTooltips.show(graphics, font, mouseX, mouseY, RadioTooltips.text("telex.editor"));
+        } else if (LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, 7, 141, 242, 74)) {
+            RadioTooltips.show(graphics, font, mouseX, mouseY, RadioTooltips.text("telex.received"));
+        } else if (LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, 199, 85, 48, 18)) {
+            RadioTooltips.show(graphics, font, mouseX, mouseY, RadioTooltips.text("telex.waveform"));
+        } else if (hovering(mouseX, mouseY, 7, 85)) {
             tooltip(graphics, mouseX, mouseY, ChatFormatting.GOLD + net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.90c80fb50515").getString(), net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.eb92295b0c3c").getString());
         } else if (hovering(mouseX, mouseY, 27, 85)) {
             tooltip(graphics, mouseX, mouseY, ChatFormatting.GOLD + net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.9ac60029d6f8").getString(), net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.61f0c21d813f").getString());
@@ -254,9 +267,9 @@ public class RadioTelexScreen extends AbstractContainerScreen<RadioTelexMenu> {
     }
 
     private void tooltip(GuiGraphics graphics, int mouseX, int mouseY, String... lines) {
-        graphics.renderComponentTooltip(font, List.of(lines).stream()
+        RadioTooltips.show(graphics, font, mouseX, mouseY, List.of(lines).stream()
                 .map(line -> (Component) Component.literal(line))
-                .toList(), mouseX, mouseY);
+                .toArray(Component[]::new));
     }
 
     private boolean hovering(double mouseX, double mouseY, int x, int y) {

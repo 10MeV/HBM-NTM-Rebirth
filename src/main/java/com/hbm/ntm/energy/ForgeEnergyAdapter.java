@@ -6,15 +6,22 @@ public class ForgeEnergyAdapter implements IEnergyStorage {
     private final HbmEnergyHandler handler;
     private final boolean canReceive;
     private final boolean canExtract;
+    private final java.util.function.BooleanSupplier available;
 
     public ForgeEnergyAdapter(HbmEnergyHandler handler) {
         this(handler, true, true);
     }
 
     public ForgeEnergyAdapter(HbmEnergyHandler handler, boolean canReceive, boolean canExtract) {
+        this(handler, canReceive, canExtract, () -> true);
+    }
+
+    public ForgeEnergyAdapter(HbmEnergyHandler handler, boolean canReceive, boolean canExtract,
+            java.util.function.BooleanSupplier available) {
         this.handler = handler;
         this.canReceive = canReceive;
         this.canExtract = canExtract;
+        this.available = java.util.Objects.requireNonNull(available);
     }
 
     @Override
@@ -66,6 +73,7 @@ public class ForgeEnergyAdapter implements IEnergyStorage {
 
     private boolean isLoaded() {
         // Keep cached Forge views behind the same subscriber lifetime gate as MK2.
-        return !(handler instanceof HbmLoadedEnergy loaded) || loaded.isEnergyLoaded();
+        return available.getAsBoolean()
+                && (!(handler instanceof HbmLoadedEnergy loaded) || loaded.isEnergyLoaded());
     }
 }

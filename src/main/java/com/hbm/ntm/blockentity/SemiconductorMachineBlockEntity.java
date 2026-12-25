@@ -66,11 +66,11 @@ public final class SemiconductorMachineBlockEntity extends HbmEnergyNetworkBlock
     private BlockState portState;
     private List<HbmEnergyUtil.EnergyPort> energyPorts = List.of();
     private List<HbmFluidUtil.FluidPort> fluidPorts = List.of();
-    private LazyOptional<IItemHandler> itemCapability = LazyOptional.of(AutomationItems::new);
+    private LazyOptional<IItemHandler> itemCapability = com.hbm.ntm.util.MachineItemCapability.create(AutomationItems::new);
     private final MachineFluidCapability fluidCapability =
             new MachineFluidCapability(this::isEnergyLoaded, this::createFluidAdapter);
-    private LazyOptional<net.minecraftforge.energy.IEnergyStorage> energyCapability = LazyOptional.of(() ->
-            new ForgeEnergyAdapter(this, true, false));
+    private LazyOptional<net.minecraftforge.energy.IEnergyStorage> energyCapability = com.hbm.ntm.util.MachineCapabilityLease.create(live ->
+            new ForgeEnergyAdapter(this, true, false, live));
 
     public SemiconductorMachineBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.SEMICONDUCTOR_MACHINE.get(), pos, state,
@@ -392,9 +392,9 @@ public final class SemiconductorMachineBlockEntity extends HbmEnergyNetworkBlock
     @Override public void reviveCaps() {
         super.reviveCaps();
         capabilitiesAvailable = true;
-        itemCapability = LazyOptional.of(AutomationItems::new);
+        itemCapability = com.hbm.ntm.util.MachineItemCapability.create(AutomationItems::new);
         fluidCapability.revive();
-        energyCapability = LazyOptional.of(() -> new ForgeEnergyAdapter(this, true, false));
+        energyCapability = com.hbm.ntm.util.MachineCapabilityLease.create(live -> new ForgeEnergyAdapter(this, true, false, live));
     }
     @Override public void setRemoved() {
         if (level != null && !level.isClientSide) fluidSubscriptions.detachAllTracked(level, worldPosition, this, this);

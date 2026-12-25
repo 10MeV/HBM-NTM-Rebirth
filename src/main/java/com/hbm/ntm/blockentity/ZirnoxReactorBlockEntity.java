@@ -132,7 +132,7 @@ public class ZirnoxReactorBlockEntity extends HbmFluidNetworkBlockEntity
             return isItemValid(slot, stack) ? super.insertItem(slot, stack, simulate) : stack;
         }
     };
-    private final LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> new AccessibleItemHandler());
+    private LazyOptional<IItemHandler> itemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new AccessibleItemHandler());
 
     private int heat;
     private int pressure;
@@ -525,6 +525,12 @@ public class ZirnoxReactorBlockEntity extends HbmFluidNetworkBlockEntity
         CompatEnergyControl.putTankAmountInfo(data, CompatEnergyControl.S_ZIRNOX_WATER, waterTank);
         CompatEnergyControl.putTankAmountInfo(data, CompatEnergyControl.S_ZIRNOX_STEAM, steamTank);
         CompatEnergyControl.putTankAmountInfo(data, CompatEnergyControl.S_ZIRNOX_CO2, carbonDioxideTank);
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        itemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new AccessibleItemHandler());
     }
 
     @Override

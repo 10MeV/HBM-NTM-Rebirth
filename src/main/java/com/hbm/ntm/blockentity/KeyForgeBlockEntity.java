@@ -41,11 +41,11 @@ public class KeyForgeBlockEntity extends BlockEntity implements MenuProvider {
             setChanged();
         }
     };
-    private final LazyOptional<IItemHandler> menuItems = LazyOptional.of(() -> items);
+    private LazyOptional<IItemHandler> menuItems = LazyOptional.of(() -> items);
     // The source key is an input/template, never an automation output.
     private final LazyOptional<IItemHandler> topItems = LazyOptional.empty();
-    private final LazyOptional<IItemHandler> bottomItems = LazyOptional.of(() -> new ExtractionOnlySideHandler(SLOT_TARGET));
-    private final LazyOptional<IItemHandler> sideItems = LazyOptional.of(() -> new ExtractionOnlySideHandler(SLOT_RANDOMIZE));
+    private LazyOptional<IItemHandler> bottomItems = com.hbm.ntm.util.MachineItemCapability.create(() -> new ExtractionOnlySideHandler(SLOT_TARGET));
+    private LazyOptional<IItemHandler> sideItems = com.hbm.ntm.util.MachineItemCapability.create(() -> new ExtractionOnlySideHandler(SLOT_RANDOMIZE));
 
     public KeyForgeBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.KEY_FORGE.get(), pos, state);
@@ -143,6 +143,14 @@ public class KeyForgeBlockEntity extends BlockEntity implements MenuProvider {
         if (tag != null && !tag.isEmpty()) {
             load(tag);
         }
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        menuItems = LazyOptional.of(() -> items);
+        bottomItems = com.hbm.ntm.util.MachineItemCapability.create(() -> new ExtractionOnlySideHandler(SLOT_TARGET));
+        sideItems = com.hbm.ntm.util.MachineItemCapability.create(() -> new ExtractionOnlySideHandler(SLOT_RANDOMIZE));
     }
 
     @Override

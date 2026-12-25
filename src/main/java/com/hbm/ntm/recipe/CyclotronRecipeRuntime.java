@@ -78,9 +78,7 @@ public final class CyclotronRecipeRuntime {
 
     private static List<CyclotronRecipe> recipes(@Nullable RecipeManager recipeManager) {
         if (recipeManager != null) {
-            return recipeManager.getAllRecipesFor(ModRecipes.CYCLOTRON.type().get()).stream()
-                    .sorted(RECIPE_ORDER)
-                    .toList();
+            return ORDERED_CYCLOTRON.get(recipeManager);
         }
         return FALLBACK_ENTRIES.stream()
                 .map(Entry::recipe)
@@ -233,6 +231,9 @@ public final class CyclotronRecipeRuntime {
             antimatterMb = Math.max(0, antimatterMb);
         }
     }
+
+    private static final RecipeSnapshot<List<CyclotronRecipe>> ORDERED_CYCLOTRON = RecipeSnapshot.ordered(
+            () -> ModRecipes.CYCLOTRON.type().get(), RECIPE_ORDER);
 
     private CyclotronRecipeRuntime() {
     }

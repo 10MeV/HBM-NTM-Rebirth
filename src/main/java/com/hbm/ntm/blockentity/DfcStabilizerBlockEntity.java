@@ -55,7 +55,7 @@ public class DfcStabilizerBlockEntity extends HbmEnergyBlockEntity
             return stack.getItem() instanceof AmsLensItem;
         }
     };
-    private final LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> items);
+    private LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> items);
     private int watts = 1;
     private int beam;
 
@@ -222,6 +222,12 @@ public class DfcStabilizerBlockEntity extends HbmEnergyBlockEntity
             load(tag);
             beam = tag.getInt("beam");
         }
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        itemHandler = LazyOptional.of(() -> items);
     }
 
     @Override

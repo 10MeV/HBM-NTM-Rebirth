@@ -3,11 +3,9 @@ package com.hbm.ntm.blockentity;
 import com.hbm.ntm.drone.DroneLinkable;
 import com.hbm.ntm.entity.item.DeliveryDroneEntity;
 import com.hbm.ntm.fluid.FluidType;
-import com.hbm.ntm.fluid.HbmFluidPortLayouts;
 import com.hbm.ntm.fluid.HbmFluidSideMode;
 import com.hbm.ntm.fluid.HbmFluidTank;
 import com.hbm.ntm.fluid.HbmFluidForgeMappings;
-import com.hbm.ntm.fluid.HbmFluidUtil.FluidPort;
 import com.hbm.ntm.fluid.HbmFluids;
 import com.hbm.ntm.fluid.HbmStandardFluidTransceiver;
 import com.hbm.ntm.menu.DroneCrateMenu;
@@ -18,6 +16,7 @@ import com.hbm.ntm.util.HbmItemStackUtil;
 import com.hbm.ntm.network.HbmLegacyButtonReceiver;
 import com.hbm.ntm.particle.ParticleUtil;
 import java.util.List;
+import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
@@ -49,11 +48,12 @@ public class DroneCrateBlockEntity extends HbmFluidNetworkBlockEntity
     public static final int CONTROL_TOGGLE_TYPE = 0;
     public static final int CONTROL_TOGGLE_MODE = 1;
     private static final String TAG_ITEMS = "items";
-    private static final List<FluidPort> FLUID_PORTS = HbmFluidPortLayouts.allAdjacent();
+    private static final Set<Direction> PORT_FACES = Set.of(Direction.values());
 
     private final HbmFluidTank tank;
     /** Legacy crate transfers changed its array in one operation, then marked the tile once. */
     private boolean batchingInventoryChange;
+    private boolean unloaded;
     private final ItemStackHandler items = new ItemStackHandler(19) {
         @Override protected void onContentsChanged(int slot) {
             if (!batchingInventoryChange) {
@@ -62,7 +62,7 @@ public class DroneCrateBlockEntity extends HbmFluidNetworkBlockEntity
         }
     };
     /** Legacy sided inventory exposed cargo slots 0-17 only; slot 18 is GUI-only fluid identification. */
-    private final LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> new CargoItemHandler(items));
+    private LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> new CargoItemHandler(items));
     private BlockPos nextTarget;
     private boolean sendingMode;
     private boolean itemType = true;
@@ -77,24 +77,14 @@ public class DroneCrateBlockEntity extends HbmFluidNetworkBlockEntity
     }
 
     public static void tick(Level level, DroneCrateBlockEntity crate) {
-        if (level.isClientSide) return;
-        if (crate.setFluidTankTypeFromIdentifierSlot(crate.items, FLUID_IDENTIFIER_SLOT, crate.tank)
-                && !crate.itemType) {
+        if (level.isClientSide || !crate.isLoaded()) return;
+        // TileEntityDroneCrate updates its native ports before reading the identifier and docking.
+        HbmFluidNetworkBlockEntity.serverTick(level, crate.worldPosition, crate.getBlockState(), crate);
+        if (crate.setFluidTankTypeFromIdentifierSlot(crate.items, FLUID_IDENTIFIER_SLOT, crate.tank)) {
+            crate.removeFluidNode();
+            crate.markTankTypesDirty();
             crate.invalidateFluidHandlers();
             crate.notifyFluidNeighbors();
-        }
-        // TileEntityDroneCrate deliberately is not a normal Fluid MK2 node
-        // host.  The 1.7.10 update only touches its six adjacent endpoints on
-        // the world-time 20-tick pass: provider-mode crates subscribe as a
-        // receiver, while requester-mode crates directly provide from their
-        // tank.  Do not route this through HbmFluidNetworkBlockEntity's
-        // generic dirty/signature refresh, which assumes a local node.
-        if (level.getGameTime() % 20L == 0L && !crate.itemType) {
-            if (crate.sendingMode) {
-                crate.subscribeFluidReceiverToPorts(crate.tank.getTankType(), crate);
-            } else {
-                crate.tryProvideFluidToPorts(crate.tank.getTankType(), crate.tank.getPressure(), crate);
-            }
         }
         if (crate.nextTarget != null) {
             crate.handleDockedDrones();
@@ -194,12 +184,10 @@ public class DroneCrateBlockEntity extends HbmFluidNetworkBlockEntity
     @Override public BlockPos dronePoint() { return worldPosition.above(); }
     @Override public void setNextDroneTarget(BlockPos target) { nextTarget = target; setChangedAndSync(); }
 
-    @Override public List<HbmFluidTank> getReceivingTanks() {
-        return sendingMode && !itemType ? List.of(tank) : List.of();
-    }
-    @Override public List<HbmFluidTank> getSendingTanks() {
-        return !sendingMode && !itemType ? List.of(tank) : List.of();
-    }
+    // Both native tank lists refer to the same tank. Only the current role is registered.
+    @Override public List<HbmFluidTank> getReceivingTanks() { return getAllTanks(); }
+    @Override public List<HbmFluidTank> getSendingTanks() { return getAllTanks(); }
+
     @Override public long transferFluid(FluidType type, int pressure, long amount) {
         long remainder = HbmStandardFluidTransceiver.super.transferFluid(type, pressure, amount);
         if (remainder != amount) setChangedAndSync();
@@ -209,16 +197,49 @@ public class DroneCrateBlockEntity extends HbmFluidNetworkBlockEntity
         HbmStandardFluidTransceiver.super.useUpFluid(type, pressure, amount);
         if (amount > 0) setChangedAndSync();
     }
+
+    @Override protected Set<Direction> getFluidConnections(FluidType type) {
+        return PORT_FACES;
+    }
+
     @Override protected boolean shouldSubscribeAsFluidReceiver(FluidType type) {
-        return sendingMode && !itemType && type == tank.getTankType();
+        return sendingMode && type == tank.getTankType();
     }
+
     @Override protected boolean shouldSubscribeAsFluidProvider(FluidType type) {
-        return !sendingMode && !itemType && tank.getFill() > 0 && type == tank.getTankType();
+        return !sendingMode && type == tank.getTankType();
     }
-    @Override protected Iterable<FluidPort> getFluidPorts() { return FLUID_PORTS; }
-    @Override protected boolean shouldCreateFluidNode() { return false; }
-    @Override protected List<HbmFluidTank> getInputTanks(@Nullable Direction side) { return getReceivingTanks(); }
-    @Override protected List<HbmFluidTank> getOutputTanks(@Nullable Direction side) { return getSendingTanks(); }
+
+    @Override protected boolean shouldRefreshFluidNetworkSubscriptionsNow() {
+        // Join a rebuilt network immediately. Stable networks use the shared staggered lease.
+        var network = getFluidNet(tank.getTankType());
+        return network != null && network.isValid()
+                && !(sendingMode ? network.isSubscribed(this) : network.isProvider(this))
+                || super.shouldRefreshFluidNetworkSubscriptionsNow();
+    }
+
+    @Override public boolean isLoaded() {
+        return !unloaded && !isRemoved() && level != null;
+    }
+
+    @Override public void onChunkUnloaded() {
+        unloaded = true;
+        removeFluidNode();
+        super.onChunkUnloaded();
+    }
+
+    @Override public void onLoad() {
+        unloaded = false;
+        super.onLoad();
+    }
+
+    // Keep the external Forge faces narrower than the native TilePort.
+    @Override protected List<HbmFluidTank> getInputTanks(@Nullable Direction side) {
+        return getFluidSideMode(side).canFill() ? getAllTanks() : List.of();
+    }
+    @Override protected List<HbmFluidTank> getOutputTanks(@Nullable Direction side) {
+        return getFluidSideMode(side).canDrain() ? getAllTanks() : List.of();
+    }
     @Override protected HbmFluidSideMode getFluidSideMode(@Nullable Direction side) {
         if (itemType || tank.getTankType() == HbmFluids.NONE) return HbmFluidSideMode.NONE;
         // A crate loading a drone receives fluid from the network on all six sides.
@@ -232,14 +253,20 @@ public class DroneCrateBlockEntity extends HbmFluidNetworkBlockEntity
 
     @Override public void handleLegacyButton(ServerPlayer player, int value, int id) {
         HbmFluidSideMode previous = getFluidSideMode(null);
-        if (id == CONTROL_TOGGLE_TYPE) itemType = !itemType;
-        else if (id == CONTROL_TOGGLE_MODE) sendingMode = !sendingMode;
-        else return;
+        if (id == CONTROL_TOGGLE_TYPE) {
+            itemType = !itemType;
+        } else if (id == CONTROL_TOGGLE_MODE) {
+            sendingMode = !sendingMode;
+            removeFluidNode();
+            markTankTypesDirty();
+        } else {
+            return;
+        }
         if (previous != getFluidSideMode(null)) {
             invalidateFluidHandlers();
             notifyFluidNeighbors();
         }
-        markTankTypesDirty(); setChangedAndSync();
+        setChangedAndSync();
     }
     @Override public Component getDisplayName() { return Component.translatable("container.droneCrate"); }
     @Override public @Nullable AbstractContainerMenu createMenu(int id, Inventory inventory, Player player) {
@@ -288,6 +315,13 @@ public class DroneCrateBlockEntity extends HbmFluidNetworkBlockEntity
         if (previous != getFluidSideMode(null)) invalidateFluidHandlers();
     }
     @Override public CompoundTag getUpdateTag() { return getClientSyncTag(); }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        itemHandler = LazyOptional.of(() -> new CargoItemHandler(items));
+    }
+
     @Override public void invalidateCaps() { super.invalidateCaps(); itemHandler.invalidate(); }
     @Override public @NotNull <T> LazyOptional<T> getCapability(@NotNull Capability<T> capability, @Nullable Direction side) {
         if (capability == ForgeCapabilities.ITEM_HANDLER) return itemHandler.cast();
@@ -299,14 +333,17 @@ public class DroneCrateBlockEntity extends HbmFluidNetworkBlockEntity
                 net.minecraft.sounds.SoundSource.BLOCKS, 0.5F, 0.75F);
     }
     private final class CargoItemHandler implements IItemHandler {
+        // Capture this capability's lifetime. A revived host publishes a new view.
+        private final LazyOptional<IItemHandler> lifetime = itemHandler;
+
         private final ItemStackHandler delegate;
         private CargoItemHandler(ItemStackHandler delegate) { this.delegate = delegate; }
         @Override public int getSlots() { return ITEM_SLOTS; }
         @Override public @NotNull ItemStack getStackInSlot(int slot) { return valid(slot) ? delegate.getStackInSlot(slot) : ItemStack.EMPTY; }
-        @Override public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) { return isLoaded() && valid(slot) ? delegate.insertItem(slot, stack, simulate) : stack; }
-        @Override public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) { return isLoaded() && valid(slot) ? delegate.extractItem(slot, amount, simulate) : ItemStack.EMPTY; }
+        @Override public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) { return valid(slot) ? delegate.insertItem(slot, stack, simulate) : stack; }
+        @Override public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) { return valid(slot) ? delegate.extractItem(slot, amount, simulate) : ItemStack.EMPTY; }
         @Override public int getSlotLimit(int slot) { return valid(slot) ? delegate.getSlotLimit(slot) : 0; }
-        @Override public boolean isItemValid(int slot, @NotNull ItemStack stack) { return isLoaded() && valid(slot) && delegate.isItemValid(slot, stack); }
-        private boolean valid(int slot) { return slot >= 0 && slot < ITEM_SLOTS; }
+        @Override public boolean isItemValid(int slot, @NotNull ItemStack stack) { return valid(slot) && delegate.isItemValid(slot, stack); }
+        private boolean valid(int slot) { return lifetime.isPresent() && isLoaded() && slot >= 0 && slot < ITEM_SLOTS; }
     }
 }

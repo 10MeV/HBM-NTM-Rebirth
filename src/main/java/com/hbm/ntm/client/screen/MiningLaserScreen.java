@@ -3,7 +3,6 @@ package com.hbm.ntm.client.screen;
 import com.hbm.ntm.HbmNtm;
 import com.hbm.ntm.menu.MiningLaserMenu;
 import com.hbm.ntm.network.ModMessages;
-import java.util.ArrayList;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
@@ -59,8 +58,7 @@ public class MiningLaserScreen extends AbstractContainerScreen<MiningLaserMenu> 
             LegacyGuiElements.renderFluidTooltip(graphics, font, menu.getOilTank(),
                     menu.oilTooltip(false), mouseX, mouseY);
         } else if (isLegacyHovering(87, 31, 8, 8, mouseX, mouseY)) {
-            var lines = new ArrayList<>(LegacyGuiElements.getUpgradeInfo(menu));
-            menu.appendLaserUpgradeInfo(lines);
+            var lines = LegacyGuiElements.getUpgradeInfo(menu);
             LegacyGuiElements.renderCustomInfoTooltip(graphics, font, mouseX, mouseY,
                     leftPos + 87, topPos + 31, 8, 8, leftPos + 141, topPos + 55, lines);
         }

@@ -8,6 +8,7 @@ import com.hbm.ntm.api.redstoneoverradio.RORFunctionException;
 import com.hbm.ntm.api.redstoneoverradio.RORInfo;
 import com.hbm.ntm.api.redstoneoverradio.RORInteractive;
 import com.hbm.ntm.api.redstoneoverradio.ROR;
+import com.hbm.ntm.api.redstoneoverradio.RORChinese;
 import com.hbm.ntm.api.redstoneoverradio.RORRemoteBridge;
 import com.hbm.ntm.api.redstoneoverradio.RTTYCounterState;
 import com.hbm.ntm.api.redstoneoverradio.RTTYLogicEvaluator;
@@ -3463,7 +3464,7 @@ public final class ModCommands {
             return 0;
         }
         try {
-            String name = RORInteractive.getCommand(command);
+            String name = RORInteractive.getCommand(RORChinese.command(command));
             String result = ROR.run(interactive, command);
             source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.0c7ffda55702", name, pos.toShortString(), Component.literal(": ").append(rorFunctionResult(result))), true);
             return 1;
@@ -3492,7 +3493,13 @@ public final class ModCommands {
             if (entry == null || !entry.startsWith(prefix)) {
                 continue;
             }
-            String suggestion = commandExamples ? rorCommandExample(entry) : entry;
+            String token = entry.substring(prefix.length());
+            String label = commandExamples ? RORChinese.commandLabel(token) : RORChinese.valueLabel(token);
+            if (!label.equals(token)) {
+                String localized = commandExamples ? rorCommandExample(label.replace("<行号>", "1")) : label;
+                if (!suggestions.contains(localized)) suggestions.add(localized);
+            }
+            String suggestion = commandExamples ? rorCommandExample(token) : token;
             if (!suggestion.isBlank() && !suggestions.contains(suggestion)) {
                 suggestions.add(suggestion);
             }
@@ -3516,7 +3523,9 @@ public final class ModCommands {
 
     private static String rorParameterExample(String parameterInfo) {
         String normalized = parameterInfo.trim().toLowerCase(Locale.ROOT);
-        if (normalized.startsWith("state")) {
+        if (normalized.equals("开/关")) return "开";
+        if (normalized.equals("on/off")) return "on";
+        if (normalized.startsWith("state") || normalized.startsWith("0关")) {
             return "1";
         }
         if (normalized.startsWith("mode")) {

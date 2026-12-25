@@ -1,0 +1,21 @@
+{
+  "name": "Flow Control Pump",
+  "icon": [
+    "hbm:tile.flow_control_pump",
+    1,
+    0
+  ],
+  "trigger": [
+    [
+      "hbm:tile.flow_control_pump"
+    ]
+  ],
+  "title": {
+    "en_us": "Flow Control Pump",
+    "zh_cn": "Flow Control Pump"
+  },
+  "content": {
+    "en_us": "The Flow Control Pump transfers a selected fluid in one direction between separate pipe networks. It occupies three blocks in a line. Use a fluid identifier on any part to choose the fluid, then right-click to set throughput, pressure and priority. Throughput is set by a buffer of 0–10,000 mB; pressure ranges from 0 to 5 PU. Inlet and outlet pipes must carry the selected fluid at the configured pressure.<br><br>Lowering throughput preserves any excess fluid already inside. The inlet pauses while the pump drains that excess. Setting the buffer to zero lets existing fluid leave and prevents new fluid from entering. Changing the selected fluid or pressure clears the previous contents, so empty valuable fluids first.<br><br>Powering the core or either end with redstone stops both filling and draining. To operate it with an [[AUTOCAL|AUTOCAL Automatic Calculator]], place a [[wireless receiver|Redstone-over-Radio Receiver]] on a support beside the pump. Give it a channel and use that channel’s Output node to send 15 to stop or 0 to run. In Polling mode a missing or expired signal becomes 0 and allows the pump to resume; State Change holds the last command.<br><br>The pump has no direct reader or controller actions. To measure flow, put a flow gauge in the relevant pipe network and attach a [[reader|Redstone-over-Radio Reader]] to it. Its deltatick and deltasecond readings describe that network, rather than only this pump. For direct wireless power limits, use the [[Network Separator|Network Separator]].",
+    "zh_cn": "Flow Control Pump 在独立的进出口管网之间单向输送指定流体，结构沿直线占三格。用流体识别器右击任意部分选定流体，再右击打开菜单设置吞吐量、压力和优先级。吞吐量通过 0 至 10,000 mB 的缓冲容量设置，压力范围为 0 至 5 PU。进出口管网需要使用选定的流体和压力。<br><br>调低吞吐量会保留内部的超量流体，入口暂停补充，直到这些流体排出。将容量设为零可以排空已有流体，同时禁止新的流体进入。改变流体类型或压力会清空原内容，处理珍贵流体前请先排空。<br><br>核心或任一端收到红石信号时，进液和出液都会停止。要用 [[AUTOCAL|AUTOCAL Automatic Calculator]] 启停它，在泵旁的支撑方块上安装[[无线接收器|Redstone-over-Radio Receiver]]，设置一个频道，再用该频道的“输出”节点发送 15 停机、发送 0 恢复。“轮询”模式下，频道不存在或信号过期会归零，泵随即可以恢复；“状态变化”模式保持最后一次命令。<br><br>泵本身没有读取器或控制器动作。需要流量读数时，在对应管网上放置流量计管，再安装[[读取器|Redstone-over-Radio Reader]]。deltatick 和 deltasecond 反映所在网络的统计流量，不能单独当作这台泵的吞吐量。需要直接无线调节电力限额时，可使用 [[Network Separator|Network Separator]]。"
+  }
+}

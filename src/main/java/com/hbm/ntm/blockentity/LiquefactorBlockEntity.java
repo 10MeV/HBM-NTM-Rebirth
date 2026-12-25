@@ -19,6 +19,8 @@ import com.hbm.ntm.menu.LiquefactorMenu;
 import com.hbm.ntm.recipe.LegacyMachineUpgradeManager;
 import com.hbm.ntm.recipe.LiquefactionRecipe;
 import com.hbm.ntm.recipe.ModRecipes;
+import com.hbm.ntm.recipe.StackRecipeCache;
+import java.util.Optional;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
 import com.hbm.ntm.util.HbmInventoryUtil;
@@ -52,7 +54,7 @@ import java.util.List;
 import java.util.Map;
 
 public class LiquefactorBlockEntity extends HbmEnergyAndFluidBlockEntity
-        implements com.hbm.ntm.energy.HbmEnergyReceiver, MenuProvider, MachineFluidSender, ProductionMachineHost {
+        implements com.hbm.ntm.energy.HbmEnergyReceiver, MenuProvider, MachineFluidSender, ProductionMachineHost, com.hbm.ntm.api.tile.LegacyUpgradeInfoProvider {
     private static final String TAG_INVENTORY = HbmInventoryMenuHelper.LEGACY_ITEMS_TAG;
     private static final String TAG_MODERN_INVENTORY = "Inventory";
     private static final String TAG_CUSTOM_NAME = "name";
@@ -111,9 +113,8 @@ public class LiquefactorBlockEntity extends HbmEnergyAndFluidBlockEntity
             return super.insertItem(slot, stack, simulate);
         }
     };
-    private final LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> items);
-    private final LazyOptional<IItemHandler> externalItemHandler =
-            LazyOptional.of(() -> new LiquefactorExternalItemHandler(this, items));
+    private LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> items);
+    private LazyOptional<IItemHandler> externalItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new LiquefactorExternalItemHandler(this, items));
 
     private int progress;
     private int usage = USAGE_BASE;
@@ -391,6 +392,13 @@ public class LiquefactorBlockEntity extends HbmEnergyAndFluidBlockEntity
     }
 
     @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        itemHandler = LazyOptional.of(() -> items);
+        externalItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new LiquefactorExternalItemHandler(this, items));
+    }
+
+    @Override
     public void invalidateCaps() {
         super.invalidateCaps();
         itemHandler.invalidate();
@@ -447,6 +455,13 @@ public class LiquefactorBlockEntity extends HbmEnergyAndFluidBlockEntity
         return oldUsage != usage || oldProcessTime != processTime;
     }
 
+    private static final StackRecipeCache<Optional<LiquefactionRecipe>> RECIPES =
+            new StackRecipeCache<>(() -> ModRecipes.LIQUEFACTION.type().get(), (level, stack) -> level.getRecipeManager().getAllRecipesFor(ModRecipes.LIQUEFACTION.type().get()).stream()
+                .filter(recipe -> recipe.input().test(stack, true))
+                .min(Comparator.comparingInt((LiquefactionRecipe recipe) -> recipe.matchPriority(stack))
+                        .thenComparingInt(LiquefactionRecipe::sourceOrder)
+                        .thenComparing(recipe -> recipe.getId().toString())));
+
     private record Batch(int inputCount, HbmFluidStack output) {}
 
     @Nullable
@@ -456,12 +471,7 @@ public class LiquefactorBlockEntity extends HbmEnergyAndFluidBlockEntity
         }
         // matchPriority puts incomplete recipes last. Keep their identity so that a
         // partial food ingredient waits for the batch instead of turning into SALIENT.
-        LiquefactionRecipe selected = level.getRecipeManager().getAllRecipesFor(ModRecipes.LIQUEFACTION.type().get()).stream()
-                .filter(recipe -> recipe.input().test(stack, true))
-                .min(Comparator.comparingInt((LiquefactionRecipe recipe) -> recipe.matchPriority(stack))
-                        .thenComparingInt(LiquefactionRecipe::sourceOrder)
-                        .thenComparing(recipe -> recipe.getId().toString()))
-                .orElse(null);
+        LiquefactionRecipe selected = RECIPES.get(level, stack).orElse(null);
         if (selected != null) {
             return new Batch(selected.input().count(), selected.getOutputFluid());
         }
@@ -523,5 +533,10 @@ public class LiquefactorBlockEntity extends HbmEnergyAndFluidBlockEntity
         int limit = Math.min(items.getSlotLimit(SLOT_INPUT), stack.getMaxStackSize());
         Batch batch = findBatch(level, stack.copyWithCount(limit));
         return batch != null && batch.inputCount() <= limit;
+    }
+
+    @Override
+    public java.util.Map<UpgradeType, Integer> getValidUpgrades() {
+        return VALID_UPGRADES;
     }
 }

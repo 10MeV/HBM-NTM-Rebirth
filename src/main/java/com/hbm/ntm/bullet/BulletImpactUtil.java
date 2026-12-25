@@ -628,11 +628,9 @@ public final class BulletImpactUtil {
 
     private static boolean applyEntityExtinguish(Entity target) {
         boolean changed = target.getRemainingFireTicks() > 0;
+        // XFactoryTool's three entity callbacks only call Entity.extinguish().
+        // Temperature counters and the phosphorus potion are separate effects.
         target.clearFire();
-        if (target instanceof LivingEntity living) {
-            changed |= HbmLivingProperties.hasTemperatureEffects(living);
-            HbmLivingProperties.clearTemperatureEffects(living);
-        }
         return changed;
     }
 

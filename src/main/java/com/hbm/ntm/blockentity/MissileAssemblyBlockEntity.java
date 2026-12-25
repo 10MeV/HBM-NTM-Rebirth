@@ -88,9 +88,8 @@ public class MissileAssemblyBlockEntity extends BlockEntity implements MenuProvi
             return isItemValid(slot, stack) ? super.insertItem(slot, stack, simulate) : stack;
         }
     };
-    private final LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> items);
-    private final LazyOptional<IItemHandler> externalItemHandler =
-            LazyOptional.of(() -> new MissileAssemblyExternalItemHandler(items));
+    private LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> items);
+    private LazyOptional<IItemHandler> externalItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new MissileAssemblyExternalItemHandler(items));
 
     public MissileAssemblyBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.MISSILE_ASSEMBLY.get(), pos, state);
@@ -399,6 +398,13 @@ public class MissileAssemblyBlockEntity extends BlockEntity implements MenuProvi
         if (packet.getTag() != null) {
             handleClientSyncTag(packet.getTag());
         }
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        internalItemHandler = LazyOptional.of(() -> items);
+        externalItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new MissileAssemblyExternalItemHandler(items));
     }
 
     @Override

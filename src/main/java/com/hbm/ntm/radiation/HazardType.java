@@ -9,5 +9,6 @@ public enum HazardType {
     COAL,
     HYDROACTIVE,
     EXPLOSIVE,
-    CLEANROOM_SENSITIVE
+    CLEANROOM_SENSITIVE,
+    ANTIMATTER_DROP
 }

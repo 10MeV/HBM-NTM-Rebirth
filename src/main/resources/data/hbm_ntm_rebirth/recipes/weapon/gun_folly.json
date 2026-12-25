@@ -6,7 +6,7 @@
       "tag": "forge:ingots/bscco"
     },
     "E": {
-      "tag": "forge:ingots/electronium"
+      "item": "hbm_ntm_rebirth:electron_degenerate_matter"
     },
     "F": {
       "item": "hbm_ntm_rebirth:gun_fatman"

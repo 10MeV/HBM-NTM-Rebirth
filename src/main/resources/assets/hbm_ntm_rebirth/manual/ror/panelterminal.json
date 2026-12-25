@@ -1,0 +1,21 @@
+{
+  "name": "Redstone-over-Radio Terminal",
+  "icon": [
+    "hbm:tile.rbmk_terminal",
+    1,
+    0
+  ],
+  "trigger": [
+    [
+      "hbm:tile.rbmk_terminal"
+    ]
+  ],
+  "title": {
+    "en_us": "Redstone-over-Radio Terminal",
+    "zh_cn": "无线红石信号发信终端"
+  },
+  "content": {
+    "en_us": "The terminal lets you send [[redstone over radio|Redstone over Radio]] signals by hand. You can use it in place of a reader to test an [[AUTOCAL|AUTOCAL Automatic Calculator]] diagram without waiting for a battery to charge or run down.<br><br>For example, write and start the sample diagram and make sure nothing else is transmitting on level. Right-click the terminal and type the following commands, pressing Enter after each line.<br>chan level<br>start 500<br><br>The reading is exactly 500, so the signal on out is 0. Enter start 501 and the green + branch will send 15 on out. Enter stop to end the transmission. The Read node in the example will return 0 when the signal expires.<br><br>Use chan to select a channel. The command send 15 sends 15 once, while start 15 sends it every tick. Each terminal can repeat one message at a time. A new start replaces the previous message. The clear command erases the command history. Repeated transmission continues until you enter stop.<br><br>See also the [[keypad|Redstone-over-Radio Keypad]] and [[lever|Redstone-over-Radio Lever]].",
+    "zh_cn": "发信终端可以用来手动发送[[无线红石信号|Redstone over Radio]]。要试验 [[AUTOCAL|AUTOCAL Automatic Calculator]] 的判断条件，可以暂时用终端代替读取器，这样就不必等到蓄电池充满或耗尽。<br><br>例如，写入并启动示例流程图，确保没有其他设备向 level 发送信号。右击终端，依次输入下列命令，每输入一行按一次回车。<br>chan level<br>start 500<br><br>此时读数恰好为 500，out 频道上的信号为 0。输入 start 501 后，绿色加号所接的分支就会向 out 发送 15。输入 stop 停止发送，示例中的“读取”节点会在信号过期后读到 0。<br><br>chan 用来选择频道。send 15 只发送一次 15，start 15 则每刻发送一次。每台终端只能连续发送一条消息，新的 start 会替换原来的消息。clear 可以清空命令记录，连续发送仍会继续，直到输入 stop。<br><br>另见[[按钮面板|Redstone-over-Radio Keypad]]和[[拉杆|Redstone-over-Radio Lever]]。"
+  }
+}

@@ -119,7 +119,7 @@ public class TurretSentryBlockEntity extends TurretBlockEntityBase {
         if (config == null || !hasAmmo(config)) {
             return;
         }
-        spawnBullet(config, 5.0F);
+        spawnBullet(config, com.hbm.ntm.bullet.SednaDamageScaling.turretBaseDamage("turret_sentry"));
         scheduleCasing(config);
         consumeAmmo(config);
         playTurretSound("hbm:turret.sentry_fire", 2.0F, 1.0F);

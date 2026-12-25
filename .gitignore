@@ -101,6 +101,10 @@ __pycache__/
 /tools/legacy-autogen-texture-sources.json
 /tools/materialize-legacy-autogen-textures.py
 /tools/materialize-x5896-nuggets.py
+# Local asset preparation and source-scene audit scripts (not build inputs).
+/tools/export_black_hole_compressor.py
+/tools/prepare_autocal_gui.py
+/tools/verification/verify_black_hole_compressor.py
 
 # Local/generated audit tooling and output
 /outputs/
@@ -112,6 +116,7 @@ node_modules/
 # Reviewed material data is a required datagen input, not generated audit output.
 !/scripts/build_common_material_tag_catalog.py
 !/scripts/normalize_common_recipe_tags.py
+!/scripts/sync_anvil_machine_recipes.py
 !/scripts/data/
 /scripts/data/*
 !/scripts/data/common_recipe_material_tags.json

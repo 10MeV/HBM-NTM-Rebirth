@@ -113,8 +113,8 @@ public class OreSlopperBlockEntity extends HbmEnergyAndFluidBlockEntity
             return isItemValid(slot, stack) ? super.insertItem(slot, stack, simulate) : stack;
         }
     };
-    private final LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> items);
-    private final LazyOptional<IItemHandler> externalItemHandler = LazyOptional.of(() -> new AccessibleItemHandler());
+    private LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> items);
+    private LazyOptional<IItemHandler> externalItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new AccessibleItemHandler());
 
     private float progress;
     private long consumption = BASE_CONSUMPTION;
@@ -545,11 +545,13 @@ public class OreSlopperBlockEntity extends HbmEnergyAndFluidBlockEntity
 
     @Override
     public boolean canProvideInfo(UpgradeType type, int level, boolean extendedInfo) {
-        return type == UpgradeType.SPEED || type == UpgradeType.EFFECT;
+        Integer max = getValidUpgrades().get(type);
+        return max != null && level >= 0 && level <= max;
     }
 
     @Override
     public void provideInfo(UpgradeType type, int level, List<Component> info, boolean extendedInfo) {
+        if (!canProvideInfo(type, level, extendedInfo)) return;
         info.add(Component.literal(">>> ")
                 .append(Component.translatable(getBlockState().getBlock().getDescriptionId()))
                 .append(" <<<")
@@ -676,6 +678,13 @@ public class OreSlopperBlockEntity extends HbmEnergyAndFluidBlockEntity
     @Override
     public ClientboundBlockEntityDataPacket getUpdatePacket() {
         return ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        internalItemHandler = LazyOptional.of(() -> items);
+        externalItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new AccessibleItemHandler());
     }
 
     @Override

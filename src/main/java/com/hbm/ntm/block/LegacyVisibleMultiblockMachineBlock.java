@@ -47,11 +47,8 @@ public class LegacyVisibleMultiblockMachineBlock extends LegacyXrMultiblockBlock
         BlockState state = super.getMultiblockDummyState(coreState, offset);
         if (!hasCollisionProfile || !(state.getBlock() instanceof DummyBlock)
                 || !state.hasProperty(DummyBlock.LEGACY_COLLISION_PROFILE)) return state;
-        int part = definition.layout(coreState).offsets().indexOf(offset);
-        if (part < 0 || part > 31) return state;
-        return state.setValue(DummyBlock.LEGACY_COLLISION_PROFILE,
-                        collisionProfiles[coreState.getValue(HorizontalMachineBlock.FACING).get2DDataValue()])
-                .setValue(DummyBlock.LEGACY_COLLISION_PART, part);
+        int profile = collisionProfiles[coreState.getValue(HorizontalMachineBlock.FACING).get2DDataValue()];
+        return LegacyCollisionProfiles.withCollision(state, profile, offset);
     }
 
     @Override

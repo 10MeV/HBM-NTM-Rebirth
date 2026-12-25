@@ -83,8 +83,8 @@ public class SawmillBlockEntity extends BlockEntity
             return slot == SLOT_INPUT && canAcceptInput(stack);
         }
     };
-    private final LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> items);
-    private final LazyOptional<IItemHandler> itemHandler = LazyOptional.of(AccessibleItemHandler::new);
+    private LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> items);
+    private LazyOptional<IItemHandler> itemHandler = com.hbm.ntm.util.MachineItemCapability.create(AccessibleItemHandler::new);
 
     private int heat;
     private int progress;
@@ -536,6 +536,13 @@ public class SawmillBlockEntity extends BlockEntity
         for (int slot = 0; slot < SLOT_COUNT; slot++) {
             items.setStackInSlot(slot, BufferUtil.readItemStack(data));
         }
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        internalItemHandler = LazyOptional.of(() -> items);
+        itemHandler = com.hbm.ntm.util.MachineItemCapability.create(AccessibleItemHandler::new);
     }
 
     @Override

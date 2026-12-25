@@ -1,0 +1,34 @@
+{
+  "parent": "minecraft:recipes/root",
+  "rewards": {
+    "recipes": [
+      "hbm_ntm_rebirth:smelting/crystal_schraranium_to_nugget_schrabidium"
+    ]
+  },
+  "criteria": {
+    "has_crystal_schraranium_to_nugget_schrabidium": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "hbm_ntm_rebirth:crystal_schraranium"
+            ]
+          }
+        ]
+      }
+    },
+    "has_the_recipe": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": {
+        "recipe": "hbm_ntm_rebirth:smelting/crystal_schraranium_to_nugget_schrabidium"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_crystal_schraranium_to_nugget_schrabidium",
+      "has_the_recipe"
+    ]
+  ]
+}

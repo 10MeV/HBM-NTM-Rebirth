@@ -11,6 +11,9 @@ public final class LemegetonRecipeRuntime {
             .comparingInt(LemegetonRecipe::sourceOrder)
             .thenComparing(recipe -> recipe.getId().toString());
 
+    private static final RecipeSnapshot<List<LemegetonRecipe>> ORDERED_LEMEGETON = RecipeSnapshot.ordered(
+            () -> ModRecipes.LEMEGETON.type().get(), ORDER);
+
     private LemegetonRecipeRuntime() {
     }
 
@@ -18,9 +21,7 @@ public final class LemegetonRecipeRuntime {
         if (level == null) {
             return List.of();
         }
-        return level.getRecipeManager().getAllRecipesFor(ModRecipes.LEMEGETON.type().get()).stream()
-                .sorted(ORDER)
-                .toList();
+        return ORDERED_LEMEGETON.get(level.getRecipeManager());
     }
 
     public static Optional<LemegetonRecipe> find(Level level, ItemStack input) {

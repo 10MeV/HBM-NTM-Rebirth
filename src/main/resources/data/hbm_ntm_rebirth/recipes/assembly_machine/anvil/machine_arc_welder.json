@@ -1,0 +1,52 @@
+{
+  "type": "hbm_ntm_rebirth:assembly_machine",
+  "internal_name": "ass.anvil.machine_arc_welder",
+  "duration": 200,
+  "power": 100,
+  "input_items": [
+    {
+      "ingredient": {
+        "tag": "forge:cast_plates/steel"
+      },
+      "count": 4,
+      "legacy_ore": "plateCastSteel"
+    },
+    {
+      "ingredient": {
+        "tag": "forge:ingots/tungsten"
+      },
+      "count": 8,
+      "legacy_ore": "ingotTungsten"
+    },
+    {
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:machine_transformer"
+      },
+      "count": 1
+    },
+    {
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:arc_electrode_graphite"
+      },
+      "count": 1,
+      "legacy_id": "hbm:arc_electrode",
+      "legacy_meta": 0
+    },
+    {
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:arc_electrode_graphite"
+      },
+      "count": 1,
+      "legacy_id": "hbm:arc_electrode",
+      "legacy_meta": 0
+    }
+  ],
+  "input_fluids": [],
+  "output_items": [
+    {
+      "item": "hbm_ntm_rebirth:machine_arc_welder"
+    }
+  ],
+  "output_fluids": [],
+  "pools": []
+}

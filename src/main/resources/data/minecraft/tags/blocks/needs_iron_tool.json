@@ -5,10 +5,13 @@
     "hbm_ntm_rebirth:dyson_receiver",
     "hbm_ntm_rebirth:dyson_converter_he",
     "hbm_ntm_rebirth:dyson_converter_tu",
+    "hbm_ntm_rebirth:machine_black_hole_compressor",
     "hbm_ntm_rebirth:euv_lithography",
     "hbm_ntm_rebirth:silicon_crystal_grower",
     "hbm_ntm_rebirth:wafer_saw",
     "hbm_ntm_rebirth:wafer_dicer",
-    "hbm_ntm_rebirth:ultrapure_water_machine"
+    "hbm_ntm_rebirth:ultrapure_water_machine",
+    "hbm_ntm_rebirth:network_separator",
+    "hbm_ntm_rebirth:flow_control_pump"
   ]
 }

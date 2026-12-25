@@ -1,0 +1,31 @@
+{
+  "name": "Electric Arc Furnace",
+  "icon": [
+    "hbm:tile.machine_arc_furnace",
+    1,
+    0
+  ],
+  "trigger": [
+    [
+      "hbm:tile.machine_arc_furnace"
+    ],
+    [
+      "hbm:item.arc_electrode",
+      1,
+      32767
+    ],
+    [
+      "hbm:item.arc_electrode_burnt",
+      1,
+      32767
+    ]
+  ],
+  "title": {
+    "en_us": "Electric Arc Furnace",
+    "zh_cn": "大型电弧炉"
+  },
+  "content": {
+    "en_us": "An electric furnace that processes a whole batch at once. Used to make [[silicon|Silicon]] from sand, quartz, flint and other suitable materials, and to recover metals from various items. Requires power and three electrodes. Supply power through the machine's IO ports or place a battery in the battery slot.<br><br>Place ingredients in the five slots beneath the processing grid, or supply them through an IO port. While the lid is open, the furnace moves them into the twenty grid slots. Normally it waits until all twenty slots are filled to their current capacity before closing the lid. Without upgrades, each slot holds one ingredient; speed upgrades I, II and III raise this to four, eight and sixteen. Some recipes allow fewer ingredients per slot so that the finished stack will fit. The five supply slots can hold spare ingredients and do not need to be full.<br><br>To process a smaller batch, apply a redstone signal to any of the six IO ports. The furnace will then start as soon as it has suitable ingredients, working electrodes and power, once its cooldown has ended and any molten material has drained. Removing the signal after the batch starts will not interrupt it.<br><br>The button in the upper right switches between solid and molten output. In solid mode, finished products remain in the grid and can be taken out when the lid opens. Automation can extract them through the IO ports. Finished products do not count toward a new batch; to process one further, take it out and feed it back in. In molten mode, the furnace pours from its front spout when the lid opens. Place a suitable foundry receiver below the spout and let the remaining melt drain before the next batch. A shovel can recover leftover molten material as scraps.<br><br>Each completed batch wears all three electrodes once, regardless of how many ingredients were processed. Graphite, lanthanium and Desh electrodes last ten, one hundred and five hundred batches respectively. Replace burnt electrodes to keep the furnace running. Saturnite electrodes have unlimited life and need no replacement. Once used, they retain the same red-hot appearance as other used electrodes, even after being removed and installed again. Speed upgrades shorten processing and lid movement, but greatly increase power consumption.",
+    "zh_cn": "用电弧成批熔炼原料的机器，可用沙子、石英、燧石等材料制取[[硅|Silicon]]，也能从多种物品中回收金属。工作时需要电力和三根电极。可通过机器上的 IO 接口供电，也可在电池槽中放入电池。<br><br>将原料放入加工网格下方的五个槽位，或通过 IO 接口送入。炉盖打开时，原料会自动装入上方的二十格加工网格。通常要等这二十格原料全部装满，炉子才会合盖开工。未安装升级时，每格装一个原料；速度升级 I、II、III 分别将每格容量提高到四个、八个和十六个。部分配方每份原料会产出多个物品，为了让成品能放进一格，装料数量也会相应减少。下方五格用于存放待加工原料，不必一起装满。<br><br>如果只想加工少量原料，可向六个 IO 接口中的任意一个接入红石信号。此时只要有可加工的原料、电极和电力，并且冷却结束、炉内熔融材料已经排空，炉子就会启动。批次开始后，即使撤去红石信号，也会继续完成加工。<br><br>右上角的按钮可切换固态和熔融输出。固态产物留在加工网格中，炉盖打开后即可取出，也可通过 IO 接口自动抽取。留在炉内的成品不会算作下一炉原料；想继续加工某种成品时，先取出再重新投入即可。熔融模式下，材料会在开盖后从正面的出料口浇出，应在下方放好能接收熔融材料的铸造设备，等炉内余料排空后再开下一炉。也可用铲子将剩余熔融材料回收为碎料。<br><br>每完成一炉，三根电极各消耗一次耐久，与这一炉加工多少原料无关。石墨、镧和 Desh 电极分别可用十炉、一百炉和五百炉，耗尽后需要更换。土星电极可以无限使用，无需更换；使用后会像其他用过的电极一样保持红热，取出再装回也不会恢复成未使用时的外观。速度升级会缩短加工和炉盖运动的时间，但耗电量也会大幅增加。"
+  }
+}

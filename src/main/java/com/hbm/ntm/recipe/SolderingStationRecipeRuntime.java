@@ -6,6 +6,10 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
 public final class SolderingStationRecipeRuntime {
+    private static final RecipeSnapshot<List<SolderingStationRecipe>> ORDERED_SOLDERING_STATION = RecipeSnapshot.ordered(
+            () -> ModRecipes.SOLDERING_STATION.type().get(), Comparator.comparingInt(SolderingStationRecipe::sourceOrder)
+                    .thenComparing(recipe -> recipe.getId().toString()));
+
     private SolderingStationRecipeRuntime() {
     }
 
@@ -47,9 +51,6 @@ public final class SolderingStationRecipeRuntime {
         if (level == null) {
             return List.of();
         }
-        return level.getRecipeManager().getAllRecipesFor(ModRecipes.SOLDERING_STATION.type().get()).stream()
-                .sorted(Comparator.comparingInt(SolderingStationRecipe::sourceOrder)
-                        .thenComparing(recipe -> recipe.getId().toString()))
-                .toList();
+        return ORDERED_SOLDERING_STATION.get(level.getRecipeManager());
     }
 }

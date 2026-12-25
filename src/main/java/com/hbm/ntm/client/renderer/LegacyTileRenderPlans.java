@@ -51,11 +51,13 @@ public final class LegacyTileRenderPlans {
     public static final double CHEMICAL_PLANT_FLUID_ALPHA = 0.5D;
     public static final double BASIC_PRESS_HEAD_TRAVEL = 0.875D;
     public static final double BASIC_PRESS_ITEM_TRANSLATE_X = 0.5D;
-    public static final double BASIC_PRESS_ITEM_TRANSLATE_Y = 0.896875D;
-    public static final double BASIC_PRESS_ITEM_TRANSLATE_Z = 0.5D;
+    // RenderPress: T(.5,1,-.5) * Ry180 * Rx(-90) * T(0,1-.0625*165/100,0).
+    // Fold only that final translation into world space; the framed-item prefix is applied later.
+    public static final double BASIC_PRESS_ITEM_TRANSLATE_Y = 1.0D;
+    public static final double BASIC_PRESS_ITEM_TRANSLATE_Z = 0.396875D;
     public static final double BASIC_PRESS_ITEM_ROTATION_Y = 180.0D;
-    public static final double BASIC_PRESS_ITEM_ROTATION_X = 90.0D;
-    public static final double BASIC_PRESS_ITEM_SCALE = 0.45D;
+    public static final double BASIC_PRESS_ITEM_ROTATION_X = -90.0D;
+    public static final double BASIC_PRESS_ITEM_SCALE = 1.0D;
     public static final double ELECTRIC_PRESS_HEAD_BASE_Y = 1.0D;
     public static final double ELECTRIC_PRESS_HEAD_TRAVEL = 0.875D;
     public static final double PYRO_OVEN_SLIDER_ANIM_SCALE = 0.125D;

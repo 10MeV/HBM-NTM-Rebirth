@@ -1,8 +1,14 @@
 package com.hbm.ntm.block;
 
 import com.hbm.ntm.blockentity.PneumaticStorageClutterBlockEntity;
+import com.hbm.ntm.config.ServerConfig;
+import com.hbm.ntm.itempool.HbmItemPoolRegistry;
 import com.hbm.ntm.registry.ModBlockEntities;
+import com.hbm.ntm.util.HbmInventoryMenuHelper;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -12,12 +18,12 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.Containers;
 import net.minecraft.world.level.block.BaseEntityBlock;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraftforge.network.NetworkHooks;
 import org.jetbrains.annotations.Nullable;
@@ -61,19 +67,25 @@ public class PneumaticStorageClutterBlock extends BaseEntityBlock {
     }
 
     @Override
-    public void playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
-        if (!level.isClientSide && level.getBlockEntity(pos) instanceof PneumaticStorageClutterBlockEntity storage) {
-            if (player.getAbilities().instabuild) {
-                // Legacy removedByPlayer never creates a populated storage item for creative players.
-                storage.clearForRemoval();
-            } else {
-                com.hbm.ntm.itempool.HbmItemPoolRegistry.rollRemovalTable(
-                        (net.minecraft.server.level.ServerLevel) level, pos, state, player)
-                        .forEach(drop -> Block.popResource(level, pos, drop));
-                storage.clearForRemoval();
+    public boolean onDestroyedByPlayer(BlockState state, Level level, BlockPos pos, Player player,
+            boolean willHarvest, FluidState fluidState) {
+        if (level instanceof ServerLevel server && level.getBlockEntity(pos) instanceof PneumaticStorageClutterBlockEntity storage) {
+            boolean keep = ServerConfig.crateKeepContentsEnabled();
+            boolean dropBlock = !player.getAbilities().instabuild && (!keep || willHarvest);
+            boolean oversized = keep && dropBlock && storage.hasOversizedDrop();
+            if (oversized) {
+                player.displayClientMessage(Component.literal("Warning: Container NBT exceeds 6kB, contents will be ejected!")
+                        .withStyle(ChatFormatting.RED), false);
             }
+            if (dropBlock) {
+                // Both branches use the live table. Its condition controls the optional slot payload.
+                HbmItemPoolRegistry.rollRemovalTable(server, pos, state, player)
+                        .forEach(drop -> HbmInventoryMenuHelper.dropStack(level, pos, drop));
+            }
+            // The source allows breakBlock to spill only for keep-off or the oversized fallback.
+            if (keep && !oversized) storage.clearForRemoval();
         }
-        super.playerWillDestroy(level, pos, state, player);
+        return super.onDestroyedByPlayer(state, level, pos, player, willHarvest, fluidState);
     }
 
     @Override
@@ -85,6 +97,7 @@ public class PneumaticStorageClutterBlock extends BaseEntityBlock {
     public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
         if (!state.is(newState.getBlock()) && !level.isClientSide
                 && level.getBlockEntity(pos) instanceof PneumaticStorageClutterBlockEntity storage) {
+            storage.removePneumaticNode();
             for (int slot = 0; slot < storage.getItems().getSlots(); slot++) {
                 Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(),
                         storage.getItems().getStackInSlot(slot));

@@ -79,7 +79,7 @@ import java.util.Map;
 
 public class ChemicalFactoryBlockEntity extends BlockEntity implements MenuProvider, HbmEnergyReceiver,
         HbmEnergyPortInspectable, MachineFluidTransceiver, ProductionMachineHost, LegacyLookOverlayProvider,
-        LegacyProxyDelegateProvider, LegacyProxyInventory, RORValueProvider {
+        LegacyProxyDelegateProvider, LegacyProxyInventory, RORValueProvider, com.hbm.ntm.api.tile.LegacyUpgradeInfoProvider {
     private static final String TAG_INVENTORY = HbmInventoryMenuHelper.LEGACY_ITEMS_TAG;
     private static final String TAG_MODERN_INVENTORY = "Inventory";
     private static final String TAG_CUSTOM_NAME = "name";
@@ -170,13 +170,13 @@ public class ChemicalFactoryBlockEntity extends BlockEntity implements MenuProvi
     private final List<HbmFluidTank> coolingSendingTankList = List.of(spentSteam);
     private final List<HbmFluidTank> coolingAllTankList = List.of(water, spentSteam);
     /** Full 32-slot inventory for the menu and internal callers (side == null only). */
-    private final LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> items);
+    private LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> items);
     /** Legacy ISidedInventory view for pipes and other external automation. */
-    private final LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> new MappedExternalItemHandler(items, allExternalSlots(), this::canExtractExternalSlot, this::isLoaded));
-    private final LazyOptional<IEnergyStorage> energyHandler = LazyOptional.of(() -> new ForgeEnergyAdapter(energy, true, false));
+    private LazyOptional<IItemHandler> itemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new MappedExternalItemHandler(items, allExternalSlots(), this::canExtractExternalSlot, this::isLoaded));
+    private LazyOptional<IEnergyStorage> energyHandler = com.hbm.ntm.util.MachineCapabilityLease.create(live -> new ForgeEnergyAdapter(energy, true, false, live));
     private final MachineFluidCapability fluidHandler;
     private final MachineFluidCapability coolingFluidHandler;
-    private final MachineCapabilityDelegate coolingDelegate;
+    private MachineCapabilityDelegate coolingDelegate;
     private final MachineCapabilityDelegate[] moduleDelegates = new MachineCapabilityDelegate[MODULES];
     private final double[] progress = new double[MODULES];
     private final String[] selectedRecipes = new String[] {
@@ -221,6 +221,10 @@ public class ChemicalFactoryBlockEntity extends BlockEntity implements MenuProvi
                 this::onFluidContentsChanged, this::isLoaded);
         coolingFluidHandler = MachineFluidCapability.standard(coolingReceivingTankList, coolingSendingTankList,
                 this::onFluidContentsChanged, this::isLoaded);
+        rebuildCapabilityDelegates();
+    }
+
+    private void rebuildCapabilityDelegates() {
         coolingDelegate = new MachineCapabilityDelegate(this, coolingFluidNetwork, energyHandler, null, coolingFluidHandler);
         for (int i = 0; i < MODULES; i++) {
             moduleDelegates[i] = new MachineCapabilityDelegate(this, this, energyHandler, new MappedExternalItemHandler(items, moduleExternalSlots(i), this::canExtractExternalSlot, this::isLoaded),
@@ -699,8 +703,12 @@ public class ChemicalFactoryBlockEntity extends BlockEntity implements MenuProvi
     @Override
     public void reviveCaps() {
         super.reviveCaps();
+        internalItemHandler = LazyOptional.of(() -> items);
+        itemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new MappedExternalItemHandler(items, allExternalSlots(), this::canExtractExternalSlot, this::isLoaded));
+        energyHandler = com.hbm.ntm.util.MachineCapabilityLease.create(live -> new ForgeEnergyAdapter(energy, true, false, live));
         fluidHandler.revive();
         coolingFluidHandler.revive();
+        rebuildCapabilityDelegates();
     }
 
     @Override
@@ -973,9 +981,11 @@ public class ChemicalFactoryBlockEntity extends BlockEntity implements MenuProvi
                 .value("anyactive", () -> anyProcessing() ? "1" : "0");
         for (int module = 0; module < MODULES; module++) {
             final int index = module;
-            builder.value("progress" + index, () -> Integer.toString((int) Math.round(progress[index] * 100.0D)))
-                    .value("recipe" + index, () -> selectedRecipes[index])
-                    .value("active" + index, () -> didProcess[index] ? "1" : "0");
+            // RoR exposes the same one-based module numbers as the front panel.
+            int number = index + 1;
+            builder.value("progress" + number, () -> Integer.toString((int) Math.round(progress[index] * 100.0D)))
+                    .value("recipe" + number, () -> selectedRecipes[index])
+                    .value("active" + number, () -> didProcess[index] ? "1" : "0");
         }
         return builder.build();
     }
@@ -998,4 +1008,9 @@ public class ChemicalFactoryBlockEntity extends BlockEntity implements MenuProvi
     }
 
 
+
+    @Override
+    public java.util.Map<UpgradeType, Integer> getValidUpgrades() {
+        return VALID_UPGRADES;
+    }
 }

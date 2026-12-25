@@ -56,8 +56,7 @@ public class StirlingBlockEntity extends HbmEnergyBlockEntity implements HbmPers
     private long visualPower;
     private int visualHeat;
     private boolean hasVisualSnapshot;
-    private final LazyOptional<IEnergyStorage> outputEnergy =
-            LazyOptional.of(() -> new ForgeEnergyAdapter(this, false, true));
+    private LazyOptional<IEnergyStorage> outputEnergy = com.hbm.ntm.util.MachineCapabilityLease.create(live -> new ForgeEnergyAdapter(this, false, true, live));
 
     public StirlingBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.STIRLING.get(), pos, state, new HbmEnergyStorage(0L, 0L, Long.MAX_VALUE));
@@ -209,6 +208,12 @@ public class StirlingBlockEntity extends HbmEnergyBlockEntity implements HbmPers
             return outputEnergy.cast();
         }
         return super.getCapability(capability, side);
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        outputEnergy = com.hbm.ntm.util.MachineCapabilityLease.create(live -> new ForgeEnergyAdapter(this, false, true, live));
     }
 
     @Override

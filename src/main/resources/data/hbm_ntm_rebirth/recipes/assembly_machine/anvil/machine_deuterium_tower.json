@@ -1,0 +1,58 @@
+{
+  "type": "hbm_ntm_rebirth:assembly_machine",
+  "internal_name": "ass.anvil.machine_deuterium_tower",
+  "duration": 200,
+  "power": 100,
+  "input_items": [
+    {
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:deuterium_filter"
+      },
+      "count": 2
+    },
+    {
+      "ingredient": {
+        "tag": "forge:shells/steel"
+      },
+      "count": 5
+    },
+    {
+      "ingredient": {
+        "tag": "forge:pipes/steel"
+      },
+      "count": 12
+    },
+    {
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:concrete_asbestos"
+      },
+      "count": 8
+    },
+    {
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:steel_scaffold"
+      },
+      "count": 16
+    },
+    {
+      "ingredient": {
+        "type": "hbm_ntm_rebirth:fluid_container",
+        "fluid": "hbm_ntm_rebirth:sourgas",
+        "amount": 1000
+      },
+      "count": 8,
+      "fluid_container": {
+        "fluid": "hbm_ntm_rebirth:sourgas",
+        "amount": 1000
+      }
+    }
+  ],
+  "input_fluids": [],
+  "output_items": [
+    {
+      "item": "hbm_ntm_rebirth:machine_deuterium_tower"
+    }
+  ],
+  "output_fluids": [],
+  "pools": []
+}

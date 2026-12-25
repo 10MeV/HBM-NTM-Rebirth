@@ -1,0 +1,13 @@
+{
+  "type": "hbm_ntm_rebirth:shredder",
+  "input": {
+    "ingredient": {
+      "item": "minecraft:smooth_quartz"
+    }
+  },
+  "output": {
+    "item": "hbm_ntm_rebirth:powder_quartz",
+    "count": 4
+  },
+  "source_order": 8
+}

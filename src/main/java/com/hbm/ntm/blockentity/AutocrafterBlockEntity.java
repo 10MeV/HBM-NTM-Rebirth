@@ -6,6 +6,8 @@ import com.hbm.ntm.energy.HbmEnergyStorage;
 import com.hbm.ntm.energy.HbmEnergyUtil;
 import com.hbm.ntm.energy.IBatteryItem;
 import com.hbm.ntm.menu.AutocrafterMenu;
+import com.hbm.ntm.recipe.RecipeIngredientSync;
+import com.hbm.ntm.recipe.StackRecipeCache;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
 import com.hbm.ntm.util.LegacyPatternMatcher;
@@ -27,7 +29,6 @@ import net.minecraft.world.inventory.CraftingContainer;
 import net.minecraft.world.inventory.TransientCraftingContainer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingRecipe;
-import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -75,17 +76,17 @@ public class AutocrafterBlockEntity extends HbmEnergyBlockEntity
             }
             return slot == SLOT_BATTERY && isLegacyBattery(stack);
         }
-
-        @Override
-        public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
-            return isItemValid(slot, stack) ? super.insertItem(slot, stack, simulate) : stack;
-        }
     };
-    private final LazyOptional<IItemHandler> menuItems = LazyOptional.of(() -> items);
-    private final LazyOptional<IItemHandler> automationItems = LazyOptional.of(AccessibleItemHandler::new);
+    private LazyOptional<IItemHandler> menuItems = LazyOptional.of(() -> items);
+    private LazyOptional<IItemHandler> automationItems = com.hbm.ntm.util.MachineItemCapability.create(AccessibleItemHandler::new);
     private final List<CraftingRecipe> recipes = new ArrayList<>();
     @Nullable
-    private RecipeManager recipeManager;
+    private Object recipeTable;
+    private long matchRevision;
+    private final CraftingContainer inputGrid = new TransientCraftingContainer(new EmptyCraftingMenu(), 3, 3);
+    @Nullable
+    private CraftingRecipe lastInputRecipe;
+    private ItemStack lastInputResult = ItemStack.EMPTY;
     private int recipeIndex;
     private int recipeCount;
     @Nullable
@@ -102,19 +103,14 @@ public class AutocrafterBlockEntity extends HbmEnergyBlockEntity
         }
         boolean recipesChanged = autocrafter.refreshRecipesIfNeeded();
         long oldPower = autocrafter.energy.getPower();
-        ItemStack oldOutput = autocrafter.items.getStackInSlot(SLOT_OUTPUT).copy();
 
         HbmEnergyUtil.chargeStorageFromItem(autocrafter.items.getStackInSlot(SLOT_BATTERY), autocrafter.energy,
                 autocrafter.energy.getReceiverSpeed());
         autocrafter.subscribeEnergyReceiverToAllSides();
 
-        if (!autocrafter.recipes.isEmpty() && autocrafter.energy.getPower() >= CONSUMPTION) {
-            autocrafter.tryCraft();
-        }
-
-        if (recipesChanged || oldPower != autocrafter.energy.getPower()
-                || !ItemStack.isSameItemSameTags(oldOutput, autocrafter.items.getStackInSlot(SLOT_OUTPUT))
-                || oldOutput.getCount() != autocrafter.items.getStackInSlot(SLOT_OUTPUT).getCount()) {
+        boolean crafted = !autocrafter.recipes.isEmpty() && autocrafter.energy.getPower() >= CONSUMPTION
+                && autocrafter.tryCraft();
+        if (crafted || recipesChanged || oldPower != autocrafter.energy.getPower()) {
             autocrafter.setChangedAndUpdate();
         }
     }
@@ -265,7 +261,8 @@ public class AutocrafterBlockEntity extends HbmEnergyBlockEntity
     }
 
     private boolean refreshRecipesIfNeeded() {
-        if (level == null || level.isClientSide || recipeManager == level.getRecipeManager()) {
+        if (level == null || level.isClientSide || (recipeTable == level.getRecipeManager().recipes
+                && matchRevision == RecipeIngredientSync.matchRevision())) {
             return false;
         }
         rebuildRecipes(true);
@@ -279,12 +276,17 @@ public class AutocrafterBlockEntity extends HbmEnergyBlockEntity
         int previousIndex = recipeIndex;
         var selectedId = preserveSelection && recipeIndex >= 0 && recipeIndex < recipes.size()
                 ? recipes.get(recipeIndex).getId() : null;
-        recipeManager = level.getRecipeManager();
+        var recipeManager = level.getRecipeManager();
+        recipeTable = recipeManager.recipes;
+        matchRevision = RecipeIngredientSync.matchRevision();
         recipes.clear();
+        lastInputRecipe = null;
         CraftingContainer grid = templateGrid();
-        for (CraftingRecipe recipe : recipeManager.getAllRecipesFor(RecipeType.CRAFTING)) {
-            if (recipe.matches(grid, level)) {
-                recipes.add(recipe);
+        if (!grid.isEmpty()) {
+            for (CraftingRecipe recipe : recipeManager.getAllRecipesFor(RecipeType.CRAFTING)) {
+                if (recipe.matches(grid, level)) {
+                    recipes.add(recipe);
+                }
             }
         }
         recipeCount = recipes.size();
@@ -319,29 +321,48 @@ public class AutocrafterBlockEntity extends HbmEnergyBlockEntity
         recipeCount = recipes.size();
     }
 
-    private void tryCraft() {
-        if (level == null || recipes.isEmpty()) {
-            return;
+    private boolean tryCraft() {
+        ItemStack output = items.getStackInSlot(SLOT_OUTPUT);
+        if (level == null || (!output.isEmpty() && output.getCount() >= output.getMaxStackSize())) {
+            return false;
         }
         recipeIndex = Math.floorMod(recipeIndex, recipes.size());
         CraftingRecipe recipe = recipes.get(recipeIndex);
-        CraftingContainer grid = recipeGrid();
-        if (!recipe.matches(grid, level)) {
-            return;
+        boolean changed = recipe != lastInputRecipe;
+        // Reuse the grid like InventoryCraftingAuto, while isolating the real inventory from recipes.
+        for (int i = 0; i < 9; i++) {
+            ItemStack stack = items.getStackInSlot(SLOT_INPUT_START + i);
+            if (!ItemStack.matches(inputGrid.getItem(i), stack)) {
+                inputGrid.setItem(i, stack.copy());
+                changed = true;
+            }
         }
-        ItemStack result = recipe.assemble(grid, level.registryAccess());
-        if (result.isEmpty() || !canMergeOutput(result)) {
-            return;
+        if (changed) {
+            // Reuse blocked or missing-input results only for ordinary fixed-output recipes.
+            // Special recipes still match and assemble against the live grid each tick.
+            lastInputRecipe = null;
+            lastInputResult = ItemStack.EMPTY;
+            if ((recipe.getClass() == net.minecraft.world.item.crafting.ShapedRecipe.class
+                    || recipe.getClass() == net.minecraft.world.item.crafting.ShapelessRecipe.class)
+                    && StackRecipeCache.isInputOnly(recipe)) {
+                lastInputRecipe = recipe;
+            }
+            if (recipe.matches(inputGrid, level)) {
+                lastInputResult = recipe.assemble(inputGrid, level.registryAccess());
+            }
         }
-        ItemStack output = items.getStackInSlot(SLOT_OUTPUT);
+        ItemStack result = lastInputResult;
+        if (result.isEmpty() || !canMergeOutput(result)) return false;
         if (output.isEmpty()) {
             items.setStackInSlot(SLOT_OUTPUT, result.copy());
         } else {
             output.grow(result.getCount());
             items.setStackInSlot(SLOT_OUTPUT, output);
         }
+        lastInputRecipe = null;
         consumeInputs();
         energy.setPower(energy.getPower() - CONSUMPTION);
+        return true;
     }
 
     private boolean canMergeOutput(ItemStack stack) {
@@ -367,17 +388,9 @@ public class AutocrafterBlockEntity extends HbmEnergyBlockEntity
     }
 
     private CraftingContainer templateGrid() {
-        return gridFrom(SLOT_TEMPLATE_START);
-    }
-
-    private CraftingContainer recipeGrid() {
-        return gridFrom(SLOT_INPUT_START);
-    }
-
-    private CraftingContainer gridFrom(int start) {
         CraftingContainer crafting = new TransientCraftingContainer(new EmptyCraftingMenu(), 3, 3);
         for (int slot = 0; slot < 9; slot++) {
-            crafting.setItem(slot, items.getStackInSlot(start + slot).copy());
+            crafting.setItem(slot, items.getStackInSlot(SLOT_TEMPLATE_START + slot).copy());
         }
         return crafting;
     }
@@ -400,35 +413,17 @@ public class AutocrafterBlockEntity extends HbmEnergyBlockEntity
         if (stack.getCount() > 4) {
             return false;
         }
-        List<Integer> validSlots = new ArrayList<>();
+        int target = slot - SLOT_INPUT_START;
+        if (matcher.getMode(target) == null || !matcher.isValidForFilter(filter, target, stack)) return false;
+        if (existing.isEmpty()) return true;
+        if (stack.hasCraftingRemainingItem()) return false;
         for (int i = SLOT_TEMPLATE_START; i <= SLOT_TEMPLATE_END; i++) {
-            ItemStack slotFilter = items.getStackInSlot(i);
-            if (!slotFilter.isEmpty() && matcher.getMode(i) != null
-                    && matcher.isValidForFilter(slotFilter, i, stack)) {
-                int inputSlot = i + SLOT_INPUT_START;
-                validSlots.add(inputSlot);
-                if (inputSlot == slot && existing.isEmpty()) {
-                    return true;
-                }
-            }
+            if (i == target || matcher.getMode(i) == null) continue;
+            ItemStack other = items.getStackInSlot(i + SLOT_INPUT_START);
+            if (!other.isEmpty() && (!ItemStack.isSameItem(other, stack) || other.getCount() >= existing.getCount())) continue;
+            if (matcher.isValidForFilter(items.getStackInSlot(i), i, stack)) return false;
         }
-        if (!validSlots.contains(slot)) {
-            return false;
-        }
-        int size = existing.getCount();
-        for (int validSlot : validSlots) {
-            ItemStack valid = items.getStackInSlot(validSlot);
-            if (valid.isEmpty()) {
-                return false;
-            }
-            if (!ItemStack.isSameItem(valid, stack)) {
-                continue;
-            }
-            if (valid.getCount() < size) {
-                return false;
-            }
-        }
-        return !stack.hasCraftingRemainingItem();
+        return true;
     }
 
     private boolean canExtractSlot(int slot, ItemStack stack) {
@@ -466,8 +461,9 @@ public class AutocrafterBlockEntity extends HbmEnergyBlockEntity
         matcher.readFromNbt(tag);
         recipeIndex = Math.max(0, tag.getInt(TAG_RECIPE));
         customName = tag.contains(TAG_NAME, Tag.TAG_STRING) ? tag.getString(TAG_NAME) : null;
-        recipeManager = null;
+        recipeTable = null;
         recipes.clear();
+        lastInputRecipe = null;
         if (level != null && !level.isClientSide) {
             rebuildRecipes(true);
         }
@@ -558,6 +554,13 @@ public class AutocrafterBlockEntity extends HbmEnergyBlockEntity
         matcher.readFromNbt(tag);
         recipeCount = Math.max(0, tag.getInt("recipeCount"));
         recipeIndex = Math.max(0, tag.getInt(TAG_RECIPE));
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        menuItems = LazyOptional.of(() -> items);
+        automationItems = com.hbm.ntm.util.MachineItemCapability.create(AccessibleItemHandler::new);
     }
 
     @Override

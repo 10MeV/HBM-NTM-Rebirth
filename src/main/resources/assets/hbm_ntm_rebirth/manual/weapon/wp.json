@@ -1,11 +1,18 @@
 {
   "name": "White Phosphorus Munitions",
   "icon": [
-    "hbm:item.ammo_standard",
+    "hbm_ntm_rebirth:ammo_standard_g12_phosphorus",
     1,
-    62
+    0
   ],
   "trigger": [
+    ["hbm_ntm_rebirth:ammo_standard_g12_phosphorus"],
+    ["hbm_ntm_rebirth:ammo_standard_g40_phosphorus"],
+    ["hbm_ntm_rebirth:ammo_standard_rocket_phosphorus"],
+    ["hbm_ntm_rebirth:grenade_filling_wp"],
+    ["hbm_ntm_rebirth:ammo_arty_phosphorus"],
+    ["hbm_ntm_rebirth:ammo_arty_phosphorus_multi"],
+    ["hbm_ntm_rebirth:ammo_himars_standard_wp"],
     [
       "hbm:item.ammo_standard",
       1,
@@ -27,7 +34,7 @@
     "zh_cn": "白磷弹"
   },
   "content": {
-    "en_us": "White phosphorus ignites easily and is very hard to extinguish, causing significant afterburn damage which cannot be permanently extinguished by water. Lingering fire caused by WP explosions lasts longer than by conventinal incendiary explosives.<br><br>Use of incendiary weapons against or near civilians is forbidden by the Geneva Conventions.",
-    "zh_cn": "白磷极易燃烧且极难熄灭，能够造成显著的灼烧效果，并且不能被水永久扑灭。 白磷弹造成的持续火焰比一般燃烧弹造成的持续时间更长。<br><br>日内瓦公约禁止对普通民众或在普通民众附近使用燃烧性武器。"
+    "en_us": "White phosphorus ignites easily and causes lingering burns. Ordinary WP bullets apply a phosphorus burn which water does not clear. Arty and HIMARS WP payloads instead apply a 30-second phosphorus effect that repeatedly relights vanilla fire and cannot be removed with milk.<br><br>A WP-filled grenade leaves a fire area for 30 seconds. Creatures entering it receive a 15-second ordinary burn, refreshed while they remain inside. This burn deals 2 HP every 2 seconds and can be extinguished by water or rain; returning to the area can ignite the creature again. The flames on a creature show that it is burning and do not add a second layer of burn damage.<br><br>Use of incendiary weapons against or near civilians is forbidden by the Geneva Conventions.",
+    "zh_cn": "白磷极易燃烧，能够造成持续灼烧。普通白磷弹丸附加的白磷燃烧不会被水清除。格雷格和亨利的白磷弹药则附加持续 30 秒的白磷效果，反复重新点燃原版火焰，且不能用牛奶解除。<br><br>白磷装药手榴弹会留下持续 30 秒的火区。进入火区的生物获得 15 秒普通燃烧，留在火区内会持续刷新。该燃烧每 2 秒造成 2 HP 伤害，可被水或雨扑灭；再次接触火区仍会重新着火。生物身上的火焰表示正在燃烧，不会因此额外叠加一层燃烧伤害。<br><br>日内瓦公约禁止对普通民众或在普通民众附近使用燃烧性武器。"
   }
 }

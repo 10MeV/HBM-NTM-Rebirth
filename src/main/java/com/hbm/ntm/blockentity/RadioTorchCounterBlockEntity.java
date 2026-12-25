@@ -39,6 +39,7 @@ public class RadioTorchCounterBlockEntity extends RadioTorchBlockEntity implemen
     private final ItemStackHandler filterItems = new ItemStackHandler(FILTER_SLOT_COUNT) {
         @Override
         protected void onContentsChanged(int slot) {
+            radio.forceUpdate(slot);
             if (!suppressFilterModeInit) {
                 matcher.initPatternStandard(getStackInSlot(slot), slot);
             }
@@ -85,6 +86,7 @@ public class RadioTorchCounterBlockEntity extends RadioTorchBlockEntity implemen
             return;
         }
         matcher.nextMode(filterItems.getStackInSlot(slot), slot);
+        radio.forceUpdate(slot);
         setChangedAndSync(false);
     }
 

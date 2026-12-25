@@ -3,10 +3,12 @@ package com.hbm.ntm.fluid;
 import com.hbm.ntm.fluid.trait.CombustibleFluidTrait;
 import com.hbm.ntm.fluid.trait.FlammableFluidTrait;
 import com.hbm.ntm.recipe.ModRecipes;
+import com.hbm.ntm.recipe.RecipeSnapshot;
 import com.hbm.ntm.recipe.OilProcessingRecipe;
 import com.hbm.ntm.registry.ModBlocks;
 import com.hbm.ntm.registry.ModItems;
 import java.util.Collections;
+import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -125,6 +127,23 @@ public final class LegacyOilFluidRecipes {
                     stack(HbmFluids.AROMATICS, 15),
                     stack(HbmFluids.UNSATURATEDS, 15),
                     item("oil_tar_paraffin")))));
+
+    private static final RecipeSnapshot<Map<OilProcessingRecipe.Machine, OilView>> DATAPACK =
+            new RecipeSnapshot<>(manager -> {
+                Map<OilProcessingRecipe.Machine, OilView> machines = new EnumMap<>(OilProcessingRecipe.Machine.class);
+                for (OilProcessingRecipe.Machine machine : OilProcessingRecipe.Machine.values()) {
+                    List<OilProcessingRecipe> ordered = List.copyOf(manager.getAllRecipesFor(machine.type()));
+                    Map<FluidType, OilProcessingRecipe> first = new LinkedHashMap<>();
+                    for (OilProcessingRecipe recipe : ordered) {
+                        first.putIfAbsent(recipe.primaryInput().type(), recipe);
+                    }
+                    machines.put(machine, new OilView(ordered, Collections.unmodifiableMap(first)));
+                }
+                return Collections.unmodifiableMap(machines);
+            });
+
+    private record OilView(List<OilProcessingRecipe> ordered, Map<FluidType, OilProcessingRecipe> first) {
+    }
 
     private static Map<FluidType, SolidificationRecipe> solidification;
     private static Map<FluidType, CokerRecipe> coking;
@@ -346,9 +365,7 @@ public final class LegacyOilFluidRecipes {
         if (level == null || input == null || input == HbmFluids.NONE) {
             return Optional.empty();
         }
-        return recipes(level.getRecipeManager(), machine).stream()
-                .filter(recipe -> recipe.primaryInput().type() == input)
-                .findFirst();
+        return Optional.ofNullable(DATAPACK.get(level.getRecipeManager()).get(machine).first().get(input));
     }
 
     private static boolean datapackPresent(@Nullable Level level, OilProcessingRecipe.Machine machine) {
@@ -360,7 +377,7 @@ public final class LegacyOilFluidRecipes {
         if (recipeManager == null) {
             return List.of();
         }
-        return recipeManager.getAllRecipesFor(machine.type());
+        return DATAPACK.get(recipeManager).get(machine).ordered();
     }
 
     @Nullable

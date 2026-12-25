@@ -1,5 +1,11 @@
 {
   "type": "hbm_ntm_rebirth:crystallizer",
+  "conditions": [
+    {
+      "type": "forge:not",
+      "value": { "type": "forge:tag_empty", "tag": "forge:dusts/cinnabar" }
+    }
+  ],
   "duration": 100,
   "fluid": { "fluid": "PEROXIDE", "amount": 50 },
   "input": {

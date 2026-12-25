@@ -21,7 +21,7 @@
     "zh_cn": "钢"
   },
   "content": {
-    "en_us": "Upgraded version of iron, basic material. Used in almost everything. Initially obtained by combining sand, coal and iron in a [[blast furnace|Blast Furnace]]. Upgraded recipes are available later on via [[crucible|Crucible]] and [[rotary furnace|Rotary Furnace]].",
-    "zh_cn": "铁的升级版，是一种基础金属，几乎所有东西都要用到钢。最初可通过在[[高炉|Blast Furnace]]中混合煤炭和铁获取，而之后也有通过[[坩埚|Crucible]]和[[回转炉|Rotary Furnace]]制作的高级配方。"
+    "en_us": "Upgraded version of iron, basic material. Used in almost everything. Initially obtained by processing iron with sand or flux in a [[blast furnace|Blast Furnace]], using coal or another hot-burning fuel. Iron dust and coal dust cannot be mixed into steel scraps on a crafting table. Upgraded recipes are available later on via [[crucible|Crucible]] and [[rotary furnace|Rotary Furnace]].",
+    "zh_cn": "铁的升级版，是一种基础金属，几乎所有东西都要用到钢。最初可通过在[[高炉|Blast Furnace]]中加工铁与沙或助熔剂，并使用煤炭等高温燃料获取。工作台不能用铁粉和煤粉直接混合出钢碎料。之后也有通过[[坩埚|Crucible]]和[[回转炉|Rotary Furnace]]制作的高级配方。"
   }
 }

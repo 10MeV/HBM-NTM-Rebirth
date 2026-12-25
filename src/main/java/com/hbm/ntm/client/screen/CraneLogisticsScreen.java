@@ -114,6 +114,19 @@ public class CraneLogisticsScreen extends AbstractContainerScreen<CraneLogistics
         } else if (kind == CraneLogisticsBlockEntity.Kind.ROUTER) {
             renderRouterTooltips(graphics, mouseX, mouseY);
         }
+        if (!LegacyGuiElements.hasItemTooltip(hoveredSlot, menu.getCarried())) {
+            int upgradeX = switch (kind) {
+                case EXTRACTOR, UNBOXER -> 152;
+                case GRABBER -> 121;
+                default -> -1;
+            };
+            if (upgradeX >= 0) {
+                LegacyGuiElements.renderUpgradeInfoTooltip(graphics, font, mouseX, mouseY,
+                        leftPos + upgradeX, topPos + 23, 16, 16, menu);
+                LegacyGuiElements.renderUpgradeInfoTooltip(graphics, font, mouseX, mouseY,
+                        leftPos + upgradeX, topPos + 47, 16, 16, menu);
+            }
+        }
     }
 
     private static MutableComponent switchLabel(boolean enabled) {

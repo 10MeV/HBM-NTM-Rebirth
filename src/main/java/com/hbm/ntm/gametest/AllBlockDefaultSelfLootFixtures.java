@@ -43,7 +43,6 @@ final class AllBlockDefaultSelfLootFixtures {
         "block_cobalt",
         "block_coltan",
         "block_combine_steel",
-        "block_copper",
         "block_corium",
         "block_desh",
         "block_dineutronium",

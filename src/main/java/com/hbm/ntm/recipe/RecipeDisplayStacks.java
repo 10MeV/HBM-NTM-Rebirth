@@ -19,4 +19,10 @@ public final class RecipeDisplayStacks {
                 .map(ingredient -> Arrays.stream(ingredient.getItems()).map(ItemStack::copy).toList())
                 .toList();
     }
+
+    /** Every declared item slot needs a real member; fluid-only recipes declare no item slots. */
+    public static boolean hasResolvedInputs(Recipe<?> recipe) {
+        return recipe.getIngredients().stream().allMatch(ingredient ->
+                HbmIngredient.of(ingredient, 1).hasDisplayStacks());
+    }
 }

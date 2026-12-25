@@ -44,7 +44,7 @@ public final class AirPurifierBlockEntity extends HbmEnergyNetworkBlockEntity
     private final MachineFluidCapability fluidCapability = MachineFluidCapability.standard(
             tanks, List.of(), this::setChanged, this::isEnergyLoaded);
     private net.minecraftforge.common.util.LazyOptional<net.minecraftforge.energy.IEnergyStorage> energyInput =
-            net.minecraftforge.common.util.LazyOptional.of(this::createEnergyInput);
+            com.hbm.ntm.util.MachineCapabilityLease.create(this::createEnergyInput);
     private boolean chunkUnavailable;
     private boolean capabilitiesAvailable=true;
     private SealedRoomManager.Handle room;
@@ -91,8 +91,8 @@ public final class AirPurifierBlockEntity extends HbmEnergyNetworkBlockEntity
             return remaining;
         }
     }
-    private net.minecraftforge.energy.IEnergyStorage createEnergyInput() {
-        return new com.hbm.ntm.energy.ForgeEnergyAdapter(energy, true, false);
+    private net.minecraftforge.energy.IEnergyStorage createEnergyInput(java.util.function.BooleanSupplier available) {
+        return new com.hbm.ntm.energy.ForgeEnergyAdapter(energy, true, false, available);
     }
 
     @Override protected boolean shouldSubscribeAsReceiver() { return true; }
@@ -273,7 +273,7 @@ public final class AirPurifierBlockEntity extends HbmEnergyNetworkBlockEntity
     }
     @Override public void reviveCaps() {
         super.reviveCaps();capabilitiesAvailable=true;
-        energyInput=net.minecraftforge.common.util.LazyOptional.of(this::createEnergyInput);
+        energyInput=com.hbm.ntm.util.MachineCapabilityLease.create(this::createEnergyInput);
         fluidCapability.revive();
     }
 }

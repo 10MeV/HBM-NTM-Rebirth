@@ -55,9 +55,9 @@ public class AshpitBlockEntity extends BlockEntity implements MenuProvider, HbmL
         }
     };
     /** Full inventory capability for menu/internal callers (side == null only). */
-    private final LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> items);
+    private LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> items);
     /** Legacy ISidedInventory contract: every ash slot is output-only. */
-    private final LazyOptional<IItemHandler> externalItemHandler = LazyOptional.of(ExtractionOnlyItemHandler::new);
+    private LazyOptional<IItemHandler> externalItemHandler = com.hbm.ntm.util.MachineItemCapability.create(ExtractionOnlyItemHandler::new);
     private final HbmLegacyLoadedTileState legacyLoadedTile = new HbmLegacyLoadedTileState();
 
     private int ashLevelWood;
@@ -325,6 +325,13 @@ public class AshpitBlockEntity extends BlockEntity implements MenuProvider, HbmL
         readLegacyLoadedTileBinary(data);
         playersUsing = Math.max(0, data.readInt());
         isFull = data.readBoolean();
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        internalItemHandler = LazyOptional.of(() -> items);
+        externalItemHandler = com.hbm.ntm.util.MachineItemCapability.create(ExtractionOnlyItemHandler::new);
     }
 
     @Override

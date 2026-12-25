@@ -157,7 +157,9 @@ public final class LegacyJavaRecipeCoverageProvider implements DataProvider {
             new CountRecipeFamily("rotary_furnace", "RotaryFurnaceRecipes.java", "hbmRotaryFurnace.json",
                     "rotary_furnace", 12),
             new CountRecipeFamily("particle_accelerator", "ParticleAcceleratorRecipes.java",
-                    "hbmParticleAccelerator.json", "particle_accelerator", 11),
+                    "hbmParticleAccelerator.json", "particle_accelerator", 11,
+                    "Expensive-mode materials were retired on 2026-12-25",
+                    Map.of(9, "Degenerate Matter has no downstream use in the default recipes")),
             new CountRecipeFamily("ammo_press", "AmmoPressRecipes.java", "hbmAmmoPress.json", "ammo_press",
                     89),
             new CountRecipeFamily("annihilator", "AnnihilatorRecipes.java", "hbmAnnihilator.json",
@@ -190,16 +192,12 @@ public final class LegacyJavaRecipeCoverageProvider implements DataProvider {
                     "gas_cent", 4),
             new CountRecipeFamily("lemegeton", "LemegetonRecipes.java", "hbmLemegeton.json", "lemegeton",
                     37),
-            new CountRecipeFamily("magic", "MagicRecipes.java", null, "magic", 7,
-                    "old 2x2 book_of_ magic GUI surface is frozen by the guide/manual hard-exclusion; default datapack/crafting recipes must not be published from this table",
+            new CountRecipeFamily("magic", "MagicRecipes.java", null, "plasma_forge/book", 7,
+                    "user-authorized 2026-12-23 relocation of source orders 1, 2, 5 and 6 into plasma forge datapack recipes; the book GUI remains excluded",
                     Map.of(
-                            0, "ingot_u238m2 self-combine recipe belongs to the frozen book_of_ carrier and includes excluded special-obtainment ingot_u238m2 content",
-                            1, "rod_of_discord recipe belongs to the frozen book_of_ magic GUI carrier",
-                            2, "balefire_and_steel recipe belongs to the frozen book_of_ magic GUI carrier",
-                            3, "mysteryshovel recipe belongs to the frozen book_of_ magic GUI carrier",
-                            4, "old ingot_electronium book recipe remains excluded; user-defined Digamma exposure acquisition is published separately (2026-12-13)",
-                            5, "diamond_gavel recipe belongs to the frozen book_of_ magic GUI carrier",
-                            6, "mese_gavel recipe belongs to the frozen book_of_ magic GUI carrier")),
+                            0, "ingot_u238m2 self-combine recipe requires excluded special-obtainment ingot_u238m2 content",
+                            3, "mysteryshovel only obtains excluded ingot_u238m2 fragments from ntm_dirt",
+                            4, "retired ingot and its book recipe remain excluded; electron-degenerate matter comes from black hole compression")),
             new CountRecipeFamily("radiolysis", "RadiolysisRecipes.java", "hbmRadiolysis.json",
                     "radiolysis", 1),
             new CountRecipeFamily("radgen", "tileentity/machine/TileEntityMachineRadGen.java", null, "radgen", 28,
@@ -296,9 +294,9 @@ public final class LegacyJavaRecipeCoverageProvider implements DataProvider {
                     "All valid recipes and ingredients are searchable in JEI regardless of legacy secrecy, quality or pool"),
             new NeiRegistrationSurface("book_magic_nei", "handler/nei/BookRecipeHandler.java",
                     "main/NEIRegistry.java",
-                    "magic recipe family excluded by MagicRecipes.java / frozen book_of_ GUI carrier",
-                    "excluded",
-                    "registered in 1.7.10 NEIRegistry#listAllHandlers(); it displays MagicRecipes#getRecipes() through the book_of_ GUI/GUIBook surface, and all seven legacy magic entries are already excluded by the frozen book/manual carrier and ingot_u238m2/source-acquisition exclusions"),
+                    "HbmMachineRecipeCategory / GenericMachineRecipe.Machine.PLASMA_FORGE",
+                    "modern_machine_recipe_bridge",
+                    "four user-authorized MagicRecipes entries are exposed through plasma_forge/book; the old book GUI, u238m2 self-combine, its sole acquisition tool and the retired ingot recipe remain excluded"),
             new NeiRegistrationSurface("modern_only_radgen_jei",
                     "tileentity/machine/TileEntityMachineRadGen.java", "main/NEIRegistry.java",
                     "RadGenRecipeCategory / RadGenRecipeRuntime.displayRecipes(...)",
@@ -366,8 +364,8 @@ public final class LegacyJavaRecipeCoverageProvider implements DataProvider {
             registeredDynamicHandler("BoilingHandler.java", "boiler", "BoilerRecipeCategory",
                     "old fluid-trait boiler list is dynamic and tracked under dynamic_display_surfaces"),
             registeredExclusionHandler("BookRecipeHandler.java", "magic",
-                    "magic recipe family excluded by frozen book_of_ GUI carrier",
-                    "old book magic NEI table belongs to the frozen guide/manual/book GUI carrier and excluded item chains"),
+                    "HbmMachineRecipeCategory / GenericMachineRecipe.Machine.PLASMA_FORGE",
+                    "the old book GUI handler stays excluded; four authorized recipes moved to plasma_forge/book and are visible in the existing plasma forge category"),
             registeredHandler("CentrifugeRecipeHandler.java", "centrifuge",
                     "ItemProcessingRecipeCategory centrifuge / ModRecipes.CENTRIFUGE",
                     "old universal centrifuge handler is covered by the centrifuge datapack recipe family"),
@@ -660,6 +658,9 @@ public final class LegacyJavaRecipeCoverageProvider implements DataProvider {
                     "com.hbm.ntm.recipe.GenericMachineRecipe.Machine.PUREX + LegacyGenericRecipeImporter/ExportProvider",
                     "support_class_covered_by_family",
                     "legacy GenericRecipe subclass DTO used by PUREXRecipes; defaults are tracked by the purex machine surface"));
+    private static final Set<String> RETIRED_EXPENSIVE_PARTS = Set.of(
+            "ass.exsteelplating", "ass.exheavyframe", "ass.excircuit", "ass.exleadplating", "ass.exferroplating",
+            "ass.excomputer", "ass.bronzetubes", "ass.explastic", "ass.exgold");
     private static final Map<String, String> MOD_INTEGRATION_RECIPE_EXCLUSIONS = Map.of(
             "ass.digimemer", "legacy conditional Mekanism integration output is excluded by the mod-integration freeze");
     private static final Map<String, String> BOSS_ENTITY_RECIPE_EXCLUSIONS = Map.of(
@@ -811,7 +812,13 @@ public final class LegacyJavaRecipeCoverageProvider implements DataProvider {
                 }
                 blocked.add(entry);
             } else if (modern == null) {
-                if (MOD_INTEGRATION_RECIPE_EXCLUSIONS.containsKey(recipe.internalName())) {
+                if (recipe.internalName().startsWith("plsm.dfc")) {
+                    entry.addProperty("reason", "DFC is legacy-only. No survival recipes.");
+                    excluded.add(entry);
+                } else if (RETIRED_EXPENSIVE_PARTS.contains(recipe.internalName())) {
+                    entry.addProperty("reason", "Expensive-mode parts have no downstream use outside their own chain");
+                    excluded.add(entry);
+                } else if (MOD_INTEGRATION_RECIPE_EXCLUSIONS.containsKey(recipe.internalName())) {
                     entry.addProperty("reason", MOD_INTEGRATION_RECIPE_EXCLUSIONS.get(recipe.internalName()));
                     excluded.add(entry);
                 } else if (BOSS_ENTITY_RECIPE_EXCLUSIONS.containsKey(recipe.internalName())) {

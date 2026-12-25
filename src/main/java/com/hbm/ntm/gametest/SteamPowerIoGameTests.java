@@ -53,6 +53,69 @@ import net.minecraftforge.gametest.PrefixGameTestTemplate;
 public final class SteamPowerIoGameTests {
     private SteamPowerIoGameTests() { }
 
+    /** Resource capability absence only; source manual interactions and visual behavior are separate. */
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "remainingStateCarrierIo")
+    public static void registeredStateCarriersKeepEveryBlockStateWithoutResourceCapabilities(GameTestHelper helper) {
+        Object[][] carriers = {
+                {ModBlocks.MACHINE_UF6_TANK.get(), HexafluorideTankBlockEntity.class},
+                {ModBlocks.MACHINE_PUF6_TANK.get(), HexafluorideTankBlockEntity.class},
+                {ModBlocks.MACHINE_INDUSTRIAL_GENERATOR.get(), IndustrialGeneratorBlockEntity.class},
+                {ModBlocks.MACHINE_LPW2.get(), MachineLpw2BlockEntity.class},
+                {ModBlocks.WATZ_PUMP.get(), WatzPumpBlockEntity.class},
+                {ModBlocks.FRACTION_SPACER.get(), FractionSpacerBlockEntity.class},
+                {ModBlocks.legacyBlock("bobblehead").get(), TrinketBlockEntity.class},
+                {ModBlocks.legacyBlock("snowglobe").get(), TrinketBlockEntity.class},
+                {ModBlocks.legacyBlock("plushie").get(), TrinketBlockEntity.class},
+                {ModBlocks.BOXCAR.get(), BoxcarBlockEntity.class},
+                {ModBlocks.DECO_CRT.get(), DecoCrtBlockEntity.class},
+                {ModBlocks.DECO_COMPUTER.get(), DecoComputerBlockEntity.class},
+                {ModBlocks.VINE_PHOSPHOR.get(), PhosphorVineBlockEntity.class},
+                {ModBlocks.PLANT_REEDS.get(), LegacyReedsBlockEntity.class},
+                {ModBlocks.PLATEMETAL.get(), PlatemetalBlockEntity.class}
+        };
+        var level = helper.getLevel();
+        var pos = zirnoxTestPos(helper, 479000, 149000);
+        level.getChunkAt(pos);
+        for (Object[] carrier : carriers) {
+            Block block = (Block) carrier[0];
+            Class<?> expected = (Class<?>) carrier[1];
+            for (var state : block.getStateDefinition().getPossibleStates()) {
+                if (block == ModBlocks.VINE_PHOSPHOR.get()) {
+                    level.setBlock(pos.above(), Blocks.STONE.defaultBlockState(),
+                            Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+                }
+                if (block == ModBlocks.PLANT_REEDS.get()) {
+                    level.setBlock(pos.below(), Blocks.WATER.defaultBlockState(),
+                            Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+                }
+                level.setBlock(pos, state, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+                try {
+                    check(state.canSurvive(level, pos), "supported carrier state " + state);
+                    var entity = level.getBlockEntity(pos);
+                    check(expected.isInstance(entity), "actual registered carrier " + state);
+                    check(entity.getType().isValid(state), "registered type accepts carrier state " + state);
+                    for (Direction side : Direction.values()) {
+                        check(!entity.getCapability(ForgeCapabilities.ITEM_HANDLER, side).isPresent(),
+                                "state carrier has no item port " + state + " " + side);
+                        check(!entity.getCapability(ForgeCapabilities.FLUID_HANDLER, side).isPresent(),
+                                "state carrier has no fluid port " + state + " " + side);
+                        check(!entity.getCapability(ForgeCapabilities.ENERGY, side).isPresent(),
+                                "state carrier has no FE port " + state + " " + side);
+                    }
+                    check(!entity.getCapability(ForgeCapabilities.ITEM_HANDLER).isPresent()
+                                    && !entity.getCapability(ForgeCapabilities.FLUID_HANDLER).isPresent()
+                                    && !entity.getCapability(ForgeCapabilities.ENERGY).isPresent(),
+                            "state carrier has no unsided resource facade " + state);
+                } finally {
+                    level.removeBlock(pos, false);
+                    level.removeBlock(pos.above(), false);
+                    level.removeBlock(pos.below(), false);
+                }
+            }
+        }
+        helper.succeed();
+    }
+
     private static BlockPos zirnoxTestPos(GameTestHelper helper, int x, int z) {
         return helper.absolutePos(new BlockPos(x, 0, z)).atY(helper.getLevel().getMaxBuildHeight() - 32);
     }
@@ -1505,7 +1568,7 @@ public final class SteamPowerIoGameTests {
             try {
                 boolean damaged=host instanceof com.hbm.ntm.turret.DamagedTurretBlockEntityBase;boolean howard=host instanceof com.hbm.ntm.turret.TurretHowardBlockEntity;boolean howardDamaged=host instanceof com.hbm.ntm.turret.TurretHowardDamagedBlockEntity;boolean sentryDamaged=host instanceof com.hbm.ntm.turret.TurretSentryDamagedBlockEntity;
                 if(host instanceof com.hbm.ntm.turret.TurretMaxwellBlockEntity) {
-                    host.getItems().setStackInSlot(1,new ItemStack(ModItems.UPGRADE_POWER_3.get()));host.getItems().setStackInSlot(2,new ItemStack(ModItems.UPGRADE_POWER_3.get()));host.getItems().setStackInSlot(3,new ItemStack(ModItems.UPGRADE_SPEED_3.get()));host.getItems().setStackInSlot(4,new ItemStack(ModItems.UPGRADE_OVERDRIVE_3.get()));noncoreInvoke(host,"updateServerTick");equal(8200,((Number)noncoreInvoke(host,"getConsumption")).longValue(),"source Maxwell two power3 slots sum6 not max3");long before=host.getPower();float health=victim.getHealth();noncoreInvoke(host,"updateFiringTick");equal(before-82000,host.getPower(),"source Maxwell shot spends10xconsumption");check(Math.abs(health-victim.getHealth()-8.5F)<.001,"source Maxwell damage(overdrive3*10+speed3+1)*.25");host.setPower(81999);health=victim.getHealth();noncoreInvoke(host,"updateFiringTick");equal(81999,host.getPower(),"source Maxwell belowshot demand noHEdebit");check(victim.getHealth()==health,"source Maxwell blocked shot nohurt");
+                    host.getItems().setStackInSlot(1,new ItemStack(ModItems.UPGRADE_POWER_3.get()));host.getItems().setStackInSlot(2,new ItemStack(ModItems.UPGRADE_POWER_3.get()));host.getItems().setStackInSlot(3,new ItemStack(ModItems.UPGRADE_SPEED_3.get()));host.getItems().setStackInSlot(4,new ItemStack(ModItems.UPGRADE_OVERDRIVE_3.get()));noncoreInvoke(host,"updateServerTick");equal(8200,((Number)noncoreInvoke(host,"getConsumption")).longValue(),"source Maxwell two power3 slots sum6 not max3");long before=host.getPower();float health=victim.getHealth();noncoreInvoke(host,"updateFiringTick");equal(before-82000,host.getPower(),"source Maxwell shot spends10xconsumption");check(Math.abs(health-victim.getHealth()-9.25F)<.001,"balanced Maxwell base1 plus speed3*.25 plus overdrive3*2.5");host.setPower(81999);health=victim.getHealth();noncoreInvoke(host,"updateFiringTick");equal(81999,host.getPower(),"source Maxwell belowshot demand noHEdebit");check(victim.getHealth()==health,"source Maxwell blocked shot nohurt");
                 } else if(host instanceof com.hbm.ntm.turret.TurretFritzBlockEntity fritz) {
                     fritz.getTank().setTankType(HbmFluids.DIESEL);fritz.getTank().setFill(1);noncoreInvoke(host,"updateFiringTick");equal(1,fritz.getTank().getFill(),"source Fritz below2mB doesn'tfire");fritz.getTank().setFill(3);noncoreInvoke(host,"updateFiringTick");equal(1,fritz.getTank().getFill(),"source Fritz exact2mB shotdebit");
                 } else if(host instanceof com.hbm.ntm.turret.TurretArtyBlockEntity) {
@@ -3455,6 +3518,148 @@ public final class SteamPowerIoGameTests {
         helper.succeed();
     }
 
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "fluidDisplaySync")
+    public static void fluidMachinesPublishFinalTanksAfterLateTransfersWithoutOverlayRollback(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var blocks = List.of(ModBlocks.MACHINE_TOWER_SMALL.get(), ModBlocks.MACHINE_TOWER_LARGE.get(),
+                ModBlocks.MACHINE_CONDENSER.get(), ModBlocks.MACHINE_CONDENSER_POWERED.get(),
+                ModBlocks.MACHINE_TURBINE.get(), ModBlocks.MACHINE_INDUSTRIAL_TURBINE.get(), ModBlocks.MACHINE_LARGE_TURBINE.get(),
+                ModBlocks.MACHINE_STEAM_ENGINE.get(), ModBlocks.MACHINE_BOILER.get(),
+                ModBlocks.MACHINE_INDUSTRIAL_BOILER.get(), ModBlocks.PUMP_STEAM.get(), ModBlocks.PUMP_ELECTRIC.get());
+        int index = 0;
+        for (var block : blocks) {
+            var pos = helper.absolutePos(new BlockPos(382000 + index++ * 32, 160, 130000));
+            level.getChunkAt(pos);
+            level.setBlock(pos, block.defaultBlockState(), Block.UPDATE_ALL);
+            var host = (HbmFluidBlockEntity) level.getBlockEntity(pos);
+            var client = (HbmFluidBlockEntity) host.getType().create(pos, host.getBlockState());
+            try {
+                host.getAllTanks().get(0).setFill(1000);
+                if (host instanceof SmallCoolingTowerBlockEntity tower) SmallCoolingTowerBlockEntity.serverTick(level, pos, host.getBlockState(), tower);
+                else if (host instanceof LargeCoolingTowerBlockEntity tower) LargeCoolingTowerBlockEntity.serverTick(level, pos, host.getBlockState(), tower);
+                else if (host instanceof CondenserBlockEntity condenser) CondenserBlockEntity.serverTick(level, pos, host.getBlockState(), condenser);
+                else if (host instanceof PoweredCondenserBlockEntity condenser) PoweredCondenserBlockEntity.serverTick(level, pos, host.getBlockState(), condenser);
+                else if (host instanceof IndustrialSteamTurbineBlockEntity turbine) IndustrialSteamTurbineBlockEntity.serverTick(level, pos, host.getBlockState(), turbine);
+                else if (host instanceof LegacyLargeTurbineBlockEntity turbine) LegacyLargeTurbineBlockEntity.serverTick(level, pos, host.getBlockState(), turbine);
+                else if (host instanceof SteamTurbineBlockEntity turbine) SteamTurbineBlockEntity.serverTick(level, pos, host.getBlockState(), turbine);
+                else if (host instanceof SteamEngineBlockEntity engine) SteamEngineBlockEntity.serverTick(level, pos, host.getBlockState(), engine);
+                else if (host instanceof BoilerBlockEntity boiler) { boiler.addHeat(10000); BoilerBlockEntity.serverTick(level, pos, host.getBlockState(), boiler); }
+                else if (host instanceof WaterPumpBlockEntity pump) WaterPumpBlockEntity.serverTick(level, pos, host.getBlockState(), pump);
+
+                // Another machine transfers fluid after this host's own ticker.
+                var state = new com.hbm.ntm.network.HbmTileBinarySyncState();
+                var channel = host.getClientTileBinarySyncChannel();
+                com.hbm.ntm.network.HbmFluidTileSync.schedule(host, channel, 150, state);
+                for (int transfer = 0; transfer < 12; transfer++) {
+                    for (var tank : host.getAllTanks()) {
+                        tank.setFill(Math.min(tank.getMaxFill(), 70001 + transfer));
+                    }
+                    com.hbm.ntm.network.HbmFluidTileSync.schedule(host, channel, 150, state);
+                }
+                var frozenRuntime = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+                byte[] runtime;
+                try {
+                    host.serializeLegacyBufPacket(frozenRuntime);
+                    runtime = new byte[frozenRuntime.readableBytes()];
+                    frozenRuntime.readBytes(runtime);
+                } finally {
+                    frozenRuntime.release();
+                }
+                // No further networkPackNT call: the queued packet must still
+                // include another producer's final transfer after our ticker.
+                for (var tank : host.getAllTanks()) tank.setFill(Math.min(tank.getMaxFill(), 80003));
+                equal(0, state.totalSent(), "fluid snapshot must wait until all late transfers finish " + block);
+                com.hbm.ntm.network.HbmFluidTileSync.flush(level);
+                equal(1, state.totalSent(), "many same-tick transfers publish one snapshot " + block);
+
+                var wire = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+                try {
+                    host.writeClientTileBinaryData(wire, runtime);
+                    byte[] expected = new byte[wire.readableBytes()];
+                    wire.getBytes(wire.readerIndex(), expected);
+                    check(!state.shouldSend(expected, level.getGameTime(), 0),
+                            "published payload must contain the final late-transfer tanks " + block);
+                    client.handleUpdateTag(host.getUpdateTag());
+                    var expectedTanks = client.inspectFluidTankSnapshot();
+                    client.handleClientTileBinaryData(channel, wire);
+                    equal(0, wire.readableBytes(), "fluid runtime envelope fully consumed " + block);
+                    check(expectedTanks.equals(client.inspectFluidTankSnapshot()),
+                            "legacy runtime packet must not roll back current tanks " + block);
+                    client.handleUpdateTag(host.getUpdateTag());
+                    check(expectedTanks.equals(client.inspectFluidTankSnapshot()),
+                            "reversing vanilla and binary delivery must keep identical tank values " + block);
+                } finally {
+                    wire.release();
+                }
+
+                com.hbm.ntm.network.HbmFluidTileSync.schedule(host, channel, 150, state);
+                level.removeBlock(pos, false);
+                com.hbm.ntm.network.HbmFluidTileSync.flush(level);
+                equal(1, state.totalSent(), "removed machines must discard queued snapshots " + block);
+            } finally {
+                level.removeBlock(pos, false);
+                com.hbm.ntm.network.HbmFluidTileSync.flush(level);
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "fluidDisplaySync")
+    public static void fullSpeedIndustrialTurbineAndCoolingTowerKeepFinalDisplayAndExactFluidConservation(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var turbinePos = helper.absolutePos(new BlockPos(383000, 160, 130000));
+        var towerPos = turbinePos.east(32);
+        level.getChunkAt(turbinePos);
+        level.getChunkAt(towerPos);
+        level.setBlock(turbinePos, ModBlocks.MACHINE_INDUSTRIAL_TURBINE.get().defaultBlockState(), Block.UPDATE_ALL);
+        level.setBlock(towerPos, ModBlocks.MACHINE_TOWER_LARGE.get().defaultBlockState(), Block.UPDATE_ALL);
+        var turbine = (IndustrialSteamTurbineBlockEntity) level.getBlockEntity(turbinePos);
+        var tower = (LargeCoolingTowerBlockEntity) level.getBlockEntity(towerPos);
+        var client = new LargeCoolingTowerBlockEntity(towerPos, tower.getBlockState());
+        var trait = HbmFluids.STEAM.getTrait(com.hbm.ntm.fluid.trait.CoolableFluidTrait.class);
+        long produced = 0, condensed = 0;
+        try {
+            for (int tick = 0; tick < 1600; tick++) {
+                turbine.getInputTank().setFill(turbine.getInputTank().getMaxFill());
+                // The tower runs before its steam supplier. This is precisely
+                // the old empty binary sample followed by a nonempty update tag.
+                LargeCoolingTowerBlockEntity.serverTick(level, towerPos, tower.getBlockState(), tower);
+                condensed += tower.getThroughput();
+                var runtime = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+                byte[] captured;
+                try {
+                    tower.serializeLegacyBufPacket(runtime);
+                    captured = new byte[runtime.readableBytes()];
+                    runtime.readBytes(captured);
+                } finally { runtime.release(); }
+                IndustrialSteamTurbineBlockEntity.serverTick(level, turbinePos, turbine.getBlockState(), turbine);
+                int spent = turbine.getOutputTank().getFill();
+                produced += turbine.getLastOutputProduced();
+                equal(0, tower.transferFluid(HbmFluids.SPENTSTEAM, 0, spent), "tower accepts all actual turbine exhaust");
+                turbine.useUpFluid(HbmFluids.SPENTSTEAM, 0, spent);
+                tower.useUpFluid(HbmFluids.WATER, 0, tower.getOutputTank().getFill());
+                var wire = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+                try {
+                    tower.writeClientTileBinaryData(wire, captured);
+                    client.handleUpdateTag(tower.getUpdateTag());
+                    client.handleClientTileBinaryData(tower.getClientTileBinarySyncChannel(), wire);
+                    equal(tower.getInputTank().getFill(), client.getInputTank().getFill(),
+                            "late exhaust must survive the tower's older empty runtime sample at tick " + tick);
+                    equal(tower.getOutputTank().getFill(), client.getOutputTank().getFill(), "drained water stays drained");
+                } finally { wire.release(); }
+                equal(produced, condensed + tower.getInputTank().getFill(), "exact exhaust/water conservation each tick");
+                equal(turbine.getLastInputUsed() / trait.getAmountRequired() * trait.getAmountProduced(),
+                        turbine.getLastOutputProduced(), "steam conversion ratio remains exact at full speed");
+            }
+            check(turbine.getSpin() > 0.999D, "exercise the reported full-speed operating point");
+        } finally {
+            level.removeBlock(turbinePos, false);
+            level.removeBlock(towerPos, false);
+            com.hbm.ntm.network.HbmFluidTileSync.flush(level);
+        }
+        helper.succeed();
+    }
+
     /** Keep synchronous boiler overrides off the auto-saving file/watcher path. */
     private static final class CommonConfigScope implements AutoCloseable {
         private final com.electronwill.nightconfig.core.CommentedConfig previous;
@@ -3483,6 +3688,379 @@ public final class SteamPowerIoGameTests {
         source.valueMap().forEach((key, value) -> copy.valueMap().put(key,
                 value instanceof com.electronwill.nightconfig.core.UnmodifiableConfig nested ? copyConfig(nested) : value));
         return copy;
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "fluidPortGeometry", timeoutTicks = 300)
+    public static void correctedPetroAndBlastPortsTransferInAllHorizontalFacings(GameTestHelper helper) {
+        boolean[] started = {false};
+        helper.onEachTick(() -> {
+            if (started[0] || helper.getLevel().getGameTime() % 20L != 0L) return;
+            started[0] = true;
+            try {
+                auditCorrectedPetroAndBlastPorts(helper);
+                helper.succeed();
+            } catch (ReflectiveOperationException exception) {
+                throw new AssertionError(exception);
+            }
+        });
+    }
+
+    private static void auditCorrectedPetroAndBlastPorts(GameTestHelper helper) throws ReflectiveOperationException {
+        var level = helper.getLevel();
+        var anchor = zirnoxTestPos(helper, 384000, 130000);
+        var portsMethod = HbmFluidBlockEntity.class.getDeclaredMethod("getFluidPorts");
+        portsMethod.setAccessible(true);
+        int count = 0;
+        for (var block : List.of(ModBlocks.MACHINE_BLAST_FURNACE.get(), ModBlocks.MACHINE_CATALYTIC_CRACKER.get(),
+                ModBlocks.MACHINE_CATALYTIC_REFORMER.get())) {
+            for (Direction facing : Direction.Plane.HORIZONTAL) {
+                var pos = anchor.offset(count++ * 40, 0, 0);
+                for (int x = -16; x <= 16; x += 16) for (int z = -16; z <= 16; z += 16) level.getChunkAt(pos.offset(x, 0, z));
+                for (BlockPos clear : BlockPos.betweenClosed(pos.offset(-8, -1, -8), pos.offset(8, 16, 8))) level.removeBlock(clear, false);
+                var state = block.defaultBlockState().setValue(HorizontalMachineBlock.FACING, facing);
+                level.setBlock(pos, state, Block.UPDATE_ALL);
+                ((LegacyMultiblockPlaceable) block).completeDirectMultiblockPlacement(level, pos, state, null, ItemStack.EMPTY);
+                var host = (HbmFluidBlockEntity) level.getBlockEntity(pos);
+                var expected = correctedMachinePorts(host, facing);
+                var actual = new java.util.HashSet<HbmFluidUtil.FluidPort>();
+                for (var port : (Iterable<HbmFluidUtil.FluidPort>) portsMethod.invoke(host)) actual.add(port);
+                check(actual.equals(new java.util.HashSet<>(expected)), "complete independent source port set " + block + " " + facing);
+                var layout = ((com.hbm.ntm.block.LegacyVisibleMultiblockMachineBlock) block).definition().layout(state);
+                try {
+                    for (var port : expected) {
+                        var pipePos = port.connectorPos(pos);
+                        var proxyPos = pipePos.relative(port.direction().getOpposite());
+                        check(!layout.containsOffset(port.offset()) && level.isEmptyBlock(pipePos), "pipe outside complete structure " + block + " " + facing + " " + port);
+                        check(level.getBlockEntity(proxyPos) instanceof MultiblockDummyBlockEntity, "real fluid proxy exists " + proxyPos);
+                        check(MultiblockHelper.resolveCoreBlockEntity(level, proxyPos) == host, "real proxy resolves to live core " + proxyPos);
+                        var receiver = (HbmStandardFluidReceiver) host;
+                        for (var input : receiver.getReceivingTanks()) {
+                            for (int replacement = 0; replacement < 2; replacement++) {
+                                pipe(level, pipePos, input.getTankType());
+                                HbmFluidNodespace.tick(level);
+                                tickCorrectedPortHost(level, host);
+                                input.setFill(0);
+                                var sourceTank = new HbmFluidTank(input.getTankType(), 37).withPressure(input.getPressure());
+                                sourceTank.setFill(37);
+                                var source = new Tanks(sourceTank);
+                                var net = HbmFluidNodespace.getNode(level, pipePos, input.getTankType()).getFluidNet();
+                                check(net != null && net.isValid(), "real input network " + port);
+                                net.addProvider(source);
+                                net.update();
+                                equal(37, input.getFill(), "typed input through complete " + block + " " + facing + " " + port + " replaced=" + replacement);
+                                equal(0, sourceTank.getFill(), "exact input debit");
+                                net.removeProvider(source);
+                                input.setFill(0);
+                                level.removeBlock(pipePos, false);
+                                HbmFluidNodespace.rebuildChanged(level);
+                            }
+                        }
+                        check(MultiblockHelper.resolveCoreBlockEntity(level, proxyPos) == host, "pipe replacement preserves the structure");
+                    }
+                } finally {
+                    for (var tank : host.getAllTanks()) tank.setFill(0);
+                    for (BlockPos clear : BlockPos.betweenClosed(pos.offset(-8, -1, -8), pos.offset(8, 16, 8))) level.removeBlock(clear, false);
+                }
+            }
+        }
+    }
+
+    private static void tickCorrectedPortHost(ServerLevel level, HbmFluidBlockEntity host) {
+        if (host instanceof BlastFurnaceBlockEntity blast) BlastFurnaceBlockEntity.serverTick(level, host.getBlockPos(), host.getBlockState(), blast);
+        else LegacyRemoteFluidMachineBlockEntity.serverTick(level, host.getBlockPos(), host.getBlockState(), (LegacyRemoteFluidMachineBlockEntity) host);
+    }
+
+    private static List<HbmFluidUtil.FluidPort> correctedMachinePorts(HbmFluidBlockEntity host, Direction facing) {
+        // Independently translated from each old TileEntity#getPorts, including PortDef's outward step.
+        if (host instanceof BlastFurnaceBlockEntity) return List.of(
+                HbmFluidUtil.FluidPort.of(2, 0, 0, Direction.EAST), HbmFluidUtil.FluidPort.of(-2, 0, 0, Direction.WEST),
+                HbmFluidUtil.FluidPort.of(0, 0, 2, Direction.SOUTH), HbmFluidUtil.FluidPort.of(0, 0, -2, Direction.NORTH),
+                new HbmFluidUtil.FluidPort(new BlockPos(facing.getStepX() * 2, 3, facing.getStepZ() * 2), facing),
+                new HbmFluidUtil.FluidPort(new BlockPos(facing.getStepX() * 2, 5, facing.getStepZ() * 2), facing),
+                HbmFluidUtil.FluidPort.of(0, 7, 0, Direction.UP));
+        var side = facing.getClockWise();
+        int[][] positions = host instanceof CatalyticCrackerBlockEntity
+                ? new int[][] {{4,1,0},{4,-2,0},{-4,1,1},{-4,-2,1},{2,3,2},{2,-4,3},{-2,3,2},{-2,-4,3}}
+                : new int[][] {{2,1,0},{2,-1,0},{-2,1,1},{-2,-1,1},{0,3,2},{0,-3,3}};
+        var result = new ArrayList<HbmFluidUtil.FluidPort>();
+        for (int[] point : positions) {
+            var direction = switch (point[2]) { case 0 -> facing; case 1 -> facing.getOpposite(); case 2 -> side; default -> side.getOpposite(); };
+            result.add(new HbmFluidUtil.FluidPort(com.hbm.ntm.multiblock.LegacyMultiblockOffsets.relative(facing, side, point[0], point[1], 0), direction));
+        }
+        return result;
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "fluidPortGeometry", timeoutTicks = 300)
+    public static void paSourceAllTenPortsMatchAssembledStructureInEveryFacing(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var block = ModBlocks.PA_SOURCE.get();
+        var anchor = zirnoxTestPos(helper, 385000, 130000);
+        int index = 0;
+        for (Direction facing : Direction.Plane.HORIZONTAL) {
+            var pos = anchor.offset(index++ * 40, 0, 0);
+            for (int x = -16; x <= 16; x += 16) for (int z = -16; z <= 16; z += 16) level.getChunkAt(pos.offset(x, 0, z));
+            for (BlockPos clear : BlockPos.betweenClosed(pos.offset(-7, -3, -7), pos.offset(7, 3, 7))) level.removeBlock(clear, false);
+            var state = block.defaultBlockState().setValue(HorizontalMachineBlock.FACING, facing);
+            level.setBlock(pos, state, Block.UPDATE_ALL);
+            ((LegacyMultiblockPlaceable) block).completeDirectMultiblockPlacement(level, pos, state, null, ItemStack.EMPTY);
+            var host = (PASourceBlockEntity) level.getBlockEntity(pos);
+            equal(10, host.fluidPorts().size(), "source has seven side and three bottom coolant ports");
+            check(host.energyPorts().stream().map(p -> new HbmFluidUtil.FluidPort(p.offset(), p.direction())).toList().equals(host.fluidPorts()), "HE and coolant share the exact source geometry");
+            equal(3, host.fluidPorts().stream().filter(p -> p.direction() == Direction.DOWN).count(), "three bottom ports point down in every horizontal facing");
+            try {
+                for (var port : host.fluidPorts()) {
+                    var pipePos = port.connectorPos(pos);
+                    var proxyPos = pipePos.relative(port.direction().getOpposite());
+                    check(level.isEmptyBlock(pipePos), "source coolant connector remains outside full structure " + facing + " " + port);
+                    check(level.getBlockEntity(proxyPos) instanceof MultiblockDummyBlockEntity, "source coolant port has a real proxy " + facing + " " + port);
+                    check(MultiblockHelper.resolveCoreBlockEntity(level, proxyPos) == host, "source proxy resolves to its complete core");
+                    var input = host.getColdCoolant();
+                    for (int replacement = 0; replacement < 2; replacement++) {
+                        pipe(level, pipePos, input.getTankType());
+                        HbmFluidNodespace.tick(level);
+                        host.serverTick();
+                        input.setFill(0);
+                        var sourceTank = new HbmFluidTank(input.getTankType(), 37).withPressure(input.getPressure());
+                        sourceTank.setFill(37);
+                        var provider = new Tanks(sourceTank);
+                        var net = HbmFluidNodespace.getNode(level, pipePos, input.getTankType()).getFluidNet();
+                        check(net != null && net.isValid(), "source live coolant pipe network");
+                        net.addProvider(provider);
+                        net.update();
+                        equal(37, input.getFill(), "source real coolant received at " + facing + " " + port + " replacement=" + replacement);
+                        equal(0, sourceTank.getFill(), "source exact coolant debit");
+                        net.removeProvider(provider);
+                        input.setFill(0);
+                        level.removeBlock(pipePos, false);
+                        HbmFluidNodespace.rebuildChanged(level);
+                    }
+                    check(MultiblockHelper.resolveCoreBlockEntity(level, proxyPos) == host, "source structure survives both pipe removals");
+                }
+            } finally {
+                for (var tank : host.getAllTanks()) tank.setFill(0);
+                for (BlockPos clear : BlockPos.betweenClosed(pos.offset(-7, -3, -7), pos.offset(7, 3, 7))) level.removeBlock(clear, false);
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "remainingDysonIo", timeoutTicks = 600)
+    public static void dysonFourVariantsKeepAllFacingSourceMaterialAndEnergyIo(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var base = helper.absolutePos(new BlockPos(386000, 0, 130000)).atY(level.getMaxBuildHeight() - 56);
+        int index = 0;
+        for (var block : List.of(ModBlocks.DYSON_LAUNCHER.get(), ModBlocks.DYSON_RECEIVER.get(),
+                ModBlocks.DYSON_CONVERTER_HE.get(), ModBlocks.DYSON_CONVERTER_TU.get())) {
+            for (var facing : Direction.Plane.HORIZONTAL) {
+                var pos = base.offset(index++ * 64, 0, 0);
+                for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) level.getChunkAt(pos.offset(x * 16, 0, z * 16));
+                for (var at : BlockPos.betweenClosed(pos.offset(-18, -3, -18), pos.offset(18, 24, 18))) level.removeBlock(at, false);
+                var state = block.defaultBlockState().setValue(HorizontalMachineBlock.FACING, facing);
+                var layout = block.getMultiblockLayout(state, level, pos);
+                level.setBlock(pos, state, Block.UPDATE_ALL);
+                block.completeDirectMultiblockPlacement(level, pos, state, null, ItemStack.EMPTY);
+                var host = (com.hbm.ntm.dyson.DysonMachineBlockEntity) level.getBlockEntity(pos);
+                check(host != null && MultiblockHelper.isLayoutComplete(level, pos, layout), "Dyson complete source structure " + block + " " + facing);
+                var cachedItems = new ArrayList<net.minecraftforge.items.IItemHandler>();
+                var cachedEnergy = new ArrayList<net.minecraftforge.energy.IEnergyStorage>();
+                try {
+                    for (var face : Direction.values()) {
+                        check(!host.getCapability(ForgeCapabilities.FLUID_HANDLER, face).isPresent(), "no invented Dyson fluid inventory");
+                        var item = host.getCapability(ForgeCapabilities.ITEM_HANDLER, face);
+                        var energy = host.getCapability(ForgeCapabilities.ENERGY, face);
+                        boolean launcher = block == ModBlocks.DYSON_LAUNCHER.get();
+                        boolean he = block == ModBlocks.DYSON_CONVERTER_HE.get();
+                        check(item.isPresent() == launcher, "only source launcher has member item automation");
+                        check(energy.isPresent() == (launcher || he), "only source launcher and HE converter have electric resource IO");
+                        item.ifPresent(view -> {
+                            cachedItems.add(view);
+                            equal(1, view.getSlots(), "source automation hides manual satellite chip");
+                            equal(4, view.getSlotLimit(0), "source maximum four members per launch");
+                            var offered = new ItemStack(ModItems.SWARM_MEMBER.get(), 7);
+                            offered.getOrCreateTag().putString("dyson_io", "preserve");
+                            host.inventory().setStackInSlot(0, ItemStack.EMPTY);
+                            equal(3, view.insertItem(0, offered.copy(), true).getCount(), "source member simulation admits exactly four");
+                            check(host.inventory().getStackInSlot(0).isEmpty(), "member simulation does not mutate");
+                            equal(3, view.insertItem(0, offered.copy(), false).getCount(), "source member actual capacity four");
+                            equal(4, host.inventory().getStackInSlot(0).getCount(), "source member count credited once");
+                            check(ItemStack.isSameItemSameTags(offered, host.inventory().getStackInSlot(0)), "member NBT survives insertion");
+                            var wrong = new ItemStack(Items.DIRT, 7);
+                            check(ItemStack.matches(wrong, view.insertItem(0, wrong.copy(), false)), "source member filter refuses unrelated material");
+                            equal(1, view.extractItem(0, 1, true).getCount(), "source member extraction simulation");
+                            equal(4, host.inventory().getStackInSlot(0).getCount(), "source extraction simulation read only");
+                            equal(1, view.extractItem(0, 1, false).getCount(), "source real extraction one");
+                            equal(3, host.inventory().getStackInSlot(0).getCount(), "source extraction exact debit");
+                            host.inventory().setStackInSlot(0, ItemStack.EMPTY);
+                        });
+                        energy.ifPresent(view -> {
+                            cachedEnergy.add(view);
+                            if (launcher) {
+                                host.setPower(0);
+                                equal(7, view.receiveEnergy(7, true), "launcher HE simulation admits native capacity");
+                                equal(0, host.getPower(), "launcher simulation cannot charge");
+                                equal(7, view.receiveEnergy(7, false), "launcher actual HE credit");
+                                equal(7, host.getPower(), "launcher native/Forge authority identical");
+                                equal(0, view.extractEnergy(7, false), "source launcher is input only");
+                            } else {
+                                host.setPower(100);
+                                equal(0, view.receiveEnergy(7, false), "source HE converter is output only");
+                                equal(7, view.extractEnergy(7, true), "HE converter output simulation");
+                                equal(100, host.getPower(), "HE output simulation read only");
+                                equal(7, view.extractEnergy(7, false), "HE converter actual output");
+                                equal(93, host.getPower(), "HE converter exact native debit");
+                            }
+                        });
+                    }
+                    if (block == ModBlocks.DYSON_LAUNCHER.get() || block == ModBlocks.DYSON_CONVERTER_HE.get()) {
+                        boolean launcher = block == ModBlocks.DYSON_LAUNCHER.get();
+                        var side = facing.getClockWise();
+                        int portCount = launcher ? 5 : 1;
+                        for (int portIndex = 0; portIndex < portCount; portIndex++) {
+                            var connector = launcher ? pos.relative(facing, -portIndex).relative(side, -3) : pos.relative(facing, -5);
+                            var outward = launcher ? side.getOpposite() : facing.getOpposite();
+                            var proxy = connector.relative(outward.getOpposite());
+                            check(!layout.containsOffset(connector.subtract(pos)) && level.isEmptyBlock(connector), "source electric connector is outside actual Dyson structure");
+                            check(level.getBlockEntity(proxy) instanceof MultiblockDummyBlockEntity && MultiblockHelper.resolveCoreBlockEntity(level, proxy) == host, "source electric connector has a live power proxy");
+                            for (int replacement = 0; replacement < 2; replacement++) {
+                                level.setBlock(connector, ModBlocks.RED_CABLE.get().defaultBlockState(), Block.UPDATE_ALL);
+                                ((com.hbm.ntm.energy.HbmEnergyNodeHost) level.getBlockEntity(connector)).refreshEnergyNode();
+                                com.hbm.ntm.energy.HbmEnergyNodespace.tick(level);
+                                host.setPower(launcher ? 0 : 503); host.tick();
+                                var net = com.hbm.ntm.energy.HbmEnergyUtil.getPowerNet(level, connector);
+                                check(net != null && net.isValid(), "source actual Dyson cable network exists after replacement");
+                                var endpoint = new com.hbm.ntm.energy.HbmEnergyStorage(1000);
+                                if (launcher) { endpoint.setPower(503); net.addProvider(endpoint); }
+                                else net.addReceiver(endpoint);
+                                equal(503, net.update(), "source actual Dyson cable transfers exact native amount " + block + " " + facing + " replacement=" + replacement);
+                                equal(launcher ? 503 : 0, host.getPower(), "Dyson real cable debit/credit owns one buffer");
+                                equal(launcher ? 0 : 503, endpoint.getPower(), "real adjacent endpoint exact opposite debit/credit");
+                                if (launcher) net.removeProvider(endpoint); else net.removeReceiver(endpoint);
+                                level.removeBlock(connector, false);
+                                com.hbm.ntm.energy.HbmEnergyNodespace.tick(level);
+                            }
+                        }
+                    }
+                    if (block == ModBlocks.DYSON_LAUNCHER.get()) {
+                        var rear = pos.relative(facing, -9);
+                        check(!layout.containsOffset(rear.subtract(pos)), "source rear item pull is outside launcher structure");
+                        level.setBlock(rear, Blocks.CHEST.defaultBlockState(), Block.UPDATE_ALL);
+                        var source = (net.minecraft.world.level.block.entity.ChestBlockEntity) level.getBlockEntity(rear);
+                        var members = new ItemStack(ModItems.SWARM_MEMBER.get(), 5);
+                        members.getOrCreateTag().putString("dyson_pull", "preserve");
+                        source.setItem(0, new ItemStack(Items.DIRT, 5)); source.setItem(1, members.copy());
+                        host.inventory().setStackInSlot(0, ItemStack.EMPTY); host.setPower(0);
+                        for (int tick = 0; tick < 4; tick++) {
+                            host.tick();
+                            equal(tick + 1, host.inventory().getStackInSlot(0).getCount(), "source rear pull transfers one member per tick");
+                            equal(4 - tick, source.getItem(1).getCount(), "source rear inventory debited once per member");
+                        }
+                        host.tick(); equal(4, host.inventory().getStackInSlot(0).getCount(), "full four-member launcher stops pulling");
+                        equal(1, source.getItem(1).getCount(), "blocked rear pull preserves remaining source member");
+                        equal(5, source.getItem(0).getCount(), "unrelated source inventory unchanged");
+                        check(ItemStack.isSameItemSameTags(members, host.inventory().getStackInSlot(0)), "rear pull preserves source member NBT");
+                        level.removeBlock(rear, false);
+                    }
+                    if (block == ModBlocks.DYSON_CONVERTER_HE.get() || block == ModBlocks.DYSON_CONVERTER_TU.get()) {
+                        int intake = block == ModBlocks.DYSON_CONVERTER_HE.get() ? 4 : 6;
+                        check(!host.provideEnergy(pos.above(), 503), "source beam rejects wrong intake cell");
+                        check(host.provideEnergy(pos.relative(facing, intake).above(), 503), "source beam accepts correct facing-relative intake");
+                        if (intake == 4) equal(503, host.getPower(), "source HE beam credits transient authority");
+                        else { equal(503, host.getHeatStored(), "source TU beam credits thermal authority"); host.useUpHeat(7); equal(496, host.getHeatStored(), "source thermal consumer exact debit"); }
+                    }
+                    var itemBefore = host.inventory().serializeNBT().copy(); long heBefore = host.getPower();
+                    host.setRemoved();
+                    for (var view : cachedItems) {
+                        var offered = new ItemStack(ModItems.SWARM_MEMBER.get(), 1);
+                        check(ItemStack.matches(offered, view.insertItem(0, offered.copy(), true)) && ItemStack.matches(offered, view.insertItem(0, offered.copy(), false)), "retired launcher cached material input refuses");
+                        check(view.extractItem(0, 1, true).isEmpty() && view.extractItem(0, 1, false).isEmpty(), "retired launcher cached output refuses");
+                    }
+                    for (var view : cachedEnergy) {
+                        equal(0, view.receiveEnergy(7, true), "retired Dyson FE input simulation refuses");
+                        equal(0, view.receiveEnergy(7, false), "retired Dyson FE input refuses");
+                        equal(0, view.extractEnergy(7, true), "retired Dyson FE output simulation refuses");
+                        equal(0, view.extractEnergy(7, false), "retired Dyson FE output refuses");
+                    }
+                    check(itemBefore.equals(host.inventory().serializeNBT()), "retired Dyson inventory authority unchanged");
+                    equal(heBefore, host.getPower(), "retired Dyson electric authority unchanged");
+                } finally {
+                    for (var offset : layout.offsets()) level.removeBlock(pos.offset(offset), false);
+                    level.removeBlock(pos, false);
+                }
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "remainingSteamCapabilityRevival", timeoutTicks = 400)
+    public static void remainingSteamExternalViewsRetireOldObjectsAndReopenAfterRevival(GameTestHelper helper) {
+        var level = helper.getLevel(); int index = 0; var failures = new ArrayList<String>();
+        for (var block : List.of(ModBlocks.MACHINE_TURBINE.get(), ModBlocks.MACHINE_REFINERY.get(),
+                ModBlocks.MACHINE_COKER.get(), ModBlocks.MACHINE_PYROOVEN.get(), ModBlocks.MACHINE_DIESEL.get(),
+                ModBlocks.REACTOR_RESEARCH.get(), ModBlocks.REACTOR_ZIRNOX.get(), ModBlocks.WATZ.get(), ModBlocks.ICF.get(),
+                ModBlocks.MACHINE_AUTOCRAFTER.get(), ModBlocks.MACHINE_RADGEN.get(), ModBlocks.MACHINE_WOOD_BURNER.get(),
+                ModBlocks.MACHINE_RTG_GREY.get(), ModBlocks.MACHINE_ANNIHILATOR.get(), ModBlocks.MACHINE_PRECASS.get(),
+                ModBlocks.MACHINE_PUREX.get(), ModBlocks.DYSON_LAUNCHER.get(), ModBlocks.PUMP_ELECTRIC.get(),
+                ModBlocks.MACHINE_STIRLING.get(), ModBlocks.MACHINE_STIRLING_STEEL.get(), ModBlocks.MACHINE_STIRLING_CREATIVE.get(),
+                ModBlocks.MACHINE_GASFLARE.get(), ModBlocks.MACHINE_COMBUSTION_ENGINE.get(),
+                ModBlocks.RBMK_STORAGE.get(), ModBlocks.RBMK_OUTGASSER.get(), ModBlocks.RBMK_CONTROL.get(), ModBlocks.RBMK_AUTOLOADER.get(),
+                ModBlocks.MACHINE_LARGE_TURBINE.get(), ModBlocks.MACHINE_HYDROTREATER.get(),
+                ModBlocks.MACHINE_COMPRESSOR.get(), ModBlocks.MACHINE_COMPRESSOR_COMPACT.get(),
+                ModBlocks.MACHINE_CONTROLLER.get(), ModBlocks.HEATER_HEATEX.get(),
+                ModBlocks.MACHINE_TURBOFAN.get(), ModBlocks.MACHINE_TURBINEGAS.get())) {
+            var pos = helper.absolutePos(new BlockPos(388000 + index++ * 32, 0, 130000)).atY(level.getMaxBuildHeight() - 48);
+            for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) level.getChunkAt(pos.offset(x * 16, 0, z * 16));
+            level.setBlock(pos, block.defaultBlockState(), Block.UPDATE_ALL);
+            if (block instanceof LegacyMultiblockPlaceable placeable) placeable.completeDirectMultiblockPlacement(level, pos, level.getBlockState(pos), null, ItemStack.EMPTY);
+            var host = level.getBlockEntity(pos);
+            var itemViews = new ArrayList<net.minecraftforge.items.IItemHandler>();
+            var itemFaces = new ArrayList<Direction>();
+            var powerViews = new ArrayList<net.minecraftforge.energy.IEnergyStorage>();
+            var powerFaces = new ArrayList<Direction>();
+            for (var face : Direction.values()) {
+                host.getCapability(ForgeCapabilities.ITEM_HANDLER, face).ifPresent(view -> { itemViews.add(view); itemFaces.add(face); });
+                host.getCapability(ForgeCapabilities.ENERGY, face).ifPresent(view -> { powerViews.add(view); powerFaces.add(face); });
+            }
+            int internalSlots = host.getCapability(ForgeCapabilities.ITEM_HANDLER, null)
+                    .map(net.minecraftforge.items.IItemHandler::getSlots).orElse(-1);
+            try {
+                host.invalidateCaps();
+                var cargoBefore = host.saveWithoutMetadata();
+                for (var view : itemViews) {
+                    for (int slot = 0; slot < view.getSlots(); slot++) {
+                        var cargo = new ItemStack(Items.DIRT, 7);
+                        if (!ItemStack.matches(cargo, view.insertItem(slot, cargo.copy(), true))
+                                || !ItemStack.matches(cargo, view.insertItem(slot, cargo.copy(), false))
+                                || !view.extractItem(slot, 7, true).isEmpty() || !view.extractItem(slot, 7, false).isEmpty()) {
+                            failures.add(block + " cached item still usable after invalidate slot=" + slot); break;
+                        }
+                    }
+                }
+                for (var view : powerViews) if (view.receiveEnergy(7, true) != 0 || view.extractEnergy(7, true) != 0)
+                    failures.add(block + " cached FE still usable after invalidate");
+                if (!cargoBefore.equals(host.saveWithoutMetadata())) failures.add(block + " invalidated view changed resources");
+                host.reviveCaps();
+                if (internalSlots >= 0 && host.getCapability(ForgeCapabilities.ITEM_HANDLER, null)
+                        .map(net.minecraftforge.items.IItemHandler::getSlots).orElse(-1) != internalSlots)
+                    failures.add(block + " internal/menu publication did not reopen with its original slots");
+                for (var face : itemFaces) if (!host.getCapability(ForgeCapabilities.ITEM_HANDLER, face).isPresent())
+                    failures.add(block + " item capability not republished on " + face);
+                for (var face : powerFaces) if (!host.getCapability(ForgeCapabilities.ENERGY, face).isPresent())
+                    failures.add(block + " FE capability not republished on " + face);
+                var afterRevival = host.saveWithoutMetadata();
+                for (var view : itemViews) for (int slot = 0; slot < view.getSlots(); slot++) {
+                    var cargo = new ItemStack(Items.DIRT, 7);
+                    if (!ItemStack.matches(cargo, view.insertItem(slot, cargo.copy(), false))
+                            || !view.extractItem(slot, 7, false).isEmpty()) {
+                        failures.add(block + " original item view revived with its owner slot=" + slot); break;
+                    }
+                }
+                for (var view : powerViews) if (view.receiveEnergy(7, true) != 0 || view.extractEnergy(7, true) != 0)
+                    failures.add(block + " original FE view revived with its owner");
+                if (!afterRevival.equals(host.saveWithoutMetadata())) failures.add(block + " old revived view changed resources");
+            } finally { level.removeBlock(pos, false); }
+        }
+        check(failures.isEmpty(), "Steam lane external capability lifecycle: " + failures);
+        helper.succeed();
     }
 
     private static void pipe(ServerLevel level,BlockPos pos,FluidType type){level.getChunkAt(pos);level.setBlock(pos,ModBlocks.FLUID_DUCT_NEO.get().defaultBlockState(),Block.UPDATE_ALL);((FluidPipeBlockEntity)level.getBlockEntity(pos)).setFluidType(type);HbmFluidNodespace.rebuildChanged(level);}

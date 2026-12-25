@@ -41,7 +41,8 @@ public class RebarBlockEntity extends HbmFluidNetworkBlockEntity implements HbmF
     private static final int MAX_PROGRESS = 1_000;
     private static final int MAX_TRANSFER_PER_REBAR = 50;
 
-    private static final List<FluidPort> FLUID_PORTS = HbmFluidPortLayouts.allAdjacent();
+    // BlockRebar.TileEntityRebar owns one fluid-in TilePort directly above the block.
+    private static final List<FluidPort> FLUID_PORTS = List.of(HbmFluidPortLayouts.adjacent(Direction.UP));
 
     private int progress;
     private int prevProgress;
@@ -175,7 +176,7 @@ public class RebarBlockEntity extends HbmFluidNetworkBlockEntity implements HbmF
 
     @Override
     public boolean canConnectFluid(FluidType type, Direction side) {
-        return side != null && type == HbmFluids.CONCRETE;
+        return side == Direction.UP && type == HbmFluids.CONCRETE;
     }
 
     @Override
@@ -191,6 +192,12 @@ public class RebarBlockEntity extends HbmFluidNetworkBlockEntity implements HbmF
     @Override
     protected boolean shouldCreateFluidNode() {
         return false;
+    }
+
+    @Override
+    protected boolean shouldRefreshFluidNetworkSubscriptionsEveryTick() {
+        // The source fluid-in TilePort checks its current network on every server tick.
+        return true;
     }
 
     @Override

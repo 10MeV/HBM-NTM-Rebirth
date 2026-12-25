@@ -6,6 +6,10 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
 public final class ExposureChamberRecipeRuntime {
+    private static final RecipeSnapshot<List<ExposureChamberRecipe>> ORDERED_EXPOSURE_CHAMBER = RecipeSnapshot.ordered(
+            () -> ModRecipes.EXPOSURE_CHAMBER.type().get(), Comparator.comparingInt(ExposureChamberRecipe::sourceOrder)
+                    .thenComparing(recipe -> recipe.getId().toString()));
+
     private ExposureChamberRecipeRuntime() {
     }
 
@@ -28,9 +32,6 @@ public final class ExposureChamberRecipeRuntime {
     }
 
     public static List<ExposureChamberRecipe> recipes(Level level) {
-        return level.getRecipeManager().getAllRecipesFor(ModRecipes.EXPOSURE_CHAMBER.type().get()).stream()
-                .sorted(Comparator.comparingInt(ExposureChamberRecipe::sourceOrder)
-                        .thenComparing(recipe -> recipe.getId().toString()))
-                .toList();
+        return ORDERED_EXPOSURE_CHAMBER.get(level.getRecipeManager());
     }
 }

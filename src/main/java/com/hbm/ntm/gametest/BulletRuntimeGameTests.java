@@ -148,6 +148,447 @@ public final class BulletRuntimeGameTests {
         helper.succeed();
     }
 
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "phosphorusFire")
+    public static void sharedTemperatureEffectsDealDamageAndExpireThroughLivingTick(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var cow = net.minecraft.world.entity.EntityType.COW.create(level);
+        cow.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(1000);
+        cow.setHealth(1000);
+        cow.setPos(Vec3.atCenterOf(helper.absolutePos(new BlockPos(1, 4, 1))));
+        try {
+            for (int kind = 0; kind < 4; kind++) {
+                com.hbm.ntm.player.HbmLivingProperties.clearFire(cow);
+                com.hbm.ntm.player.HbmLivingProperties.clearPhosphorus(cow);
+                com.hbm.ntm.player.HbmLivingProperties.clearBalefire(cow);
+                com.hbm.ntm.player.HbmLivingProperties.clearBlackFire(cow);
+                switch (kind) {
+                    case 0 -> com.hbm.ntm.player.HbmLivingProperties.setFire(cow, 40);
+                    case 1 -> com.hbm.ntm.player.HbmLivingProperties.setPhosphorus(cow, 40);
+                    case 2 -> com.hbm.ntm.player.HbmLivingProperties.setBalefire(cow, 40);
+                    case 3 -> com.hbm.ntm.player.HbmLivingProperties.setBlackFire(cow, 40);
+                }
+                cow.setHealth(1000);
+                for (int tick = 0; tick < 40; tick++) {
+                    // Isolate temperature damage from the cow-to-mooshroom radiation transformation.
+                    com.hbm.ntm.radiation.RadiationData.setRadiation(cow, 0);
+                    cow.tickCount = tick - cow.getId();
+                    cow.invulnerableTime = 0;
+                    com.hbm.ntm.event.CommonForgeEvents.onLivingTick(
+                            new net.minecraftforge.event.entity.living.LivingEvent.LivingTickEvent(cow));
+                }
+                float expected = new float[] {2, 5, 10, 40}[kind];
+                assertNear(1000 - cow.getHealth(), expected, "actual temperature HP damage " + kind);
+                if (com.hbm.ntm.player.HbmLivingProperties.hasTemperatureEffects(cow)) {
+                    throw new AssertionError("temperature duration did not expire");
+                }
+            }
+        } finally { cow.discard(); }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "phosphorusFire")
+    public static void whitePhosphorusGrenadeAreaIgnitesTargetsAfterTheExplosion(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var center = Vec3.atCenterOf(helper.absolutePos(new BlockPos(2, 4, 2)));
+        var grenadeItem = (com.hbm.ntm.item.UniversalGrenadeItem) com.hbm.ntm.registry.ModItems.GRENADE_UNIVERSAL.get();
+        var stack = com.hbm.ntm.item.UniversalGrenadeItem.make(
+                com.hbm.ntm.item.UniversalGrenadeItem.Shell.FRAG,
+                com.hbm.ntm.item.UniversalGrenadeItem.Filling.WP,
+                com.hbm.ntm.item.UniversalGrenadeItem.Fuze.S3);
+        var thrower = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(level);
+        var grenade = new com.hbm.ntm.entity.projectile.DynamiteStickEntity(level, thrower);
+        grenade.setPos(center);
+        grenade.setItem(stack);
+        var fires = new java.util.ArrayList<com.hbm.ntm.entity.effect.FireLingeringEntity>();
+        java.util.function.Consumer<net.minecraftforge.event.entity.EntityJoinLevelEvent> observe = event -> {
+            if (event.getLevel() == level && event.getEntity()
+                    instanceof com.hbm.ntm.entity.effect.FireLingeringEntity fire) fires.add(fire);
+        };
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(observe);
+        var cow = net.minecraft.world.entity.EntityType.COW.create(level);
+        cow.setNoAi(true); cow.setNoGravity(true);
+        cow.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(1000);
+        cow.setHealth(1000);
+        try {
+            grenadeItem.explode(grenade, thrower, level, center.x, center.y, center.z, stack);
+            if (fires.size() != 1) throw new AssertionError("WP grenade did not spawn one fire area");
+            var fire = fires.get(0);
+            cow.setPos(center.add(1, 0, 0));
+            level.addFreshEntity(cow);
+            fire.tick();
+            if (com.hbm.ntm.player.HbmLivingProperties.getFire(cow) != 300)
+                throw new AssertionError("post-explosion entrant missed shared WP area");
+            if (com.hbm.ntm.player.HbmLivingProperties.getPhosphorus(cow) != 0)
+                throw new AssertionError("source WP area uses fire300, not phosphorus");
+            cow.setPos(center.add(20, 0, 0));
+            cow.setHealth(1000);
+            for (int tick = 0; tick < 80; tick++) {
+                cow.tickCount = tick - cow.getId();
+                cow.invulnerableTime = 0;
+                com.hbm.ntm.event.CommonForgeEvents.onLivingTick(
+                        new net.minecraftforge.event.entity.living.LivingEvent.LivingTickEvent(cow));
+            }
+            assertNear(1000 - cow.getHealth(), 4, "WP area burn persists after leaving");
+        } finally {
+            fires.forEach(net.minecraft.world.entity.Entity::discard);
+            cow.discard(); grenade.discard();
+            net.minecraftforge.common.MinecraftForge.EVENT_BUS.unregister(observe);
+        }
+        helper.succeed();
+    }
+
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "phosphorusFire")
+    public static void artilleryWhitePhosphorusUsesUncurablePotionForBothPayloadFamilies(GameTestHelper helper) throws Exception {
+        var level = helper.getLevel();
+        var center = Vec3.atCenterOf(helper.absolutePos(new BlockPos(1, 5, 1)));
+        var source = new com.hbm.ntm.entity.projectile.ArtilleryShellEntity(level);
+        source.setPos(center);
+        var cow = net.minecraft.world.entity.EntityType.COW.create(level);
+        cow.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(1000);
+        cow.setHealth(1000); cow.setNoAi(true); cow.setNoGravity(true);
+        cow.setPos(center.add(5, 0, 0));
+        level.addFreshEntity(cow);
+        var payloads = java.util.List.of(
+                com.hbm.ntm.artillery.LegacyArtilleryAmmoCatalog.AMMO_ARTY_PHOSPHORUS,
+                com.hbm.ntm.artillery.LegacyArtilleryAmmoCatalog.AMMO_HIMARS_STANDARD_WP,
+                com.hbm.ntm.artillery.LegacyArtilleryAmmoCatalog.AMMO_ARTY_PHOSPHORUS_MULTI);
+        java.util.function.Consumer<net.minecraftforge.event.entity.living.LivingHurtEvent> noBlast = event -> {
+            if (event.getEntity() == cow) event.setCanceled(true);
+        };
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(noBlast);
+        try {
+            for (var payload : payloads) {
+                cow.removeAllEffects(); cow.clearFire();
+                com.hbm.ntm.player.HbmLivingProperties.clearPhosphorus(cow);
+                // Exercise the same public impact executor used by shell and rocket entities.
+                if (payload == com.hbm.ntm.artillery.LegacyArtilleryAmmoCatalog.AMMO_ARTY_PHOSPHORUS_MULTI) {
+                    source.setType(com.hbm.ntm.artillery.LegacyArtilleryAmmoCatalog.artyShells().indexOf(payload));
+                    var impact = source.getClass().getDeclaredMethod("onImpact", net.minecraft.world.phys.HitResult.class);
+                    impact.setAccessible(true);
+                    impact.invoke(source, net.minecraft.world.phys.BlockHitResult.miss(center, Direction.UP,
+                            BlockPos.containing(center)));
+                } else {
+                    com.hbm.ntm.artillery.LegacyArtilleryImpactExecutor.applyImpact(level, center, Vec3.ZERO, source, payload);
+                }
+                var effect = cow.getEffect(com.hbm.ntm.registry.ModEffects.PHOSPHORUS.get());
+                if (effect == null || effect.getDuration() != 600 || effect.getAmplifier() != 0 || !effect.isAmbient())
+                    throw new AssertionError("artillery phosphorus must use 600-tick ambient potion");
+                if (!effect.getCurativeItems().isEmpty()) throw new AssertionError("source artillery phosphorus rejects milk");
+                cow.curePotionEffects(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.MILK_BUCKET));
+                if (!cow.hasEffect(com.hbm.ntm.registry.ModEffects.PHOSPHORUS.get()))
+                    throw new AssertionError("milk cleared artillery phosphorus");
+                if (com.hbm.ntm.player.HbmLivingProperties.getPhosphorus(cow) != 0)
+                    throw new AssertionError("artillery cannot write the unrelated temperature counter");
+                cow.clearFire();
+                effect.getEffect().applyEffectTick(cow, effect.getAmplifier());
+                if (cow.getRemainingFireTicks() < 20) throw new AssertionError("phosphorus potion failed to relight fire");
+            }
+        } finally {
+            net.minecraftforge.common.MinecraftForge.EVENT_BUS.unregister(noBlast);
+            cow.discard(); source.discard();
+            for (var entity : level.getEntities(source, new net.minecraft.world.phys.AABB(center, center).inflate(30),
+                    e -> e instanceof com.hbm.ntm.entity.projectile.ShrapnelEntity)) entity.discard();
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "phosphorusFire", timeoutTicks = 140)
+    public static void whitePhosphorusGrenadeFireBurnsInNaturalWorldTicks(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var center = Vec3.atCenterOf(helper.absolutePos(new BlockPos(1, 4, 1)));
+        var thrower = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(level);
+        var grenade = new com.hbm.ntm.entity.projectile.DynamiteStickEntity(level, thrower);
+        grenade.setPos(center);
+        grenade.setItem(com.hbm.ntm.item.UniversalGrenadeItem.make(
+                com.hbm.ntm.item.UniversalGrenadeItem.Shell.FRAG,
+                com.hbm.ntm.item.UniversalGrenadeItem.Filling.WP,
+                com.hbm.ntm.item.UniversalGrenadeItem.Fuze.S3));
+        var fires = new java.util.ArrayList<com.hbm.ntm.entity.effect.FireLingeringEntity>();
+        java.util.function.Consumer<net.minecraftforge.event.entity.EntityJoinLevelEvent> observe = event -> {
+            if (event.getLevel() == level && event.getEntity()
+                    instanceof com.hbm.ntm.entity.effect.FireLingeringEntity fire) fires.add(fire);
+        };
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(observe);
+        try { grenade.explode(); }
+        finally { net.minecraftforge.common.MinecraftForge.EVENT_BUS.unregister(observe); }
+        if (fires.size() != 1) throw new AssertionError("real grenade carrier lost phosphorus area");
+        var area = fires.get(0);
+        var cow = net.minecraft.world.entity.EntityType.COW.create(level);
+        cow.setNoAi(true); cow.setNoGravity(true);
+        cow.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(1000);
+        cow.setHealth(1000); cow.setPos(center.add(1, 0, 0));
+        level.addFreshEntity(cow);
+        helper.runAtTickTime(10, () -> {
+            if (com.hbm.ntm.player.HbmLivingProperties.getFire(cow) < 290)
+                throw new AssertionError("normal ticking area did not ignite entrant");
+            if (!syncedFireFlag(cow) || cow.getRemainingFireTicks() > 0)
+                throw new AssertionError("WP area must show synced flames without vanilla fire damage");
+        });
+        helper.runAtTickTime(90, () -> {
+            if (!(cow.getHealth() <= 996)) throw new AssertionError("normal WP fire caused no sustained HP loss: " + cow.getHealth());
+            if (!syncedFireFlag(cow)) throw new AssertionError("natural world ticks lost the fire visual");
+            if (area.isRemoved()) throw new AssertionError("WP area disappeared before 600 ticks");
+            cow.setPos(center.add(20, 0, 0));
+        });
+        helper.runAtTickTime(130, () -> {
+            try {
+                if (cow.getHealth() >= 1000) throw new AssertionError("ordinary naked creature was immune to lingering fire");
+                if (com.hbm.ntm.player.HbmLivingProperties.getFire(cow) < 240)
+                    throw new AssertionError("burn did not persist after leaving area");
+                helper.succeed();
+            } finally { cow.discard(); area.discard(); }
+        });
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "phosphorusFire")
+    public static void temperatureFireVisualsSyncWithoutVanillaDamageAndClearOnExpiry(GameTestHelper helper)
+            throws Exception {
+        var level = helper.getLevel();
+        var cow = net.minecraft.world.entity.EntityType.COW.create(level);
+        cow.setNoAi(true); cow.setNoGravity(true);
+        cow.setPos(Vec3.atCenterOf(helper.absolutePos(new BlockPos(1, 4, 1))));
+        cow.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(1000);
+        cow.setHealth(1000);
+        level.addFreshEntity(cow);
+        var packets = new java.util.ArrayList<net.minecraft.network.protocol.Packet<?>>();
+        var tracker = new net.minecraft.server.level.ServerEntity(level, cow, 1, false, packets::add);
+        var end = new net.minecraftforge.event.TickEvent.LevelTickEvent(net.minecraftforge.fml.LogicalSide.SERVER,
+                net.minecraftforge.event.TickEvent.Phase.END, level, () -> true);
+        try {
+            com.hbm.ntm.player.HbmLivingProperties.setFire(cow, 40);
+            for (int tick = 0; tick < 40; tick++) {
+                cow.tickCount = tick - cow.getId();
+                cow.invulnerableTime = 0;
+                com.hbm.ntm.event.CommonForgeEvents.onLivingTick(
+                        new net.minecraftforge.event.entity.living.LivingEvent.LivingTickEvent(cow));
+                // LivingTick precedes baseTick, which rewrites vanilla's shared fire flag.
+                cow.baseTick();
+                com.hbm.ntm.event.CommonForgeEvents.onEntityTick(end);
+                if (syncedFireFlag(cow) != (tick < 39)) throw new AssertionError("fire visual duration mismatch");
+                if (cow.getRemainingFireTicks() > 0) throw new AssertionError("visual added vanilla fire damage timer");
+                packets.clear();
+                tracker.sendChanges();
+                if (tick == 0 || tick == 39) {
+                    boolean expected = tick == 0;
+                    boolean sent = packets.stream()
+                            .filter(p -> p instanceof net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket)
+                            .map(p -> (net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket) p)
+                            .flatMap(p -> p.packedItems().stream())
+                            .anyMatch(v -> v.id() == 0 && (((Byte) v.value() & 1) != 0) == expected);
+                    if (!sent) throw new AssertionError("fire visual missing from tracking packet: " + expected);
+                }
+            }
+            assertNear(1000 - cow.getHealth(), 2, "visual does not add damage over 40 actual base ticks");
+            com.hbm.ntm.player.HbmLivingProperties.setPhosphorus(cow, 3);
+            com.hbm.ntm.event.CommonForgeEvents.onLivingTick(
+                    new net.minecraftforge.event.entity.living.LivingEvent.LivingTickEvent(cow));
+            cow.baseTick();
+            com.hbm.ntm.event.CommonForgeEvents.onEntityTick(end);
+            if (!syncedFireFlag(cow)) throw new AssertionError("phosphorus counter has no flame visual");
+            com.hbm.ntm.player.HbmLivingProperties.clearPhosphorus(cow);
+            cow.setSecondsOnFire(2);
+            com.hbm.ntm.event.CommonForgeEvents.onEntityTick(end);
+            if (!syncedFireFlag(cow) || cow.getRemainingFireTicks() != 40)
+                throw new AssertionError("removing custom fire erased existing vanilla fire");
+            cow.clearFire(); cow.baseTick();
+            com.hbm.ntm.player.HbmLivingProperties.setBalefire(cow, 3);
+            com.hbm.ntm.player.HbmLivingProperties.setBlackFire(cow, 3);
+            com.hbm.ntm.event.CommonForgeEvents.onLivingTick(
+                    new net.minecraftforge.event.entity.living.LivingEvent.LivingTickEvent(cow));
+            cow.baseTick();
+            com.hbm.ntm.event.CommonForgeEvents.onEntityTick(end);
+            if (syncedFireFlag(cow)) throw new AssertionError("colored fire acquired ordinary orange flames");
+        } finally { cow.discard(); }
+        helper.succeed();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static boolean syncedFireFlag(net.minecraft.world.entity.Entity entity) {
+        try {
+            var field = net.minecraft.world.entity.Entity.class.getDeclaredField("DATA_SHARED_FLAGS_ID");
+            field.setAccessible(true);
+            var accessor = (net.minecraft.network.syncher.EntityDataAccessor<Byte>) field.get(null);
+            return (entity.getEntityData().get(accessor) & 1) != 0;
+        } catch (ReflectiveOperationException exception) {
+            throw new AssertionError("cannot inspect vanilla synced fire flag", exception);
+        }
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "phosphorusFire")
+    public static void everyThermalBulletVariantUsesItsSourceStatusAndSharedVisual(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var cow = net.minecraft.world.entity.EntityType.COW.create(level);
+        cow.setNoAi(true); cow.setNoGravity(true);
+        cow.setPos(Vec3.atCenterOf(helper.absolutePos(new BlockPos(1, 4, 1))));
+        cow.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(1000);
+        cow.setHealth(1000); level.addFreshEntity(cow);
+        int checked = 0;
+        try {
+            for (var config : LegacySednaRuntimeBulletConfigs.all()) {
+                boolean phosphorus = config.hasBehavior(BulletBehaviorTag.INCENDIARY_PHOSPHORUS);
+                boolean infrared = config.hasBehavior(BulletBehaviorTag.INFRARED_BEAM_HIT);
+                boolean ignite = config.hasBehavior(BulletBehaviorTag.ENTITY_IGNITE);
+                boolean black = config.hasBehavior(BulletBehaviorTag.BLACK_FIRE_BEAM_HIT);
+                if (!phosphorus && !infrared && !ignite && !black) continue;
+                String name = config.legacyName();
+                com.hbm.ntm.player.HbmLivingProperties.clearTemperatureEffects(cow);
+                com.hbm.ntm.radiation.RadiationData.setRadiation(cow, 0);
+                cow.removeAllEffects(); cow.clearFire(); cow.setHealth(1000);
+                com.hbm.ntm.bullet.BulletImpactUtil.applyEntityHurtEffects(config, cow);
+                boolean balefire = ignite && (config.hasBehavior(BulletBehaviorTag.BALEFIRE_VISUAL)
+                        || config.hasBehavior(BulletBehaviorTag.FLAME_LINGER_BALEFIRE));
+                boolean daybreaker = name.startsWith("flame_daybreaker_");
+                int fireTicks = infrared ? 100 : !ignite || daybreaker || balefire ? 0
+                        : name.startsWith("g26_flare") ? 200 : 100;
+                if (com.hbm.ntm.player.HbmLivingProperties.getFire(cow) != fireTicks
+                        || com.hbm.ntm.player.HbmLivingProperties.getPhosphorus(cow) != (phosphorus ? 300 : 0)
+                        || com.hbm.ntm.player.HbmLivingProperties.getBalefire(cow) != (balefire && !daybreaker ? 200 : 0)
+                        || com.hbm.ntm.player.HbmLivingProperties.getBlackFire(cow) != (black ? 200 : 0))
+                    throw new AssertionError("wrong source temperature status: " + name);
+                if (cow.hasEffect(com.hbm.ntm.registry.ModEffects.PHOSPHORUS.get()))
+                    throw new AssertionError("ordinary bullet incorrectly applies artillery potion: " + name);
+                cow.tickCount = 1 - cow.getId();
+                com.hbm.ntm.event.CommonForgeEvents.onLivingTick(
+                        new net.minecraftforge.event.entity.living.LivingEvent.LivingTickEvent(cow));
+                cow.baseTick(); syncTemperatureVisuals(helper);
+                if (syncedFireFlag(cow) != (fireTicks > 0 || phosphorus) || cow.getRemainingFireTicks() > 0)
+                    throw new AssertionError("wrong shared fire visual or extra vanilla timer: " + name);
+                assertNear(cow.getHealth(), 1000, "no additional off-cycle burn damage: " + name);
+                checked++;
+            }
+            if (checked < 25) throw new AssertionError("thermal variant audit unexpectedly lost coverage: " + checked);
+            HbmNtm.LOGGER.info("Verified source temperature status and shared fire visual for {} bullet variants", checked);
+        } finally { cow.discard(); }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "phosphorusFire")
+    public static void temperatureVisualsRespectWaterImmunityDeathAndAllExtinguishers(GameTestHelper helper) {
+        var level = helper.getLevel();
+        for (int scenario = 0; scenario < 4; scenario++) {
+            final int kind = scenario;
+            var cow = new net.minecraft.world.entity.animal.Cow(net.minecraft.world.entity.EntityType.COW, level) {
+                @Override public boolean isInWaterOrRain() { return kind == 1; }
+                @Override public boolean fireImmune() { return kind == 2; }
+            };
+            cow.setNoAi(true); cow.setNoGravity(true);
+            cow.setPos(Vec3.atCenterOf(helper.absolutePos(new BlockPos(1, 4, 1))));
+            level.addFreshEntity(cow);
+            try {
+                com.hbm.ntm.player.HbmLivingProperties.setFire(cow, 40);
+                com.hbm.ntm.player.HbmLivingProperties.setPhosphorus(cow, 40);
+                if (kind == 3) cow.setHealth(0);
+                cow.tickCount = 1 - cow.getId();
+                com.hbm.ntm.event.CommonForgeEvents.onLivingTick(
+                        new net.minecraftforge.event.entity.living.LivingEvent.LivingTickEvent(cow));
+                cow.baseTick(); syncTemperatureVisuals(helper);
+                if (syncedFireFlag(cow) != (kind < 2)) throw new AssertionError("water/immunity/death visual gate " + kind);
+                if (kind == 1 && (com.hbm.ntm.player.HbmLivingProperties.getFire(cow) != 0
+                        || com.hbm.ntm.player.HbmLivingProperties.getPhosphorus(cow) != 39))
+                    throw new AssertionError("water must clear ordinary fire but preserve phosphorus");
+                if (kind == 2 && com.hbm.ntm.player.HbmLivingProperties.hasTemperatureEffects(cow))
+                    throw new AssertionError("immune mob retained ordinary temperature fire");
+                if (kind < 2) {
+                    for (String extinguisher : new String[] {"fext_water", "fext_foam", "fext_sand"}) {
+                        com.hbm.ntm.player.HbmLivingProperties.setFire(cow, 40);
+                        com.hbm.ntm.player.HbmLivingProperties.setPhosphorus(cow, 40);
+                        com.hbm.ntm.player.HbmLivingProperties.setBalefire(cow, 40);
+                        com.hbm.ntm.player.HbmLivingProperties.setBlackFire(cow, 40);
+                        cow.setSecondsOnFire(2);
+                        cow.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+                                com.hbm.ntm.registry.ModEffects.PHOSPHORUS.get(), 600, 0));
+                        com.hbm.ntm.bullet.BulletImpactUtil.applyEntityHurtEffects(
+                                LegacySednaRuntimeBulletConfigs.byName(extinguisher).orElseThrow(), cow);
+                        syncTemperatureVisuals(helper);
+                        if (cow.getRemainingFireTicks() > 0 || !syncedFireFlag(cow)
+                                || com.hbm.ntm.player.HbmLivingProperties.getPhosphorus(cow) != 40
+                                || com.hbm.ntm.player.HbmLivingProperties.getBalefire(cow) != 40
+                                || com.hbm.ntm.player.HbmLivingProperties.getBlackFire(cow) != 40
+                                || !cow.hasEffect(com.hbm.ntm.registry.ModEffects.PHOSPHORUS.get()))
+                            throw new AssertionError("extinguisher must only clear vanilla fire: " + extinguisher);
+                        cow.setSecondsOnFire(2);
+                        var projectile = new BulletProjectileEntity(level);
+                        try {
+                            var result = com.hbm.ntm.bullet.BulletDamageUtil.applyEntityHit(
+                                    LegacySednaRuntimeBulletConfigs.byName(extinguisher).orElseThrow(),
+                                    projectile, null, cow, cow.position(), RandomSource.create(42), 0);
+                            syncTemperatureVisuals(helper);
+                            if (cow.getRemainingFireTicks() > 0 || !syncedFireFlag(cow)
+                                    || com.hbm.ntm.player.HbmLivingProperties.getPhosphorus(cow) != 40
+                                    || com.hbm.ntm.player.HbmLivingProperties.getBalefire(cow) != 40
+                                    || com.hbm.ntm.player.HbmLivingProperties.getBlackFire(cow) != 40
+                                    || !cow.hasEffect(com.hbm.ntm.registry.ModEffects.PHOSPHORUS.get()))
+                                throw new AssertionError("real extinguisher disagrees with source callback: " + extinguisher);
+                        } finally { projectile.discard(); }
+                    }
+                    cow.removeAllEffects();
+                    com.hbm.ntm.player.HbmLivingProperties.clearTemperatureEffects(cow);
+                    syncTemperatureVisuals(helper);
+                    if (syncedFireFlag(cow)) throw new AssertionError("cleared temperature fire left a flame visual");
+                }
+            } finally { cow.discard(); }
+        }
+        helper.succeed();
+    }
+
+    private static void syncTemperatureVisuals(GameTestHelper helper) {
+        com.hbm.ntm.event.CommonForgeEvents.onEntityTick(new net.minecraftforge.event.TickEvent.LevelTickEvent(
+                net.minecraftforge.fml.LogicalSide.SERVER, net.minecraftforge.event.TickEvent.Phase.END,
+                helper.getLevel(), () -> true));
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "phosphorusFire")
+    public static void allIncendiaryAndPhosphorusExplosiveVariantsKeepWorkingFireAreas(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var center = Vec3.atCenterOf(helper.absolutePos(new BlockPos(1, 5, 1)));
+        var fires = new java.util.ArrayList<com.hbm.ntm.entity.effect.FireLingeringEntity>();
+        java.util.function.Consumer<net.minecraftforge.event.entity.EntityJoinLevelEvent> observe = event -> {
+            if (event.getLevel() == level && event.getEntity()
+                    instanceof com.hbm.ntm.entity.effect.FireLingeringEntity fire) fires.add(fire);
+        };
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(observe);
+        var cow = net.minecraft.world.entity.EntityType.COW.create(level);
+        cow.setNoAi(true); cow.setNoGravity(true);
+        cow.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(1000);
+        cow.setHealth(1000); cow.setPos(center.add(20, 0, 0)); level.addFreshEntity(cow);
+        int checked = 0;
+        try {
+            for (var config : LegacySednaRuntimeBulletConfigs.all()) {
+                boolean phosphorus = config.hasBehavior(BulletBehaviorTag.PHOSPHORUS_EXPLODE);
+                if (!phosphorus && !config.hasBehavior(BulletBehaviorTag.INCENDIARY_EXPLODE)) continue;
+                boolean rocket = config.legacyName().startsWith("rocket_");
+                cow.setPos(center.add(20, 0, 0));
+                com.hbm.ntm.player.HbmLivingProperties.clearTemperatureEffects(cow);
+                cow.clearFire();
+                com.hbm.ntm.bullet.BulletImpactUtil.applyBlockImpactEffects(config, level, center, null, null, false);
+                if (fires.size() != 1) throw new AssertionError("missing explosive fire area: " + config.legacyName());
+                var area = fires.get(0);
+                if (area.getMaxAge() != (rocket ? phosphorus ? 600 : 300 : phosphorus ? 400 : 200)
+                        || area.getAreaWidth() != (rocket ? 6 : 5) || area.getAreaHeight() != 2)
+                    throw new AssertionError("explosive fire area source dimensions/duration: " + config.legacyName());
+                cow.setPos(center); area.tick();
+                if (com.hbm.ntm.player.HbmLivingProperties.getFire(cow) != (phosphorus ? 300 : 60)
+                        || com.hbm.ntm.player.HbmLivingProperties.getPhosphorus(cow) != 0
+                        || cow.hasEffect(com.hbm.ntm.registry.ModEffects.PHOSPHORUS.get()))
+                    throw new AssertionError("fire area mixed up temperature and potion: " + config.legacyName());
+                cow.tickCount = 1 - cow.getId();
+                com.hbm.ntm.event.CommonForgeEvents.onLivingTick(
+                        new net.minecraftforge.event.entity.living.LivingEvent.LivingTickEvent(cow));
+                cow.baseTick(); syncTemperatureVisuals(helper);
+                if (!syncedFireFlag(cow) || cow.getRemainingFireTicks() > 0)
+                    throw new AssertionError("fire area missing visual or adds vanilla damage: " + config.legacyName());
+                area.discard(); fires.clear(); checked++;
+            }
+            if (checked != 14) throw new AssertionError("expected all 14 explosive thermal variants, got " + checked);
+        } finally {
+            net.minecraftforge.common.MinecraftForge.EVENT_BUS.unregister(observe);
+            fires.forEach(net.minecraft.world.entity.Entity::discard); cow.discard();
+        }
+        helper.succeed();
+    }
+
     public static void register(RegisterGameTestsEvent event) {
         event.register(BulletRuntimeGameTests.class);
     }

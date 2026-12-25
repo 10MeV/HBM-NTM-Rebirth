@@ -62,6 +62,132 @@ public final class ForgeFluidIoGameTests {
         event.register(ForgeFluidIoGameTests.class);
     }
 
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "fluidPortGeometry", timeoutTicks = 200)
+    public static void soyuzRetainsExactLegacyPortGeometryAndLowerRemoteInput(GameTestHelper helper) throws Exception {
+        var block = (com.hbm.ntm.block.LegacyVisibleMultiblockMachineBlock) ModBlocks.SOYUZ_LAUNCHER.get();
+        var method = com.hbm.ntm.blockentity.SoyuzLauncherBlockEntity.class
+                .getDeclaredMethod("getNetworkFluidPorts", com.hbm.ntm.fluid.FluidType.class);
+        method.setAccessible(true);
+        var expected = new java.util.LinkedHashSet<com.hbm.ntm.fluid.HbmFluidUtil.FluidPort>();
+        // TileEntitySoyuzLauncher#getConPos is world-aligned, independent of placement facing.
+        for (Direction direction : Direction.Plane.HORIZONTAL) {
+            Direction tangent = direction.getClockWise();
+            for (int i = -6; i <= 6; i++) {
+                for (int y : new int[] {0, -1}) {
+                    expected.add(com.hbm.ntm.fluid.HbmFluidUtil.FluidPort.of(
+                            direction.getStepX() * 7 + tangent.getStepX() * i, y,
+                            direction.getStepZ() * 7 + tangent.getStepZ() * i, direction));
+                }
+            }
+        }
+        check(expected.size() == 104, "Soyuz exact old 4 x 13 x 2 remote scan");
+        for (Direction facing : Direction.Plane.HORIZONTAL) {
+            var state = block.defaultBlockState().setValue(HorizontalMachineBlock.FACING, facing);
+            var host = new com.hbm.ntm.blockentity.SoyuzLauncherBlockEntity(BlockPos.ZERO, state);
+            @SuppressWarnings("unchecked")
+            var actual = (Iterable<com.hbm.ntm.fluid.HbmFluidUtil.FluidPort>) method.invoke(host, HbmFluids.KEROSENE);
+            var actualSet = new java.util.LinkedHashSet<com.hbm.ntm.fluid.HbmFluidUtil.FluidPort>();
+            actual.forEach(actualSet::add);
+            check(expected.equals(actualSet), "Soyuz source scan remains fixed for facing " + facing);
+            var layout = block.definition().layout(state);
+            int open = 0, blocked = 0, proxy = 0, ordinary = 0;
+            for (var port : actualSet) {
+                var connector = port.offset();
+                var face = connector.relative(port.direction().getOpposite());
+                check(layout.containsOffset(face), "Soyuz scan always has a structural neighbor " + port);
+                if (layout.containsOffset(connector)) {
+                    blocked++;
+                } else {
+                    open++;
+                    if (layout.proxyMode(face).fluid()) proxy++; else ordinary++;
+                }
+            }
+            check(open == 88 && blocked == 16 && proxy == 44 && ordinary == 44,
+                    "Soyuz legacy 88 open / 16 redundant points, 44 proxy / 44 ordinary " + facing);
+        }
+        var level = helper.getLevel();
+        var anchor = helper.absolutePos(BlockPos.ZERO);
+        var pos = new BlockPos(anchor.getX() + 50480, level.getMaxBuildHeight() - 80, anchor.getZ() + 50320);
+        var state = block.defaultBlockState().setValue(HorizontalMachineBlock.FACING, Direction.EAST);
+        var layout = block.definition().layout(state);
+        var heldChunks = new java.util.ArrayList<net.minecraft.world.level.ChunkPos>();
+        for (int x = (pos.getX() - 12) >> 4; x <= (pos.getX() + 12) >> 4; x++) {
+            for (int z = (pos.getZ() - 12) >> 4; z <= (pos.getZ() + 12) >> 4; z++) {
+                // This fixture waits for a later server tick far outside the template's chunk tickets.
+                // Keep the core, real structure and remote pipe loaded through that wait.
+                var chunk = new net.minecraft.world.level.ChunkPos(x, z);
+                heldChunks.add(chunk);
+                level.setChunkForced(x, z, true);
+                level.getChunk(x, z);
+            }
+        }
+        for (var offset : layout.offsets()) level.removeBlock(pos.offset(offset), false);
+        level.setBlock(pos, state, Block.UPDATE_ALL);
+        ((com.hbm.ntm.multiblock.LegacyMultiblockPlaceable) block)
+                .completeDirectMultiblockPlacement(level, pos, state, null, ItemStack.EMPTY);
+        var host = (com.hbm.ntm.blockentity.SoyuzLauncherBlockEntity) level.getBlockEntity(pos);
+        var connector = pos.offset(7, -1, 0);
+        var face = connector.west();
+        check(!layout.proxyMode(face.subtract(pos)).fluid() && level.isEmptyBlock(connector)
+                && !level.isEmptyBlock(face), "Soyuz lower open scan point has ordinary structure behind it");
+        int delay = 20 - (int) (level.getGameTime() % 20L);
+        helper.startSequence().thenIdle(delay).thenExecute(() -> {
+            try {
+                check(level.getGameTime() % 20L == 0L, "Soyuz real twenty-tick receiver pass");
+                for (var type : List.of(HbmFluids.KEROSENE, HbmFluids.OXYGEN)) {
+                    for (int replacement = 0; replacement < 2; replacement++) {
+                        level.setBlock(connector, ModBlocks.FLUID_DUCT_NEO.get().defaultBlockState(), Block.UPDATE_ALL);
+                        var pipe = (com.hbm.ntm.blockentity.FluidPipeBlockEntity) level.getBlockEntity(connector);
+                        pipe.setFluidType(type);
+                        pipe.refreshFluidNode();
+                        HbmFluidNodespace.tick(level);
+                        var target = host.getReceivingTanks().stream().filter(t -> t.getTankType() == type).findFirst().orElseThrow();
+                        target.setFill(0);
+                        check(com.hbm.ntm.fluid.HbmFluidUtil.isLoadedPort(level, pos,
+                                com.hbm.ntm.fluid.HbmFluidUtil.FluidPort.of(7, -1, 0, Direction.EAST)),
+                                "Soyuz fixture keeps every chunk required by sourceLoaded available");
+                        com.hbm.ntm.blockentity.SoyuzLauncherBlockEntity.serverTick(level, pos, state, host);
+                        var node = HbmFluidNodespace.getNode(level, connector, type);
+                        var net = node == null ? null : node.getFluidNet();
+                        check(net != null && net.isValid(), "Soyuz lower pipe has a valid network");
+                        String diagnostic = "type=" + type.getName() + " replacement=" + replacement
+                                + " hostLoaded=" + host.isLoaded() + " sameCore=" + (level.getBlockEntity(pos) == host)
+                                + " targetPressure=" + target.getPressure() + " demand=" + host.getDemand(type, 0)
+                                + " speed=" + host.getReceiverSpeed(type, 0) + " snapshot=" + net.createDebugSnapshot();
+                        check(host.isLoaded() && level.getBlockEntity(pos) == host,
+                                "Soyuz actual core stays loaded before transfer: " + diagnostic);
+                        check(host.getDemand(type, 0) >= 503 && host.getReceiverSpeed(type, 0) >= 503,
+                                "Soyuz source capacity and speed accept the full fixture amount: " + diagnostic);
+                        check(net.getReceiverCount() > 0,
+                                "Soyuz production ticker subscribes its lower remote receiver: " + diagnostic);
+                        var sourceTank = new HbmFluidTank(type, 503);
+                        sourceTank.setFill(503);
+                        net.addProvider(new HbmStandardFluidSender() {
+                            public List<HbmFluidTank> getSendingTanks() { return List.of(sourceTank); }
+                            public List<HbmFluidTank> getAllTanks() { return List.of(sourceTank); }
+                        });
+                        long transferred = net.update();
+                        check(target.getFill() == 503 && sourceTank.getFill() == 0,
+                                "Soyuz lower remote input balances exact transfer: target=" + target.getFill()
+                                        + " source=" + sourceTank.getFill() + " transferred=" + transferred
+                                        + " before=" + diagnostic + " after=" + net.createDebugSnapshot());
+                        target.setFill(0);
+                        level.removeBlock(connector, false);
+                        HbmFluidNodespace.rebuildChanged(level);
+                        check(level.getBlockEntity(pos) == host && !level.isEmptyBlock(face),
+                                "Soyuz pipe replacement preserves real structure and core");
+                    }
+                }
+            } finally {
+                level.removeBlock(connector, false);
+                level.removeBlock(pos, false);
+                for (var offset : layout.offsets()) level.removeBlock(pos.offset(offset), false);
+                HbmFluidNodespace.rebuildChanged(level);
+                for (var chunk : heldChunks) level.setChunkForced(chunk.x, chunk.z, false);
+            }
+        }).thenSucceed();
+    }
+
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "forgeFluidItems")
     public static void forgeFluidContainerShellsSurviveTerminalTransfers(GameTestHelper helper) {
         for (ContainerKind kind : ContainerKind.values()) {
@@ -147,8 +273,11 @@ public final class ForgeFluidIoGameTests {
             var host = (FluidTankBlockEntity) level.getBlockEntity(pos);
             Direction side = Direction.EAST;
             BlockPos port = pos.east();
-            if (block == ModBlocks.MACHINE_FLUIDTANK.get() || block == ModBlocks.MACHINE_BAT9000.get()) {
-                port = pos.offset(block == ModBlocks.MACHINE_FLUIDTANK.get() ? 2 : 3, 0, -1);
+            if (block == ModBlocks.MACHINE_FLUIDTANK.get()) {
+                side = host.getBlockState().getValue(HorizontalMachineBlock.FACING);
+                port = pos.relative(side, 2).relative(side.getClockWise());
+            } else if (block == ModBlocks.MACHINE_BAT9000.get()) {
+                port = pos.offset(3, 0, -1);
             } else if (block == ModBlocks.MACHINE_ORBUS.get()) {
                 side = Direction.DOWN;
                 port = pos.below();

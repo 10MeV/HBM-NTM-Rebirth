@@ -42,7 +42,7 @@ public final class ObjNetworkModels {
     public static ResourceLocation texture(String name) {
         return switch (name) {
             case "connector", "connector_super", "pylon", "pylon_steel", "pylon_large", "pylon_medium",
-                 "pylon_medium_steel", "substation", "pipe_anchor", "fluid_diode",
+                 "pylon_medium_steel", "substation", "pipe_anchor", "pipe_anchor_pneumatic", "fluid_diode",
                  "wire", "wire_greyscale" ->
                     new ResourceLocation(HbmNtm.MOD_ID, "textures/models/network/" + name + ".png");
             default -> new ResourceLocation(HbmNtm.MOD_ID, "textures/block/network/" + name + ".png");

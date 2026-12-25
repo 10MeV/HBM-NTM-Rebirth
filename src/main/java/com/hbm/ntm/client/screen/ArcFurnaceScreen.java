@@ -3,7 +3,6 @@ package com.hbm.ntm.client.screen;
 import com.hbm.ntm.HbmNtm;
 import com.hbm.ntm.menu.ArcFurnaceMenu;
 import com.hbm.ntm.network.ModMessages;
-import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
@@ -58,8 +57,7 @@ public class ArcFurnaceScreen extends AbstractContainerScreen<ArcFurnaceMenu> {
             LegacyGuiElements.renderElectricityTooltip(graphics, font, mouseX, mouseY,
                     leftPos + 8, topPos + 36, 7, 70, menu.getPower(), menu.getMaxPower());
         } else if (isLegacyHovering(152, 36, 16, 70, mouseX, mouseY)) {
-            graphics.renderTooltip(font, menu.liquidTooltip(hasShiftDown()).withStyle(
-                    menu.getLiquidAmount() > 0 ? ChatFormatting.YELLOW : ChatFormatting.RED), mouseX, mouseY);
+            graphics.renderComponentTooltip(font, menu.getLiquidTooltip(hasShiftDown()), mouseX, mouseY);
         }
         renderTooltip(graphics, mouseX, mouseY);
     }
@@ -79,17 +77,24 @@ public class ArcFurnaceScreen extends AbstractContainerScreen<ArcFurnaceMenu> {
     }
 
     private void renderLiquid(GuiGraphics graphics) {
-        int height = menu.getLiquidHeight(70);
-        if (height <= 0) {
+        var stacks = menu.getLiquidStacks();
+        if (stacks.isEmpty()) {
+            // The menu summary can arrive before the first full tile packet.
+            renderLiquidLayer(graphics, 0, menu.getLiquidHeight(70), menu.getLiquidColor());
             return;
         }
-        int color = menu.getLiquidColor();
-        graphics.setColor(((color >> 16) & 255) / 255.0F,
-                ((color >> 8) & 255) / 255.0F,
-                (color & 255) / 255.0F, 1.0F);
-        graphics.blit(TEXTURE, leftPos + 152, topPos + 106 - height, 208, 70 - height, 16, height);
-        graphics.setColor(1.0F, 1.0F, 1.0F, 0.3F);
-        graphics.blit(TEXTURE, leftPos + 152, topPos + 106 - height, 208, 70 - height, 16, height);
-        graphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
+        long cumulative = 0;
+        int bottom = 0;
+        for (var stack : stacks) {
+            cumulative += stack.amount;
+            int top = menu.getLiquidHeight(cumulative, 70);
+            renderLiquidLayer(graphics, bottom, top, stack.material.moltenColor);
+            bottom = top;
+        }
+    }
+
+    private void renderLiquidLayer(GuiGraphics graphics, int bottom, int top, int color) {
+        LegacyFluidGuiRenderer.renderMoltenLayer(graphics, TEXTURE, leftPos + 152, topPos + 106 - top,
+                208, 70 - top, 16, top - bottom, color);
     }
 }

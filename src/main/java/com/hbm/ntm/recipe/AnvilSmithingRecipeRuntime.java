@@ -12,6 +12,10 @@ import java.util.Optional;
  * Runtime helpers for legacy two-slot anvil smithing recipes.
  */
 public final class AnvilSmithingRecipeRuntime {
+    private static final RecipeSnapshot<List<AnvilSmithingRecipe>> ORDERED_ANVIL_SMITHING = RecipeSnapshot.ordered(
+            () -> ModRecipes.ANVIL_SMITHING.type().get(), Comparator.comparingInt(AnvilSmithingRecipe::sourceOrder)
+                    .thenComparing(recipe -> recipe.getId().toString()));
+
     private AnvilSmithingRecipeRuntime() {
     }
 
@@ -19,11 +23,7 @@ public final class AnvilSmithingRecipeRuntime {
         if (level == null) {
             return List.of();
         }
-        return level.getRecipeManager().getAllRecipesFor(ModRecipes.ANVIL_SMITHING.type().get()).stream()
-                .sorted(Comparator
-                        .comparingInt(AnvilSmithingRecipe::sourceOrder)
-                        .thenComparing(recipe -> recipe.getId().toString()))
-                .toList();
+        return ORDERED_ANVIL_SMITHING.get(level.getRecipeManager());
     }
 
     public static Optional<MatchedRecipe> match(Level level, Container input, int tier) {

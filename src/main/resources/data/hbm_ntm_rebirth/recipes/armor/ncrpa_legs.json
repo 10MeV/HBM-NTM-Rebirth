@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "B": {
+      "item": "hbm_ntm_rebirth:ajr_legs"
+    },
+    "P": {
+      "item": "hbm_ntm_rebirth:plate_armor_ajr"
+    },
+    "K": {
+      "tag": "forge:plates/kevlar"
+    },
+    "M": {
+      "item": "hbm_ntm_rebirth:motor_desh"
+    }
+  },
+  "pattern": [
+    "PKP",
+    "MBM",
+    "K K"
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:ncrpa_legs"
+  },
+  "show_notification": true
+}

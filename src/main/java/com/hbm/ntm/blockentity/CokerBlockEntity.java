@@ -50,9 +50,8 @@ public class CokerBlockEntity extends LegacyRemoteFluidMachineBlockEntity {
 
     private final HbmFluidTank inputTank;
     private final HbmFluidTank outputTank;
-    private final LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(this::getItems);
-    private final LazyOptional<IItemHandler> externalItemHandler =
-            LazyOptional.of(() -> new CokerExternalItemHandler(getItems()));
+    private LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(this::getItems);
+    private LazyOptional<IItemHandler> externalItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new CokerExternalItemHandler(getItems()));
     private boolean wasOn;
     private int progress;
     private int heat;
@@ -236,6 +235,13 @@ public class CokerBlockEntity extends LegacyRemoteFluidMachineBlockEntity {
             return side == null ? internalItemHandler.cast() : externalItemHandler.cast();
         }
         return super.getCapability(capability, side);
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        internalItemHandler = LazyOptional.of(this::getItems);
+        externalItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new CokerExternalItemHandler(getItems()));
     }
 
     @Override

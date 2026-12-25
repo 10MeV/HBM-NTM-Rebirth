@@ -3,6 +3,7 @@ package com.hbm.ntm.menu;
 import com.hbm.ntm.blockentity.PneumaticTubeBlockEntity;
 import com.hbm.ntm.fluid.HbmFluidGuiHelper;
 import com.hbm.ntm.registry.ModMenuTypes;
+import com.hbm.ntm.uninos.networkproviders.pneumatic.PneumaticUtil;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
 import com.hbm.ntm.util.HbmMenuDataSlots;
 import com.hbm.ntm.util.LegacyPatternMatcher;
@@ -12,7 +13,6 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
@@ -20,7 +20,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 
 import java.util.List;
 
-public class PneumaticTubeMenu extends AbstractContainerMenu {
+public class PneumaticTubeMenu extends PneumaticFilterMenu {
     private static final int FILTER_SLOT_COUNT = PneumaticTubeBlockEntity.FILTER_SLOTS;
     private static final int PLAYER_INVENTORY_START = FILTER_SLOT_COUNT;
     private static final int HOTBAR_END = PLAYER_INVENTORY_START + 36;
@@ -79,7 +79,7 @@ public class PneumaticTubeMenu extends AbstractContainerMenu {
     }
 
     public int getRangeFromPressure() {
-        return rangeFromPressure(tankData.pressure());
+        return PneumaticUtil.rangeForPressure(tankData.pressure());
     }
 
     public Component getModeLabel(int slot) {
@@ -135,14 +135,8 @@ public class PneumaticTubeMenu extends AbstractContainerMenu {
         throw new IllegalStateException("Expected pneumatic tube block entity at " + pos);
     }
 
-    private static int rangeFromPressure(int pressure) {
-        return switch (pressure) {
-            case 1 -> 10;
-            case 2 -> 25;
-            case 3 -> 100;
-            case 4 -> 250;
-            case 5 -> 1_000;
-            default -> 0;
-        };
+    @Override
+    protected void onPatternDropped(int index) {
+        blockEntity.nextMode(index);
     }
 }

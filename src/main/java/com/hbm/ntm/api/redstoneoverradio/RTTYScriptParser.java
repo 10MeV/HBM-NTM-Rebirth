@@ -5,6 +5,7 @@ import net.minecraft.world.level.Level;
 
 import java.util.HashMap;
 import java.util.Map;
+import com.hbm.ntm.config.ServerConfig;
 
 public interface RTTYScriptParser {
     StatementReturn eval(ParseContext context, String line);
@@ -12,14 +13,25 @@ public interface RTTYScriptParser {
     void generateJumpPoints(ParseContext context, String line, int index);
 
     enum StatementReturn {
-        OK,
-        UNRECOGNIZED_COMMAND,
-        PARAMETER_ERROR,
-        END_TICK,
-        SHUTDOWN,
-        SKIP,
-        UNDEFINED,
-        STACK_EXCEEDED
+        OK(false),
+        UNRECOGNIZED_COMMAND(true),
+        END_TICK(false),
+        SHUTDOWN(false),
+        SKIP(false),
+        UNDEFINED(true),
+        STACK_EXCEEDED(true),
+        PARAMETER_MISSING(true),
+        PARAMETER_OOB(true),
+        PARAMETER_PARSE_ERROR(true),
+        NO_DESTINATION(true),
+        ARITHMETIC_EXCEPTION(true),
+        BUFFER_EMPTY(true);
+
+        public final boolean error;
+
+        StatementReturn(boolean error) {
+            this.error = error;
+        }
     }
 
     final class ParseContext {
@@ -30,7 +42,8 @@ public interface RTTYScriptParser {
         private CompoundTag variables = new CompoundTag();
         private final Map<String, Integer> jumps = new HashMap<>();
         private String buffer = "";
-        private final String[] stack = new String[MAX_STACK_SIZE];
+        private final String[] stack;
+        private int maxBufferLength;
         private int stackSize;
         private String splitString = ";";
         private int clockSpeed = 1;
@@ -38,7 +51,13 @@ public interface RTTYScriptParser {
         private int maxClockSpeed = RTTYAutocalState.DEFAULT_MAX_CLOCK_SPEED;
 
         public ParseContext(Level level) {
+            this(level, ServerConfig.autocalMaxBufferLength(), ServerConfig.autocalMaxStackSize());
+        }
+
+        public ParseContext(Level level, int maxBufferLength, int maxStackSize) {
             this.level = level;
+            this.maxBufferLength = Math.max(1, maxBufferLength);
+            this.stack = new String[Math.max(1, maxStackSize)];
             for (int index = 0; index < stack.length; index++) {
                 stack[index] = "";
             }
@@ -68,9 +87,22 @@ public interface RTTYScriptParser {
             return buffer;
         }
 
-        public void setBuffer(String buffer) {
+        public boolean setBuffer(String buffer) {
             String value = buffer == null ? "" : buffer;
-            this.buffer = value.length() > MAX_BUFFER_LENGTH ? value.substring(0, MAX_BUFFER_LENGTH) : value;
+            this.buffer = value.length() > maxBufferLength ? value.substring(0, maxBufferLength) : value;
+            return value.length() <= maxBufferLength;
+        }
+
+        public int maxBufferLength() {
+            return maxBufferLength;
+        }
+
+        public void setMaxBufferLength(int length) {
+            maxBufferLength = Math.max(1, length);
+        }
+
+        public int maxStackSize() {
+            return stack.length;
         }
 
         public String splitString() {
@@ -82,12 +114,12 @@ public interface RTTYScriptParser {
         }
 
         public boolean push(String value) {
-            if (stackSize >= MAX_STACK_SIZE) {
+            if (stackSize >= stack.length) {
                 return false;
             }
             String entry = value == null ? "" : value;
-            stack[stackSize++] = entry.length() > MAX_BUFFER_LENGTH
-                    ? entry.substring(0, MAX_BUFFER_LENGTH)
+            stack[stackSize++] = entry.length() > maxBufferLength
+                    ? entry.substring(0, maxBufferLength)
                     : entry;
             return true;
         }
@@ -96,8 +128,8 @@ public interface RTTYScriptParser {
             if (stackSize <= 0) {
                 return null;
             }
-            if (stackSize > MAX_STACK_SIZE) {
-                stackSize = MAX_STACK_SIZE;
+            if (stackSize > stack.length) {
+                stackSize = stack.length;
             }
             String value = stack[--stackSize];
             stack[stackSize] = "";
@@ -108,8 +140,8 @@ public interface RTTYScriptParser {
             if (stackSize <= 0) {
                 return null;
             }
-            if (stackSize > MAX_STACK_SIZE) {
-                stackSize = MAX_STACK_SIZE;
+            if (stackSize > stack.length) {
+                stackSize = stack.length;
             }
             return stack[stackSize - 1];
         }
@@ -125,7 +157,7 @@ public interface RTTYScriptParser {
             tag.putString("splitString", splitString);
             tag.put("variables", variables.copy());
             tag.putInt("stackSize", stackSize);
-            for (int index = 0; index < MAX_STACK_SIZE; index++) {
+            for (int index = 0; index < stack.length; index++) {
                 tag.putString("st" + index, stack[index]);
             }
         }
@@ -136,10 +168,10 @@ public interface RTTYScriptParser {
             setBuffer(tag.getString("buffer"));
             setSplitString(tag.getString("splitString"));
             setVariables(tag.getCompound("variables"));
-            stackSize = Math.max(0, Math.min(MAX_STACK_SIZE, tag.getInt("stackSize")));
-            for (int index = 0; index < MAX_STACK_SIZE; index++) {
+            stackSize = Math.max(0, Math.min(stack.length, tag.getInt("stackSize")));
+            for (int index = 0; index < stack.length; index++) {
                 String value = tag.getString("st" + index);
-                stack[index] = value.length() > MAX_BUFFER_LENGTH ? value.substring(0, MAX_BUFFER_LENGTH) : value;
+                stack[index] = value.length() > maxBufferLength ? value.substring(0, maxBufferLength) : value;
             }
         }
 

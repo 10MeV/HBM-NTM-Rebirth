@@ -99,7 +99,7 @@ public class TurretRichardBlockEntity extends TurretBlockEntityBase {
             loaded = 0;
             return;
         }
-        spawnBullet(config, 30.0F, getTarget());
+        spawnBullet(config, com.hbm.ntm.bullet.SednaDamageScaling.turretBaseDamage("turret_richard"), getTarget());
         consumeAmmo(config);
         playTurretSound("hbm:turret.richard_fire", 2.0F, 1.0F);
         loaded--;

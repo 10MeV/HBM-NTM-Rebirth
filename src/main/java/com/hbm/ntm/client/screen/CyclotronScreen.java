@@ -2,7 +2,6 @@ package com.hbm.ntm.client.screen;
 
 import com.hbm.ntm.HbmNtm;
 import com.hbm.ntm.menu.CyclotronMenu;
-import java.util.List;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
@@ -65,12 +64,7 @@ public class CyclotronScreen extends AbstractContainerScreen<CyclotronMenu> {
             LegacyGuiElements.renderFluidTooltip(graphics, font, menu.getAmatTank(),
                     menu.getAmatTank().tooltip(hasShiftDown()), mouseX, mouseY);
         } else if (isLegacyHovering(49, 85, 8, 8, mouseX, mouseY)) {
-            graphics.renderComponentTooltip(font, List.of(
-                    Component.translatable("desc.gui.upgrade"),
-                    Component.translatable("desc.gui.upgrade.speed"),
-                    Component.translatable("desc.gui.upgrade.effectiveness"),
-                    Component.translatable("desc.gui.upgrade.power")),
-                    mouseX, mouseY);
+            LegacyGuiElements.renderTooltip(graphics, font, LegacyGuiElements.getUpgradeInfo(menu), mouseX, mouseY);
         }
         renderTooltip(graphics, mouseX, mouseY);
     }

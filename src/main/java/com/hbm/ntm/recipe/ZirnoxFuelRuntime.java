@@ -11,8 +11,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeManager;
 
 public final class ZirnoxFuelRuntime {
-    // The snapshot retains only this recipe type, never a world or its RecipeManager.
-    private static volatile Index lastIndex = new Index(List.of(), Map.of());
+    private static final RecipeSnapshot<Map<Item, ZirnoxRecipe>> INDEX = new RecipeSnapshot<>(ZirnoxFuelRuntime::index);
 
     private ZirnoxFuelRuntime() {
     }
@@ -27,33 +26,17 @@ public final class ZirnoxFuelRuntime {
 
     /** A manager can replace its recipes twice in the same tick, even under the same IDs. */
     public static Map<Item, ZirnoxRecipe> recipes(RecipeManager manager) {
+        return INDEX.get(manager);
+    }
+
+    private static Map<Item, ZirnoxRecipe> index(RecipeManager manager) {
         List<ZirnoxRecipe> recipes = manager.getAllRecipesFor(ModRecipes.ZIRNOX.type().get());
-        Index index = lastIndex;
-        if (index.matches(recipes)) {
-            return index.byInput();
-        }
         Map<Item, ZirnoxRecipe> byInput = new IdentityHashMap<>(recipes.size());
         for (ZirnoxRecipe recipe : recipes) {
             byInput.merge(recipe.input(), recipe,
                     (a, b) -> a.id().compareTo(b.id()) <= 0 ? a : b);
         }
-        index = new Index(List.copyOf(recipes), Collections.unmodifiableMap(byInput));
-        lastIndex = index;
-        return index.byInput();
-    }
-
-    private record Index(List<ZirnoxRecipe> snapshot, Map<Item, ZirnoxRecipe> byInput) {
-        boolean matches(List<ZirnoxRecipe> current) {
-            if (current.size() != snapshot.size()) {
-                return false;
-            }
-            for (int i = 0; i < current.size(); i++) {
-                if (current.get(i) != snapshot.get(i)) {
-                    return false;
-                }
-            }
-            return true;
-        }
+        return Collections.unmodifiableMap(byInput);
     }
 
     public static List<DisplayRod> displayRods(RecipeManager manager) {

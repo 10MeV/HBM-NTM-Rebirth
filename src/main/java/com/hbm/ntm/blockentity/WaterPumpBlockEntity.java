@@ -77,8 +77,7 @@ public class WaterPumpBlockEntity extends HbmFluidNetworkBlockEntity
     @Nullable
     private final HbmFluidTank spentSteam;
     private final HbmEnergyStorage energy = new HbmEnergyStorage(ELECTRIC_MAX_POWER, ELECTRIC_MAX_POWER, 0L);
-    private final LazyOptional<net.minecraftforge.energy.IEnergyStorage> energyHandler =
-            LazyOptional.of(() -> new ForgeEnergyAdapter(energy, true, false));
+    private LazyOptional<net.minecraftforge.energy.IEnergyStorage> energyHandler = com.hbm.ntm.util.MachineCapabilityLease.create(live -> new ForgeEnergyAdapter(energy, true, false, live));
 
     private boolean active;
     private boolean onGround;
@@ -523,6 +522,12 @@ public class WaterPumpBlockEntity extends HbmFluidNetworkBlockEntity
             LegacyFluidTankPacket.read(data, spentSteam);
         }
         normalizeTankTypes();
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        energyHandler = com.hbm.ntm.util.MachineCapabilityLease.create(live -> new ForgeEnergyAdapter(energy, true, false, live));
     }
 
     @Override

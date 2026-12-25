@@ -69,6 +69,7 @@ public class AutosawBlockEntity extends HbmFluidNetworkBlockEntity
     private static final int FELL_MAX_BASE_DEPTH = FELL_VERTICAL_RANGE / 2;
     private static final int REPLANT_SCAN_BUDGET = 128;
     private static final int REPLANT_PLACE_BUDGET = 8;
+    private static final int REPLANT_INTERVAL = 10;
     private static final List<BlockPos> REPLANT_OFFSETS = createReplantOffsets();
     private static final int TANK_CAPACITY = 100;
     private static final double CUT_ANGLE = 5.0D * Mth.DEG_TO_RAD;
@@ -94,6 +95,7 @@ public class AutosawBlockEntity extends HbmFluidNetworkBlockEntity
     private final HbmFluidTank tank;
     private final List<ItemStack> replantSaplings = new ArrayList<>();
     private int replantCursor;
+    private int replantCooldown;
     private final HarvestOutputInventory outputs = new HarvestOutputInventory(this, this::prepareHarvestDrop);
     private LazyOptional<IItemHandler> bottomItems = LazyOptional.of(outputs::bottomHandler);
     private boolean suspended;
@@ -139,7 +141,10 @@ public class AutosawBlockEntity extends HbmFluidNetworkBlockEntity
             }
         }
         if (autosaw.on && !autosaw.suspended) {
-            autosaw.replant(level);
+            if (!autosaw.replantSaplings.isEmpty() && --autosaw.replantCooldown <= 0) {
+                autosaw.replantCooldown = REPLANT_INTERVAL;
+                autosaw.replant(level);
+            }
             try (var ignored = autosaw.outputs.capture(level)) {
                 autosaw.runSaw(level, pos);
             }
@@ -237,6 +242,7 @@ public class AutosawBlockEntity extends HbmFluidNetworkBlockEntity
         drops.addAll(replantSaplings);
         replantSaplings.clear();
         replantCursor = 0;
+        replantCooldown = 0;
         setChanged();
         return drops;
     }
@@ -463,8 +469,7 @@ public class AutosawBlockEntity extends HbmFluidNetworkBlockEntity
         double rotationYawRads = ((yaw + 270.0F) % 360.0F) * Mth.DEG_TO_RAD;
         for (int dx = -MAX_DIST; dx <= MAX_DIST; dx++) {
             for (int dz = -MAX_DIST; dz <= MAX_DIST; dz++) {
-                int sqrDst = dx * dx + dz * dz;
-                if (sqrDst <= MIN_DIST * MIN_DIST || sqrDst > MAX_DIST * MAX_DIST) {
+                if (!isWithinWorkingRange(dx, dz)) {
                     continue;
                 }
                 double angle = Math.atan2(dz, dx);
@@ -644,20 +649,19 @@ public class AutosawBlockEntity extends HbmFluidNetworkBlockEntity
         return base.immutable();
     }
 
+    private static boolean isWithinWorkingRange(int dx, int dz) {
+        int distanceSquared = dx * dx + dz * dz;
+        return distanceSquared > MIN_DIST * MIN_DIST && distanceSquared <= MAX_DIST * MAX_DIST;
+    }
+
     private static List<BlockPos> createReplantOffsets() {
         List<BlockPos> offsets = new ArrayList<>();
-        // Search the machine's ground plane first, then nearby terrain above/below it.
-        // These immutable offsets are shared by all saws; idle machines do no planting scans.
-        for (int distanceY = 0; distanceY <= FELL_VERTICAL_RANGE + 1; distanceY++) {
-            for (int dy : distanceY == 0 ? new int[] {0} : new int[] {distanceY, -distanceY}) {
-                if (dy < -FELL_MAX_BASE_DEPTH) continue;
-                for (int dx = -MAX_DIST; dx <= MAX_DIST; dx++) {
-                    for (int dz = -MAX_DIST; dz <= MAX_DIST; dz++) {
-                        int distSq = dx * dx + dz * dz;
-                        if (distSq > MIN_DIST * MIN_DIST && distSq <= MAX_DIST * MAX_DIST) {
-                            offsets.add(new BlockPos(dx, dy, dz));
-                        }
-                    }
+        // Only the core block's Y plane, with the same horizontal range as target detection.
+        // Shared immutable offsets keep idle saws free of planting scans and allocations.
+        for (int dx = -MAX_DIST; dx <= MAX_DIST; dx++) {
+            for (int dz = -MAX_DIST; dz <= MAX_DIST; dz++) {
+                if (isWithinWorkingRange(dx, dz)) {
+                    offsets.add(new BlockPos(dx, 0, dz));
                 }
             }
         }
@@ -667,6 +671,7 @@ public class AutosawBlockEntity extends HbmFluidNetworkBlockEntity
     private ItemStack prepareHarvestDrop(ItemStack stack) {
         if (stack.isEmpty() || !(stack.getItem() instanceof BlockItem item)
                 || !item.getBlock().defaultBlockState().is(BlockTags.SAPLINGS)) return stack;
+        if (replantSaplings.isEmpty()) replantCooldown = 0;
         // Reserve real drops before a hopper/pipe can extract them. Merge bounded stacks.
         for (ItemStack reserved : replantSaplings) {
             if (!ItemStack.isSameItemSameTags(reserved, stack)) continue;
@@ -711,6 +716,7 @@ public class AutosawBlockEntity extends HbmFluidNetworkBlockEntity
             outputs.storeDrops(replantSaplings);
             replantSaplings.clear();
             replantCursor = 0;
+            replantCooldown = 0;
         }
         setChanged();
     }
@@ -784,7 +790,8 @@ public class AutosawBlockEntity extends HbmFluidNetworkBlockEntity
         ListTag saplings = new ListTag();
         for (ItemStack stack : replantSaplings) saplings.add(stack.save(new CompoundTag()));
         tag.put("ReplantSaplings", saplings);
-        tag.putInt("ReplantCursor", replantCursor);
+        tag.putInt("ReplantPlaneCursor", replantCursor);
+        tag.putInt("ReplantCooldown", replantCooldown);
         tag.putBoolean("isSuspended", suspended);
         tag.putBoolean("isOn", on);
         tag.putInt("skip", forceSkip);
@@ -805,7 +812,10 @@ public class AutosawBlockEntity extends HbmFluidNetworkBlockEntity
             ItemStack stack = prepareHarvestDrop(ItemStack.of(saplings.getCompound(i)));
             if (!stack.isEmpty()) outputs.storeDrops(List.of(stack));
         }
-        replantCursor = Mth.clamp(tag.getInt("ReplantCursor"), 0, REPLANT_OFFSETS.size());
+        // Old multi-height cursors use a different offset list. Restart their reserved seeds
+        // on the core plane so an old completed ground pass cannot skip valid positions.
+        replantCursor = Mth.clamp(tag.getInt("ReplantPlaneCursor"), 0, REPLANT_OFFSETS.size());
+        replantCooldown = Mth.clamp(tag.getInt("ReplantCooldown"), 0, REPLANT_INTERVAL);
         if (tag.contains("t") || tag.contains("t_type") || tag.contains("t_type_id")) {
             tank.readFromNbt(tag, "t");
         } else if (!tag.contains("hbm_fluids") && (tag.contains("tank") || tag.contains("tank_type"))) {

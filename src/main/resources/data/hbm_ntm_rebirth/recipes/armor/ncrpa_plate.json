@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "B": {
+      "item": "hbm_ntm_rebirth:ajr_plate"
+    },
+    "P": {
+      "item": "hbm_ntm_rebirth:plate_armor_ajr"
+    },
+    "L": {
+      "item": "hbm_ntm_rebirth:parts_legendary_tier2"
+    },
+    "M": {
+      "item": "hbm_ntm_rebirth:motor_desh"
+    },
+    "U": {
+      "item": "hbm_ntm_rebirth:circuit_controller_advanced"
+    }
+  },
+  "pattern": [
+    "PUP",
+    "MBM",
+    "PLP"
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:ncrpa_plate"
+  },
+  "show_notification": true
+}

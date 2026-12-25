@@ -34,9 +34,7 @@ public class RadioTorchReaderBlockEntity extends RadioTorchBlockEntity {
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, RadioTorchReaderBlockEntity torch) {
         BlockEntity attached = torch.attachedBlockEntity(level);
-        // TileEntityRadioTorchReader executes against every
-        // IRORValueProvider. getFunctionInfo() is only a discovery aid for
-        // the configuration screen and never gated legacy value reads.
+        // As in TileEntityRadioTorchReader, discoverability does not gate value reads.
         if (attached instanceof RORValueProvider provider
                 && torch.radio.broadcastChangedValues(level, provider) > 0) {
             torch.setChangedAndSync(false);

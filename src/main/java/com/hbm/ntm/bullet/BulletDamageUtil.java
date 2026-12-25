@@ -39,10 +39,9 @@ public final class BulletDamageUtil {
             // Legacy entity-hit MOP constructors leave blockX/Y/Z and sideHit at zero.
             BulletImpactUtil.BlockImpactResult impact = BulletImpactUtil.applyLegacyFireExtinguisherImpact(config,
                     projectile.level(), projectile, BlockPos.ZERO, Direction.DOWN);
-            boolean burning = target.getRemainingFireTicks() > 0;
-            target.clearFire();
+            BulletImpactUtil.EntityHurtResult hurt = BulletImpactUtil.applyEntityHurtEffects(config, target);
             return new EntityHitResult(impact.discardProjectile(),
-                    new BulletImpactUtil.EntityHurtResult(false, false, false, false, burning, 0), impact,
+                    hurt, impact,
                     new BulletRuntimeUtil.DamageRoll(overrideDamage, overrideDamage, false),
                     EntityHitResult.NONE.damageApplication(), false, false, false, overrideDamage, false);
         }

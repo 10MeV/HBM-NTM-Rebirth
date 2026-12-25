@@ -8,6 +8,7 @@ import com.hbm.ntm.block.Mk2PileStructureBlock;
 import com.hbm.ntm.blockentity.Mk2PileCoreBlockEntity;
 import com.hbm.ntm.blockentity.Mk2PileDeviceBlockEntity;
 import com.hbm.ntm.blockentity.Mk2PileMemberBlockEntity;
+import com.hbm.ntm.item.Mk2PileDeviceBlockItem;
 import com.hbm.ntm.item.Mk2PileRodItem;
 import com.hbm.ntm.registry.ModBlocks;
 import com.hbm.ntm.registry.ModItems;
@@ -15,6 +16,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -24,6 +26,7 @@ import net.minecraftforge.event.RegisterGameTestsEvent;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.items.IItemHandler;
+import net.minecraftforge.registries.ForgeRegistries;
 import java.util.List;
 
 /** Source-backed contracts from the 1.7.10 dynamic MK2 Pile channel API. */
@@ -34,6 +37,26 @@ public final class Mk2PileGameTests {
 
     public static void register(RegisterGameTestsEvent event) {
         event.register(Mk2PileGameTests.class);
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "mk2Pile")
+    public static void onlyCurrentPileAttachmentsAreRegistered(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var recipes = level.getRecipeManager();
+        for (String path : List.of("fan", "piston_inserter")) {
+            var id = new ResourceLocation(HbmNtm.MOD_ID, path);
+            assertTrue(!ForgeRegistries.BLOCKS.containsKey(id), "obsolete pile block " + id);
+            assertTrue(!ForgeRegistries.ITEMS.containsKey(id), "obsolete pile item indexed by JEI " + id);
+            assertTrue(!ForgeRegistries.BLOCK_ENTITY_TYPES.containsKey(id), "obsolete pile block entity " + id);
+            assertTrue(recipes.byKey(id.withPrefix("machines/")).isEmpty(), "obsolete pile recipe " + id);
+        }
+        for (var kind : Mk2PileDeviceBlock.Kind.values()) {
+            var id = new ResourceLocation(HbmNtm.MOD_ID, "pile/pile_device_" + kind.getSerializedName());
+            var output = recipes.byKey(id).orElseThrow().getResultItem(level.registryAccess());
+            assertTrue(output.is(ModBlocks.PILE_DEVICE.get().asItem()) && Mk2PileDeviceBlockItem.kind(output) == kind,
+                    "MK2 attachment recipe " + id);
+        }
+        helper.succeed();
     }
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "mk2Pile")

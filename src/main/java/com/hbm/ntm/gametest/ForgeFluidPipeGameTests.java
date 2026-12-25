@@ -1482,6 +1482,22 @@ public final class ForgeFluidPipeGameTests {
         Runnable release = () -> level.setChunkForced(chunk.x - 2, chunk.z, false);
         level.getChunkAt(pos);
         level.getChunkAt(pos.east());
+        // This setup is outside the template. Removing the comparator does not remove a
+        // scheduled tick from a non-ticking border chunk. Reset only this fixture, before
+        // placing any new machines, so a saved signal cannot impersonate the measured fill.
+        var fixture = List.of(comparator, comparator.below(), pos, pos.above(), cratePos, tankPos, tubePos,
+                tubePos.below(), pos.east(), meterPos, meterPos.east(), meterPos.west(),
+                gaugePos, gaugePos.east(), exhaustPos, exhaustPos.east());
+        var comparatorCell = new net.minecraft.world.level.levelgen.structure.BoundingBox(comparator);
+        // The outer forced ring is loaded but does not tick. On disk reload its pending
+        // ticks are visible to hasScheduledTick before clearArea can visit them.
+        if (level.getBlockTicks().hasScheduledTick(comparator, Blocks.COMPARATOR)) {
+            level.getChunkAt(comparator).unpackTicks(level.getGameTime());
+        }
+        for (BlockPos cell : fixture) level.removeBlock(cell, false);
+        level.getBlockTicks().clearArea(comparatorCell);
+        check(!level.getBlockTicks().hasScheduledTick(comparator, Blocks.COMPARATOR),
+                "saved comparator tick cleared before installing the border fixture");
         level.setBlock(pos, ModBlocks.FLUID_PUMP.get().defaultBlockState()
                 .setValue(HorizontalMachineBlock.FACING, Direction.SOUTH), Block.UPDATE_ALL);
         level.setBlock(cratePos, ModBlocks.DRONE_CRATE.get().defaultBlockState(), Block.UPDATE_ALL);
@@ -1572,11 +1588,8 @@ public final class ForgeFluidPipeGameTests {
                 Sink sink = install(level, pos.east(), Direction.WEST, Fluids.WATER);
                 FluidPumpBlockEntity.serverTick(level, pos, pump.getBlockState(), pump);
                 check(sink.stored() == RATE && pump.getTank().getFill() == 0, "loaded outlet resumes once");
-                for (BlockPos p : List.of(pos, cratePos, tankPos, tubePos, tubePos.below(), pos.east(),
-                        meterPos, meterPos.east(), meterPos.west(), comparator, comparator.below(),
-                        gaugePos, gaugePos.east(), exhaustPos, exhaustPos.east())) {
-                    level.removeBlock(p, false);
-                }
+                for (BlockPos cell : fixture) level.removeBlock(cell, false);
+                level.getBlockTicks().clearArea(comparatorCell);
                 helper.succeed();
             } finally {
                 release.run();

@@ -1,0 +1,34 @@
+{
+  "parent": "minecraft:recipes/root",
+  "rewards": {
+    "recipes": [
+      "hbm_ntm_rebirth:smelting/plant_flower_tobacco_to_plant_item_tobacco"
+    ]
+  },
+  "criteria": {
+    "has_plant_flower_tobacco_to_plant_item_tobacco": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "hbm_ntm_rebirth:plant_flower_tobacco"
+            ]
+          }
+        ]
+      }
+    },
+    "has_the_recipe": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": {
+        "recipe": "hbm_ntm_rebirth:smelting/plant_flower_tobacco_to_plant_item_tobacco"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_plant_flower_tobacco_to_plant_item_tobacco",
+      "has_the_recipe"
+    ]
+  ]
+}

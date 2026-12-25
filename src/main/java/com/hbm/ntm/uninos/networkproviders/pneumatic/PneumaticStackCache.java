@@ -6,8 +6,10 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -32,12 +34,23 @@ public class PneumaticStackCache {
         return Map.copyOf(cacheSlots);
     }
 
+    /** Lookup from the source StackCache API, with the modern exact identity. */
+    @Nullable
+    public CacheSlot getSlotFromStack(@Nullable ItemStack stack) {
+        return cacheSlots.get(StackIdentity.of(stack));
+    }
+
+    /** A sortable list in source insertion order, including equal-key NBT variants. */
+    public List<CacheSlot> copySlotsInOrder() {
+        return new ArrayList<>(cacheSlots.values());
+    }
+
     /** Source-shaped aggregate removal through the live storage monitors. */
     public long consumeItemsAndReturnQuantity(ItemStack stack, long amount) {
         if (stack == null || stack.isEmpty() || amount <= 0L) {
             return 0L;
         }
-        CacheSlot cache = cacheSlots.get(StackIdentity.of(stack));
+        CacheSlot cache = getSlotFromStack(stack);
         if (cache == null) {
             return 0L;
         }
@@ -60,7 +73,7 @@ public class PneumaticStackCache {
         if (stack == null || stack.isEmpty() || amount <= 0L) {
             return amount;
         }
-        CacheSlot cache = cacheSlots.get(StackIdentity.of(stack));
+        CacheSlot cache = getSlotFromStack(stack);
         if (cache != null) {
             for (PneumaticSlotMonitor monitor : cache.monitors) {
                 ItemStack original = monitor.parent.getSlotAt(monitor.index);
@@ -74,7 +87,7 @@ public class PneumaticStackCache {
             }
         }
         if (amount > 0L) {
-            CacheSlot emptyCache = cacheSlots.get(StackIdentity.of(ItemStack.EMPTY));
+            CacheSlot emptyCache = getSlotFromStack(ItemStack.EMPTY);
             if (emptyCache != null) {
                 for (PneumaticSlotMonitor monitor : emptyCache.monitors) {
                     if (!monitor.parent.allowTypeSetting() || !isEmpty(monitor.parent.getSlotAt(monitor.index))) {
@@ -120,6 +133,10 @@ public class PneumaticStackCache {
 
         public long getStackSize() {
             return stackSize;
+        }
+
+        public int getMonitorCount() {
+            return monitors.size();
         }
 
         public Set<PneumaticSlotMonitor> getMonitors() {

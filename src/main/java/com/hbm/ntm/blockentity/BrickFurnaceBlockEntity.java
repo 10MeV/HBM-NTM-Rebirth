@@ -3,6 +3,7 @@ package com.hbm.ntm.blockentity;
 import com.hbm.ntm.block.BrickFurnaceBlock;
 import com.hbm.ntm.fuel.LegacyBurnTimeModule;
 import com.hbm.ntm.menu.BrickFurnaceMenu;
+import com.hbm.ntm.recipe.StackRecipeCache;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.registry.ModItems;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
@@ -15,15 +16,12 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.Container;
 import net.minecraft.world.MenuProvider;
-import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -64,7 +62,7 @@ public class BrickFurnaceBlockEntity extends BlockEntity implements MenuProvider
             return isItemValid(slot, stack) ? super.insertItem(slot, stack, simulate) : stack;
         }
     };
-    private final LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> items);
+    private LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> items);
     private final Map<Direction, LazyOptional<IItemHandler>> sidedItemHandlers = new EnumMap<>(Direction.class);
 
     private int burnTime;
@@ -199,8 +197,7 @@ public class BrickFurnaceBlockEntity extends BlockEntity implements MenuProvider
         if (level == null || input.isEmpty()) {
             return Optional.empty();
         }
-        Container container = new SimpleContainer(input);
-        return level.getRecipeManager().getRecipeFor(RecipeType.SMELTING, container, level)
+        return StackRecipeCache.smelting(level, input)
                 .map(recipe -> recipe.getResultItem(level.registryAccess()).copy());
     }
 
@@ -283,6 +280,12 @@ public class BrickFurnaceBlockEntity extends BlockEntity implements MenuProvider
     }
 
     @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        internalItemHandler = LazyOptional.of(() -> items);
+    }
+
+    @Override
     public void invalidateCaps() {
         super.invalidateCaps();
         internalItemHandler.invalidate();
@@ -294,7 +297,7 @@ public class BrickFurnaceBlockEntity extends BlockEntity implements MenuProvider
     public @NotNull <T> LazyOptional<T> getCapability(@NotNull Capability<T> capability, @Nullable Direction side) {
         if (capability == ForgeCapabilities.ITEM_HANDLER) {
             return side == null ? internalItemHandler.cast()
-                    : sidedItemHandlers.computeIfAbsent(side, direction -> LazyOptional.of(
+                    : sidedItemHandlers.computeIfAbsent(side, direction -> com.hbm.ntm.util.MachineItemCapability.create(
                             () -> new AccessibleItemHandler(direction))).cast();
         }
         return super.getCapability(capability, side);

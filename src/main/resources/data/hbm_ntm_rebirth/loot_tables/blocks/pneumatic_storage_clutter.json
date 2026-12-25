@@ -9,7 +9,13 @@
           "name": "hbm_ntm_rebirth:pneumatic_storage_clutter",
           "functions": [
             {
-              "function": "hbm_ntm_rebirth:copy_container_item"
+              "function": "hbm_ntm_rebirth:copy_container_item",
+              "conditions": [
+                {
+                  "condition": "hbm_ntm_rebirth:context_state",
+                  "state": "pneumatic_clutter_keeps_contents"
+                }
+              ]
             }
           ]
         }

@@ -3,8 +3,10 @@ package com.hbm.ntm.blockentity;
 import com.hbm.ntm.menu.FunnelMenu;
 import com.hbm.ntm.network.HbmLegacyButtonReceiver;
 import com.hbm.ntm.network.HbmTileSyncable;
+import com.hbm.ntm.recipe.UniformCrafting;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
+import com.hbm.ntm.util.HbmItemStackUtil;
 import com.hbm.ntm.util.LegacyPatternMatcher;
 import java.util.List;
 import net.minecraft.core.BlockPos;
@@ -14,15 +16,11 @@ import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.Container;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.CraftingContainer;
-import net.minecraft.world.inventory.TransientCraftingContainer;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -44,10 +42,20 @@ public class FunnelBlockEntity extends BlockEntity implements MenuProvider, HbmL
     public static final int MODE_ALL = 0;
     public static final int MODE_3X3 = 1;
     public static final int MODE_2X2 = 2;
+    public static final int INPUT_MERGE_INTERVAL = 20;
+
+    private int occupiedInputs;
+    private boolean mergePending;
+    private int mergeCooldown;
 
     private final ItemStackHandler items = new ItemStackHandler(SLOT_COUNT) {
         @Override
         protected void onContentsChanged(int slot) {
+            if (slot <= SLOT_INPUT_END) {
+                if (getStackInSlot(slot).isEmpty()) occupiedInputs &= ~(1 << slot);
+                else occupiedInputs |= 1 << slot;
+                requestInputMerge();
+            }
             setChanged();
         }
 
@@ -55,16 +63,11 @@ public class FunnelBlockEntity extends BlockEntity implements MenuProvider, HbmL
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
             return slot >= SLOT_INPUT_START && slot <= SLOT_INPUT_END && canInsertInput(slot, stack);
         }
-
-        @Override
-        public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
-            return isItemValid(slot, stack) ? super.insertItem(slot, stack, simulate) : stack;
-        }
     };
-    private final LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> items);
-    private final LazyOptional<IItemHandler> topItemHandler = LazyOptional.of(() -> new SidedItemHandler(Direction.UP));
-    private final LazyOptional<IItemHandler> bottomItemHandler = LazyOptional.of(() -> new SidedItemHandler(Direction.DOWN));
-    private final LazyOptional<IItemHandler> sideItemHandler = LazyOptional.of(() -> new SidedItemHandler(Direction.NORTH));
+    private LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> items);
+    private LazyOptional<IItemHandler> topItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new SidedItemHandler(Direction.UP));
+    private LazyOptional<IItemHandler> bottomItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new SidedItemHandler(Direction.DOWN));
+    private LazyOptional<IItemHandler> sideItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new SidedItemHandler(Direction.NORTH));
     private int mode;
 
     public FunnelBlockEntity(BlockPos pos, BlockState state) {
@@ -75,6 +78,7 @@ public class FunnelBlockEntity extends BlockEntity implements MenuProvider, HbmL
         if (level.isClientSide) {
             return;
         }
+        funnel.mergeInputsIfNeeded();
         boolean changed = false;
         for (int slot = SLOT_INPUT_START; slot <= SLOT_INPUT_END; slot++) {
             changed |= funnel.processSlot(slot);
@@ -97,11 +101,98 @@ public class FunnelBlockEntity extends BlockEntity implements MenuProvider, HbmL
         return HbmInventoryMenuHelper.clearToDrops(items);
     }
 
+    public void requestInputMerge() {
+        mergePending = Integer.bitCount(occupiedInputs) > 1;
+    }
+
+    private void mergeInputsIfNeeded() {
+        if (mergeCooldown > 0) mergeCooldown--;
+        if (!mergePending || mergeCooldown > 0) return;
+        mergeCooldown = INPUT_MERGE_INTERVAL;
+
+        // One bit per input. Group only occupied slots, without allocating a map or copying NBT.
+        int remaining = occupiedInputs;
+        while (Integer.bitCount(remaining) > 1) {
+            int first = Integer.numberOfTrailingZeros(remaining);
+            remaining &= ~(1 << first);
+            ItemStack sample = items.getStackInSlot(first);
+            if (!sample.isStackable()) continue;
+            int limit = Math.min(items.getSlotLimit(first), sample.getMaxStackSize());
+            if (sample.getCount() >= limit) continue;
+            int group = 1 << first;
+            int total = sample.getCount();
+            for (int bits = remaining; bits != 0; bits &= bits - 1) {
+                int slot = Integer.numberOfTrailingZeros(bits);
+                ItemStack stack = items.getStackInSlot(slot);
+                if (stack.getCount() < limit && HbmItemStackUtil.areStacksCompatible(sample, stack)) {
+                    group |= 1 << slot;
+                    total += stack.getCount();
+                }
+            }
+            if (Integer.bitCount(group) > 1) {
+                remaining &= ~group;
+                mergeGroup(group, sample, Math.min(total, limit), limit);
+            }
+        }
+        // Our own writes are already accounted for. Processing may leave new fragments.
+        mergePending = false;
+    }
+
+    private void mergeGroup(int group, ItemStack sample, int combined, int limit) {
+        // The same cached lookup serves every lane in the group. In automatic mode
+        // four to eight items can still be fragments of a nine-only recipe.
+        ItemStack nine = mode != MODE_2X2 && combined >= 9 ? craftCompression(sample, 3) : ItemStack.EMPTY;
+        ItemStack four = mode != MODE_3X3 && combined >= 4 ? craftCompression(sample, 2) : ItemStack.EMPTY;
+        int batch = Integer.MAX_VALUE;
+        if (mode == MODE_2X2 || !four.isEmpty()) batch = 4;
+        else if (mode == MODE_3X3 || !nine.isEmpty()) batch = 9;
+        ItemStack product = nine.isEmpty() ? four : nine;
+        int fragments = 0;
+        int ready = 0;
+        for (int bits = group; bits != 0; bits &= bits - 1) {
+            int slot = Integer.numberOfTrailingZeros(bits);
+            if (items.getStackInSlot(slot).getCount() < batch) fragments |= 1 << slot;
+            int output = slot + SLOT_OUTPUT_START;
+            if (items.getStackInSlot(output).isEmpty() || (!product.isEmpty() && canMergeIntoSlot(output, product))) {
+                ready |= 1 << slot;
+            }
+        }
+        while (fragments != 0 && Integer.bitCount(group) > 1) {
+            // Never take a complete batch from another lane. Prefer a compatible output
+            // and top up an existing batch before opening another lane.
+            int targets = (group & ready) != 0 ? group & ready : group;
+            if ((targets & ~fragments) != 0) targets &= ~fragments;
+            int target = Integer.numberOfTrailingZeros(targets);
+            group &= ~(1 << target);
+            fragments &= group;
+            ItemStack current = items.getStackInSlot(target);
+            int count = current.getCount();
+            for (int bits = fragments; bits != 0 && count < limit; bits &= bits - 1) {
+                int from = Integer.numberOfTrailingZeros(bits);
+                ItemStack donor = items.getStackInSlot(from);
+                int moved = Math.min(limit - count, donor.getCount());
+                count += moved;
+                items.setStackInSlot(from, moved == donor.getCount() ? ItemStack.EMPTY
+                        : donor.copyWithCount(donor.getCount() - moved));
+            }
+            if (count != current.getCount()) items.setStackInSlot(target, current.copyWithCount(count));
+            group &= occupiedInputs;
+            fragments &= group;
+        }
+    }
+
+    private boolean outputFull(int inputSlot) {
+        int slot = inputSlot + SLOT_OUTPUT_START;
+        ItemStack output = items.getStackInSlot(slot);
+        return !output.isEmpty() && output.getCount() >= Math.min(items.getSlotLimit(slot), output.getMaxStackSize());
+    }
+
     private boolean processSlot(int slot) {
         ItemStack input = items.getStackInSlot(slot);
-        if (input.isEmpty()) {
-            return false;
-        }
+        if (input.getCount() < 4) return false;
+        int outputSlot = slot + SLOT_OUTPUT_START;
+        ItemStack existing = items.getStackInSlot(outputSlot);
+        if (existing.getCount() >= items.getSlotLimit(outputSlot)) return false;
         int count = 9;
         ItemStack output = (mode == MODE_ALL || mode == MODE_3X3) && input.getCount() >= count
                 ? craftCompression(input, 3) : ItemStack.EMPTY;
@@ -112,11 +203,9 @@ public class FunnelBlockEntity extends BlockEntity implements MenuProvider, HbmL
             output = (mode == MODE_ALL || mode == MODE_2X2) && input.getCount() >= count
                     ? craftCompression(input, 2) : ItemStack.EMPTY;
         }
-        int outputSlot = slot + 9;
         if (output.isEmpty() || !canMergeIntoSlot(outputSlot, output)) {
             return false;
         }
-        ItemStack existing = items.getStackInSlot(outputSlot);
         ItemStack merged = existing.isEmpty() ? output.copy() : existing.copy();
         if (!existing.isEmpty()) {
             merged.grow(output.getCount());
@@ -133,6 +222,17 @@ public class FunnelBlockEntity extends BlockEntity implements MenuProvider, HbmL
         if (!items.getStackInSlot(slot).isEmpty()) {
             return true;
         }
+        // Slot-based automation probes empty slots in order. Let it reach an existing
+        // partial stack first, without redirecting or modifying a simulated offer.
+        for (int bits = occupiedInputs; bits != 0; bits &= bits - 1) {
+            int other = Integer.numberOfTrailingZeros(bits);
+            ItemStack existing = items.getStackInSlot(other);
+            if (HbmItemStackUtil.areStacksCompatible(existing, stack) && existing.isStackable()
+                    && existing.getCount() < Math.min(items.getSlotLimit(other), existing.getMaxStackSize())
+                    && !outputFull(other)) {
+                return false;
+            }
+        }
         return !craftCompression(stack, 3).isEmpty() || !craftCompression(stack, 2).isEmpty();
     }
 
@@ -144,18 +244,7 @@ public class FunnelBlockEntity extends BlockEntity implements MenuProvider, HbmL
     }
 
     private ItemStack craftCompression(ItemStack input, int size) {
-        if (level == null || input.isEmpty()) {
-            return ItemStack.EMPTY;
-        }
-        CraftingContainer crafting = new TransientCraftingContainer(new EmptyCraftingMenu(), size, size);
-        for (int slot = 0; slot < size * size; slot++) {
-            crafting.setItem(slot, input.copyWithCount(1));
-        }
-        return level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, crafting, level)
-                .map(recipe -> recipe.assemble(crafting, level.registryAccess()))
-                .filter(stack -> !stack.isEmpty())
-                .map(ItemStack::copy)
-                .orElse(ItemStack.EMPTY);
+        return level == null || input.isEmpty() ? ItemStack.EMPTY : UniformCrafting.result(level, input, size);
     }
 
     @Override
@@ -172,6 +261,7 @@ public class FunnelBlockEntity extends BlockEntity implements MenuProvider, HbmL
     @Override
     public void handleLegacyButton(ServerPlayer player, int value, int id) {
         mode = (mode + 1) % 3;
+        requestInputMerge();
         setChanged();
     }
 
@@ -187,12 +277,18 @@ public class FunnelBlockEntity extends BlockEntity implements MenuProvider, HbmL
         super.load(tag);
         HbmInventoryMenuHelper.loadLegacyOrForgeItemsCompound(tag, "Inventory", items);
         mode = Math.floorMod(tag.getInt("mode"), 3);
+        // Forge deserialization can replace the handler contents without per-slot callbacks.
+        occupiedInputs = 0;
+        for (int slot = SLOT_INPUT_START; slot <= SLOT_INPUT_END; slot++) {
+            if (!items.getStackInSlot(slot).isEmpty()) occupiedInputs |= 1 << slot;
+        }
+        requestInputMerge();
     }
 
     @Override
     public CompoundTag getUpdateTag() {
         return getClientSyncTag();
-}
+    }
 
     @Override
     public CompoundTag getClientSyncTag() {
@@ -231,6 +327,15 @@ public class FunnelBlockEntity extends BlockEntity implements MenuProvider, HbmL
         if (tag.contains("mode")) {
             mode = Math.floorMod(tag.getInt("mode"), 3);
         }
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        internalItemHandler = LazyOptional.of(() -> items);
+        topItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new SidedItemHandler(Direction.UP));
+        bottomItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new SidedItemHandler(Direction.DOWN));
+        sideItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new SidedItemHandler(Direction.NORTH));
     }
 
     @Override
@@ -352,22 +457,6 @@ public class FunnelBlockEntity extends BlockEntity implements MenuProvider, HbmL
                 return -1;
             }
             return side == Direction.DOWN ? SLOT_OUTPUT_START + slot : SLOT_INPUT_START + slot;
-        }
-    }
-
-    private static final class EmptyCraftingMenu extends AbstractContainerMenu {
-        private EmptyCraftingMenu() {
-            super(null, -1);
-        }
-
-        @Override
-        public boolean stillValid(Player player) {
-            return false;
-        }
-
-        @Override
-        public ItemStack quickMoveStack(Player player, int index) {
-            return ItemStack.EMPTY;
         }
     }
 }

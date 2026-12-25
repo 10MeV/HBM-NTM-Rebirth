@@ -14,6 +14,37 @@ import net.minecraftforge.fml.common.Mod;
 public final class RecipeIngredientSync {
     private RecipeIngredientSync() {}
 
+    // Tags and the separately reloadable HBM container registry both affect matching.
+    private static final java.util.concurrent.atomic.AtomicLong REVISION = new java.util.concurrent.atomic.AtomicLong();
+
+    // Forge also allows integrations to call Ingredient.invalidateAll() outside a tags event.
+    // Observe the same generation without touching a real recipe or exposing Forge internals.
+    private static final class Generation extends Ingredient {
+        private Generation() {
+            super(java.util.stream.Stream.empty());
+            markValid();
+        }
+    }
+
+    private static volatile Generation generation = new Generation();
+
+    public static long matchRevision() {
+        if (generation.checkInvalidation()) {
+            synchronized (RecipeIngredientSync.class) {
+                if (generation.checkInvalidation()) {
+                    Generation current = new Generation();
+                    invalidateMatches();
+                    generation = current;
+                }
+            }
+        }
+        return REVISION.get();
+    }
+
+    public static void invalidateMatches() {
+        REVISION.incrementAndGet();
+    }
+
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void tagsUpdated(TagsUpdatedEvent event) {
         if (event.shouldUpdateStaticData()) {

@@ -9,9 +9,11 @@ import com.hbm.ntm.fluid.HbmFluids;
 import com.hbm.ntm.registry.ModItems;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -117,6 +119,27 @@ public final class ElectrolyserRecipeRuntime {
                     stack(Mats.MAT_IRON, MaterialShapes.INGOT.q(4)),
                     600, item("powder_copper", 4), item("powder_lithium_tiny", 3)));
 
+    private static final RecipeSnapshot<List<ElectrolyserFluidRecipe>> ORDERED_ELECTROLYZER_FLUID = RecipeSnapshot.ordered(
+            () -> ModRecipes.ELECTROLYZER_FLUID.type().get(), FLUID_RECIPE_ORDER);
+    private static final RecipeSnapshot<List<ElectrolyserMetalRecipe>> ORDERED_ELECTROLYZER_METAL = RecipeSnapshot.ordered(
+            () -> ModRecipes.ELECTROLYZER_METAL.type().get(), METAL_RECIPE_ORDER);
+
+    private static final RecipeSnapshot<Map<FluidType, FluidRecipe>> DATAPACK_FLUID =
+            new RecipeSnapshot<>(manager -> {
+                Map<FluidType, FluidRecipe> recipes = new LinkedHashMap<>();
+                for (ElectrolyserFluidRecipe recipe : ORDERED_ELECTROLYZER_FLUID.get(manager)) {
+                    FluidRecipe entry = fromDatapack(recipe);
+                    recipes.put(entry.input(), entry);
+                }
+                return Collections.unmodifiableMap(recipes);
+            });
+    private static final RecipeSnapshot<List<MetalRecipe>> DATAPACK_METAL = new RecipeSnapshot<>(manager ->
+            ORDERED_ELECTROLYZER_METAL.get(manager).stream().map(ElectrolyserRecipeRuntime::fromDatapack).toList());
+
+    private static final StackRecipeCache<Optional<MetalRecipe>> METAL_MATCHES =
+            new StackRecipeCache<>(() -> ModRecipes.ELECTROLYZER_METAL.type().get(), (level, stack) ->
+                    DATAPACK_METAL.get(level.getRecipeManager()).stream().filter(recipe -> recipe.matches(stack)).findFirst());
+
     private ElectrolyserRecipeRuntime() {
     }
 
@@ -127,13 +150,7 @@ public final class ElectrolyserRecipeRuntime {
     public static List<FluidRecipe> fluidRecipes(@Nullable RecipeManager recipeManager) {
         Map<FluidType, FluidRecipe> recipes = new LinkedHashMap<>();
         if (recipeManager != null) {
-            for (ElectrolyserFluidRecipe recipe : recipeManager
-                    .getAllRecipesFor(ModRecipes.ELECTROLYZER_FLUID.type().get()).stream()
-                    .sorted(FLUID_RECIPE_ORDER)
-                    .toList()) {
-                FluidRecipe entry = fromDatapack(recipe);
-                recipes.put(entry.input(), entry);
-            }
+            recipes.putAll(DATAPACK_FLUID.get(recipeManager));
         }
         for (Map.Entry<FluidType, FluidRecipe> entry : RUNTIME_FLUID_RECIPES.entrySet()) {
             recipes.putIfAbsent(entry.getKey(), entry.getValue());
@@ -151,19 +168,7 @@ public final class ElectrolyserRecipeRuntime {
     }
 
     public static List<MetalRecipe> metalRecipes(@Nullable RecipeManager recipeManager) {
-        List<MetalRecipe> recipes = new ArrayList<>();
-        if (recipeManager != null) {
-            for (ElectrolyserMetalRecipe recipe : recipeManager
-                    .getAllRecipesFor(ModRecipes.ELECTROLYZER_METAL.type().get()).stream()
-                    .sorted(METAL_RECIPE_ORDER)
-                    .toList()) {
-                recipes.add(fromDatapack(recipe));
-            }
-        }
-        if (recipeManager == null && recipes.isEmpty()) {
-            recipes.addAll(METAL_RECIPES);
-        }
-        return List.copyOf(recipes);
+        return recipeManager == null ? METAL_RECIPES : DATAPACK_METAL.get(recipeManager);
     }
 
     public static List<DisplayRecipe> displayRecipes() {
@@ -195,12 +200,8 @@ public final class ElectrolyserRecipeRuntime {
     @Nullable
     public static FluidRecipe fluidForInput(@Nullable Level level, FluidType input) {
         if (level != null) {
-            for (FluidRecipe recipe : fluidRecipes(level.getRecipeManager())) {
-                if (recipe.input() == input) {
-                    return recipe;
-                }
-            }
-            return null;
+            FluidRecipe recipe = DATAPACK_FLUID.get(level.getRecipeManager()).get(input);
+            return recipe != null ? recipe : RUNTIME_FLUID_RECIPES.get(input);
         }
         return fluidForInput(input);
     }
@@ -229,8 +230,8 @@ public final class ElectrolyserRecipeRuntime {
         if (stack == null || stack.isEmpty()) {
             return null;
         }
-        RecipeManager recipeManager = level == null ? null : level.getRecipeManager();
-        for (MetalRecipe recipe : metalRecipes(recipeManager)) {
+        if (level != null) return METAL_MATCHES.get(level, stack).orElse(null);
+        for (MetalRecipe recipe : METAL_RECIPES) {
             if (recipe.matches(stack)) {
                 return recipe;
             }

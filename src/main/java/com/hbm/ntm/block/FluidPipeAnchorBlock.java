@@ -68,7 +68,7 @@ public class FluidPipeAnchorBlock extends FluidPipeBlock {
         return shapeForFacing(state.getValue(FACING));
     }
 
-    private static VoxelShape shapeForFacing(Direction facing) {
+    static VoxelShape shapeForFacing(Direction facing) {
         Direction side = facing.getOpposite();
         double min = 4.0D;
         double max = 12.0D;

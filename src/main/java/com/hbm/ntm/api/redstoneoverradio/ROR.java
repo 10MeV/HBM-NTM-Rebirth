@@ -6,7 +6,9 @@ public final class ROR {
     }
 
     public static String valueName(String name) {
-        return name != null && name.startsWith(RORInfo.PREFIX_VALUE) ? name : value(name);
+        if (name == null) return value(null);
+        String key = name.startsWith(RORInfo.PREFIX_VALUE) ? name.substring(RORInfo.PREFIX_VALUE.length()) : name;
+        return value(RORChinese.value(key));
     }
 
     public static String function(String name) {
@@ -55,7 +57,8 @@ public final class ROR {
         if (interactive == null) {
             throw new RORFunctionException(RORInteractive.EX_NULL);
         }
-        return interactive.runRORFunction(functionName(RORInteractive.getCommand(command)), RORInteractive.getParams(command));
+        String resolved = RORChinese.command(command);
+        return interactive.runRORFunction(functionName(RORInteractive.getCommand(resolved)), RORInteractive.getParams(resolved));
     }
 
     private ROR() {

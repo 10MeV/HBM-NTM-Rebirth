@@ -64,7 +64,7 @@ import java.util.List;
 import java.util.Map;
 
 public class ProcessingMachineBlockEntity extends BlockEntity implements MenuProvider, HbmEnergyReceiver,
-        HbmEnergyPortInspectable, MachineFluidReceiver, ProductionMachineHost {
+        HbmEnergyPortInspectable, MachineFluidReceiver, ProductionMachineHost, com.hbm.ntm.api.tile.LegacyUpgradeInfoProvider {
     private static final String TAG_INVENTORY = "items";
     private static final String TAG_CUSTOM_NAME = "name";
     private static final String TAG_ENERGY = "Energy";
@@ -141,9 +141,9 @@ public class ProcessingMachineBlockEntity extends BlockEntity implements MenuPro
     /** Full machine inventory for menu/internal callers (side == null only). */
     private LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> items);
     /** Legacy ISidedInventory view for pipes and other external automation. */
-    private LazyOptional<IItemHandler> itemHandler = LazyOptional.of(AccessibleItemHandler::new);
+    private LazyOptional<IItemHandler> itemHandler = com.hbm.ntm.util.MachineItemCapability.create(AccessibleItemHandler::new);
     private LazyOptional<IEnergyStorage> energyHandler =
-            LazyOptional.of(() -> new ForgeEnergyAdapter(energy, true, false));
+            com.hbm.ntm.util.MachineCapabilityLease.create(live -> new ForgeEnergyAdapter(energy, true, false, live));
     @Nullable
     private final MachineFluidCapability fluidHandler;
     private final HbmFluidPortSubscriptionTracker fluidPortSubscriptions = new HbmFluidPortSubscriptionTracker();
@@ -719,8 +719,8 @@ public class ProcessingMachineBlockEntity extends BlockEntity implements MenuPro
     public void reviveCaps() {
         super.reviveCaps();
         internalItemHandler = LazyOptional.of(() -> items);
-        itemHandler = LazyOptional.of(AccessibleItemHandler::new);
-        energyHandler = LazyOptional.of(() -> new ForgeEnergyAdapter(energy, true, false));
+        itemHandler = com.hbm.ntm.util.MachineItemCapability.create(AccessibleItemHandler::new);
+        energyHandler = com.hbm.ntm.util.MachineCapabilityLease.create(live -> new ForgeEnergyAdapter(energy, true, false, live));
         if (fluidHandler != null) fluidHandler.revive();
     }
 
@@ -863,5 +863,10 @@ public class ProcessingMachineBlockEntity extends BlockEntity implements MenuPro
     public enum Kind {
         CENTRIFUGE,
         CRYSTALLIZER
+    }
+
+    @Override
+    public java.util.Map<UpgradeType, Integer> getValidUpgrades() {
+        return kind == Kind.CENTRIFUGE ? CENTRIFUGE_UPGRADES : CRYSTALLIZER_UPGRADES;
     }
 }

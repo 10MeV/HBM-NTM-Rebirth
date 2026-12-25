@@ -19,7 +19,7 @@ public final class WeaponConfig {
 
         builder.push("drops");
         DROP_ANTIMATTER_CELLS = builder
-                .comment("Legacy 10.00_dropCell: whether antimatter cells and clusters should explode when dropped.")
+                .comment("Legacy 10.00_dropCell: whether antimatter cells, clusters and electron-degenerate matter explode on landing.")
                 .define("dropAntimatterCells", true);
         DROP_SINGULARITY = builder
                 .comment("Legacy 10.01_dropBHole: whether singularities and black holes should spawn when dropped.")

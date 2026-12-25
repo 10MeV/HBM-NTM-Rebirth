@@ -121,13 +121,10 @@ public class DieselGeneratorBlockEntity extends HbmEnergyAndFluidBlockEntity
             return isItemValid(slot, stack) ? super.insertItem(slot, stack, simulate) : stack;
         }
     };
-    private final LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> items);
-    private final LazyOptional<IItemHandler> topItemHandler =
-            LazyOptional.of(() -> new AccessibleItemHandler(items, new int[] {SLOT_FLUID_INPUT}, true));
-    private final LazyOptional<IItemHandler> bottomItemHandler =
-            LazyOptional.of(() -> new AccessibleItemHandler(items, new int[] {SLOT_FLUID_OUTPUT, SLOT_BATTERY}, true));
-    private final LazyOptional<IItemHandler> sideItemHandler =
-            LazyOptional.of(() -> new AccessibleItemHandler(items, new int[] {SLOT_BATTERY}, true));
+    private LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> items);
+    private LazyOptional<IItemHandler> topItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new AccessibleItemHandler(items, new int[] {SLOT_FLUID_INPUT}, true));
+    private LazyOptional<IItemHandler> bottomItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new AccessibleItemHandler(items, new int[] {SLOT_FLUID_OUTPUT, SLOT_BATTERY}, true));
+    private LazyOptional<IItemHandler> sideItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new AccessibleItemHandler(items, new int[] {SLOT_BATTERY}, true));
 
     private boolean on;
     private boolean wasOn;
@@ -489,6 +486,15 @@ public class DieselGeneratorBlockEntity extends HbmEnergyAndFluidBlockEntity
     @Override
     public ClientboundBlockEntityDataPacket getUpdatePacket() {
         return ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        itemHandler = LazyOptional.of(() -> items);
+        topItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new AccessibleItemHandler(items, new int[] {SLOT_FLUID_INPUT}, true));
+        bottomItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new AccessibleItemHandler(items, new int[] {SLOT_FLUID_OUTPUT, SLOT_BATTERY}, true));
+        sideItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new AccessibleItemHandler(items, new int[] {SLOT_BATTERY}, true));
     }
 
     @Override

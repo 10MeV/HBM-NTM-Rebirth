@@ -1,0 +1,22 @@
+{
+  "variants": {
+    "facing=up": {
+      "model": "hbm_ntm_rebirth:block/network/pipe_anchor_pneumatic"
+    },
+    "facing=down": {
+      "model": "hbm_ntm_rebirth:block/network/pipe_anchor_pneumatic_down"
+    },
+    "facing=north": {
+      "model": "hbm_ntm_rebirth:block/network/pipe_anchor_pneumatic_north"
+    },
+    "facing=south": {
+      "model": "hbm_ntm_rebirth:block/network/pipe_anchor_pneumatic_south"
+    },
+    "facing=west": {
+      "model": "hbm_ntm_rebirth:block/network/pipe_anchor_pneumatic_west"
+    },
+    "facing=east": {
+      "model": "hbm_ntm_rebirth:block/network/pipe_anchor_pneumatic_east"
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "loader": "hbm_ntm_rebirth:legacy_lit_obj",
+  "shade_quads": false,
+  "emissive_ambient": false,
+  "model": "hbm_ntm_rebirth:models/block/network/pipe_anchor.obj",
+  "flip_v": true,
+  "automatic_culling": false,
+  "render_type": "hbm_ntm_rebirth:legacy_lit_solid",
+  "visibility": {
+    "Anchor": true,
+    "Ring": false,
+    "Pipe": false
+  },
+  "textures": {
+    "particle": "hbm_ntm_rebirth:block/network/pipe_anchor_pneumatic",
+    "default": "hbm_ntm_rebirth:models/network/pipe_anchor_pneumatic"
+  },
+  "transform": {
+    "translation": [
+      0.5,
+      0,
+      0.5
+    ]
+  }
+}

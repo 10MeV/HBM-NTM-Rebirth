@@ -1,9 +1,13 @@
 package com.hbm.ntm.blockentity;
 
+import com.hbm.ntm.api.redstoneoverradio.AutocalGraph;
 import com.hbm.ntm.api.redstoneoverradio.RTTYAutocalState;
+import com.hbm.ntm.api.redstoneoverradio.RORInteractive;
 import com.hbm.ntm.config.ServerConfig;
 import com.hbm.ntm.menu.RadioAutocalMenu;
 import com.hbm.ntm.network.HbmLegacyLoadedTile;
+import com.hbm.ntm.network.ModMessages;
+import java.util.List;
 import com.hbm.ntm.network.HbmLegacyLoadedTileState;
 import com.hbm.ntm.registry.ModBlockEntities;
 import net.minecraft.core.BlockPos;
@@ -17,16 +21,25 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
 
-public class RadioAutocalBlockEntity extends BlockEntity implements MenuProvider, HbmLegacyLoadedTile {
+public class RadioAutocalBlockEntity extends BlockEntity implements MenuProvider, HbmLegacyLoadedTile, RORInteractive {
     private final HbmLegacyLoadedTileState legacyLoadedTile = new HbmLegacyLoadedTileState();
     private final RTTYAutocalState autocal = new RTTYAutocalState();
     private long ticksExisted;
+    private List<RadioChannelDirectory.Port> ports = List.of();
+    private long lastDirectoryRequest = -20;
+
+    public List<RadioChannelDirectory.Port> ports() { return ports; }
+
+    private void sendPorts(ServerPlayer player) {
+        CompoundTag data = new CompoundTag();
+        data.put(RadioChannelDirectory.KEY, RadioChannelDirectory.snapshot(player.serverLevel()));
+        ModMessages.sendToPlayer(ModMessages.tileSyncPacket(worldPosition, data), player);
+    }
 
     public RadioAutocalBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.RADIO_AUTOCAL.get(), pos, state);
@@ -35,12 +48,10 @@ public class RadioAutocalBlockEntity extends BlockEntity implements MenuProvider
     public static void serverTick(Level level, BlockPos pos, BlockState state, RadioAutocalBlockEntity blockEntity) {
         blockEntity.ticksExisted++;
         blockEntity.autocal.setMaxClockSpeed(ServerConfig.autocalMaxClockSpeed());
+        blockEntity.autocal.context().setMaxBufferLength(ServerConfig.autocalMaxBufferLength());
         blockEntity.autocal.tick(level);
         if (blockEntity.ticksExisted % 60L == 0L) {
             blockEntity.setChanged();
-        }
-        if (blockEntity.ticksExisted % 15L == 0L || blockEntity.autocal.isOn()) {
-            level.sendBlockUpdated(pos, state, state, Block.UPDATE_CLIENTS);
         }
         blockEntity.networkPackNT(15);
     }
@@ -50,13 +61,30 @@ public class RadioAutocalBlockEntity extends BlockEntity implements MenuProvider
     }
 
     @Override
+    public String[] getFunctionInfo() {
+        return new String[] {PREFIX_FUNCTION + "enable", PREFIX_FUNCTION + "disable",
+                PREFIX_FUNCTION + "suspend", PREFIX_FUNCTION + "resume"};
+    }
+
+    @Override
+    public String runRORFunction(String name, String[] params) {
+        autocal.runRORFunction(name);
+        setChangedAndSync();
+        return null;
+    }
+
+    @Override
     public HbmLegacyLoadedTileState getLegacyLoadedTileState() {
         return legacyLoadedTile;
     }
 
     public void sendControl(CompoundTag tag) {
+        if (tag.contains(AutocalGraph.KEY)) autocal.setMaxClockSpeed(ServerConfig.autocalMaxClockSpeed());
         if (autocal.applyControl(tag)) {
             setChangedAndSync();
+            if (tag.contains(AutocalGraph.KEY) || tag.contains("payload", net.minecraft.nbt.Tag.TAG_STRING)) {
+                syncToTracking();
+            }
         }
     }
 
@@ -68,6 +96,10 @@ public class RadioAutocalBlockEntity extends BlockEntity implements MenuProvider
     @Nullable
     @Override
     public AbstractContainerMenu createMenu(int containerId, Inventory inventory, Player player) {
+        if (player instanceof ServerPlayer serverPlayer) {
+            syncToPlayer(serverPlayer);
+            sendPorts(serverPlayer);
+        }
         return new RadioAutocalMenu(containerId, inventory, this);
     }
 
@@ -110,13 +142,17 @@ public class RadioAutocalBlockEntity extends BlockEntity implements MenuProvider
 
     @Override
     public void handleClientSyncTag(CompoundTag tag) {
+        if (tag.contains(RadioChannelDirectory.KEY)) {
+            ports = RadioChannelDirectory.read(tag);
+            return;
+        }
         readLegacyLoadedTileClientTag(tag);
         autocal.loadClient(tag);
     }
 
     @Override
     public void serializeLegacyBufPacket(FriendlyByteBuf data) {
-        // TileEntityRadioAUTOCAL#serialize: LoadedBase plus the three
+        // TileEntityRadioAUTOCAL#serialize: LoadedBase plus the four
         // execution flags and six client-visible history lines.
         writeLegacyLoadedTileBinary(data);
         autocal.writeLegacyWire(data);
@@ -139,6 +175,14 @@ public class RadioAutocalBlockEntity extends BlockEntity implements MenuProvider
 
     @Override
     public void handleClientControl(ServerPlayer player, CompoundTag tag) {
+        if (tag.contains(RadioChannelDirectory.KEY)) {
+            if (player.containerMenu instanceof RadioAutocalMenu open && open.getBlockEntity() == this
+                    && level.getGameTime() - lastDirectoryRequest >= 10) {
+                lastDirectoryRequest = level.getGameTime();
+                sendPorts(player);
+            }
+            return;
+        }
         sendControl(tag);
     }
 
@@ -157,7 +201,7 @@ public class RadioAutocalBlockEntity extends BlockEntity implements MenuProvider
     private void setChangedAndSync() {
         setChanged();
         if (level != null) {
-            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+            sendBufPacket(15);
         }
     }
 }

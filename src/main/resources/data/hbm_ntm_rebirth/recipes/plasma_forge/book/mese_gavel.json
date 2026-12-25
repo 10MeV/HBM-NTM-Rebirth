@@ -1,0 +1,43 @@
+{
+  "type": "hbm_ntm_rebirth:plasma_forge",
+  "duration": 600,
+  "ignitionTemp": 1000000,
+  "input_fluids": [],
+  "input_items": [
+    {
+      "count": 1,
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:shimmer_handle"
+      }
+    },
+    {
+      "count": 1,
+      "ingredient": {
+        "tag": "forge:dusts/dineutronium"
+      }
+    },
+    {
+      "count": 1,
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:blades_desh"
+      }
+    },
+    {
+      "count": 1,
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:diamond_gavel"
+      },
+      "partial_nbt": "{Damage:0}"
+    }
+  ],
+  "internal_name": "plsm.book.mese_gavel",
+  "output_fluids": [],
+  "output_items": [
+    {
+      "item": "hbm_ntm_rebirth:mese_gavel"
+    }
+  ],
+  "pools": [],
+  "power": 10000000,
+  "source_order": 153
+}

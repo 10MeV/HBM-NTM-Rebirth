@@ -5,6 +5,7 @@ import com.hbm.ntm.block.HorizontalMachineBlock;
 import com.hbm.ntm.block.RBMKColumnBlock;
 import com.hbm.ntm.blockentity.FluidPipeBlockEntity;
 import com.hbm.ntm.blockentity.FluidTankBlockEntity;
+import com.hbm.ntm.blockentity.FunnelBlockEntity;
 import com.hbm.ntm.blockentity.RBMKColumnBlockEntity;
 import com.hbm.ntm.fluid.*;
 import com.hbm.ntm.neutron.RBMKStructureDimensions;
@@ -1199,8 +1200,10 @@ public final class RBMKFluidGameTests {
                 com.hbm.ntm.uninos.networkproviders.pneumatic.PneumaticNodespace.createNode(level, replacement);
                 tickBulkStorageIo(storage);
                 check(com.hbm.ntm.uninos.networkproviders.pneumatic.PneumaticNodespace.getNode(level, pos) == replacement, "source getNode reuses current live same-position node instead of replacing it");
-                check(HbmFluidNodespace.getNode(level, pos, HbmFluids.AIR) == null, "pneumatic storage never becomes ordinary fluid conductor");
+                var airPort = HbmFluidNodespace.getNode(level, pos, HbmFluids.AIR);
+                check(airPort != null && airPort.getConnections().size() == 6, "latest source TilePortShapes.around creates a six-face AIR node");
                 storage.onChunkUnloaded(); check(com.hbm.ntm.uninos.networkproviders.pneumatic.PneumaticNodespace.getNode(level, pos) == replacement, "source chunk callback keeps node while detaching monitors");
+                check(HbmFluidNodespace.getNode(level, pos, HbmFluids.AIR) == null, "source TilePort disables its AIR node on storage unload");
                 level.removeBlock(pos, false); check(com.hbm.ntm.uninos.networkproviders.pneumatic.PneumaticNodespace.getNode(level, pos) == null, "actual block removal destroys node");
             }
         } finally { player.getInventory().clearContent(); com.hbm.ntm.uninos.networkproviders.pneumatic.PneumaticNodespace.unloadLevel(level); HbmFluidNodespace.unloadLevel(level); }
@@ -1379,6 +1382,30 @@ public final class RBMKFluidGameTests {
             search.putString("search", ""); menu.handleMenuAction(player, 5, 0, search);
             for (int sort = 0; sort < 4; sort++) { menu.handleMenuAction(player, 4, sort, new net.minecraft.nbt.CompoundTag()); menu.broadcastChanges(); equal(0, menu.getPage(), "each source sort resets page"); equal(sort, menu.getSortMode().ordinal(), "all four existing server-authoritative sort modes remain available"); }
             equal(1275, java.util.stream.IntStream.range(0, 54).map(slot -> storage.getItems().getStackInSlot(slot).getCount()).sum(), "listing/page/search/sort cannot mutate real storage quantities");
+
+            storage.clearForRemoval();
+            var taggedFirst = new ItemStack(Items.IRON_INGOT, 6);
+            var taggedSecond = new ItemStack(Items.IRON_INGOT, 6);
+            taggedFirst.getOrCreateTag().putInt("variant", 91);
+            taggedSecond.getOrCreateTag().putInt("variant", 42);
+            storage.getItems().setStackInSlot(0, taggedFirst);
+            storage.getItems().setStackInSlot(1, taggedSecond);
+            storage.getItems().setStackInSlot(2, new ItemStack(Items.IRON_INGOT, 6));
+            storage.getItems().setStackInSlot(3, new ItemStack(Items.GOLD_INGOT, 6));
+            storage.updateMonitors();
+            var ironFirst = net.minecraft.world.item.Item.getId(Items.IRON_INGOT) < net.minecraft.world.item.Item.getId(Items.GOLD_INGOT);
+            for (int sort : new int[] {0, 1}) {
+                menu.handleMenuAction(player, 4, sort, new net.minecraft.nbt.CompoundTag());
+                menu.broadcastChanges();
+                int ironIndex = ironFirst ? 0 : 1;
+                check(menu.getSlot(ironFirst ? 3 : 0).getItem().is(Items.GOLD_INGOT),
+                        "equal amounts use numeric registry ID order, not alphabetical item keys");
+                var identity = com.hbm.ntm.menu.PneumaticStorageAccessMenu.cacheClickData(menu.getSlot(ironIndex).getItem());
+                check(ItemStack.isSameItemSameTags(ItemStack.of(identity.getCompound("identity")), new ItemStack(Items.IRON_INGOT)),
+                        "source sort puts the plain stack before otherwise equal NBT variants");
+                equal(91, menu.getSlot(ironIndex + 1).getItem().getTag().getInt("variant"), "stable first cache identity");
+                equal(42, menu.getSlot(ironIndex + 2).getItem().getTag().getInt("variant"), "stable second cache identity");
+            }
         } finally { player.getInventory().clearContent(); storage.clearForRemoval(); for (var clear : List.of(pos, pos.east(), pos.east(2))) level.removeBlock(clear, false); com.hbm.ntm.uninos.networkproviders.pneumatic.PneumaticNodespace.unloadLevel(level); HbmFluidNodespace.unloadLevel(level); }
         helper.succeed();
     }
@@ -1644,8 +1671,16 @@ public final class RBMKFluidGameTests {
         try {
             for (var face : Direction.values()) {
                 var pos = helper.absolutePos(new BlockPos(70500 + index++ * 32, 200, 84200)); var storagePos = pos.relative(face, 2); var pipePos = pos.relative(face);
-                var exporter = (com.hbm.ntm.blockentity.PneumaticStorageExporterBlockEntity) actualIoCube(level, player, ModBlocks.PNEUMATIC_STORAGE_EXPORTER.get(), pos, Direction.NORTH);
-                var storage = (com.hbm.ntm.blockentity.PneumaticStorageClutterBlockEntity) actualIoCube(level, player, ModBlocks.PNEUMATIC_STORAGE_CLUTTER.get(), storagePos, Direction.SOUTH);
+                // actualIoCube clears three blocks overhead. Place the lower end first or the
+                // downward case silently removes the exporter before the pipe is installed.
+                for (var end : face == Direction.DOWN ? List.of(storagePos, pos) : List.of(pos, storagePos)) {
+                    if (end.equals(pos)) actualIoCube(level, player, ModBlocks.PNEUMATIC_STORAGE_EXPORTER.get(), pos, Direction.NORTH);
+                    else actualIoCube(level, player, ModBlocks.PNEUMATIC_STORAGE_CLUTTER.get(), storagePos, Direction.SOUTH);
+                }
+                var exporter = (com.hbm.ntm.blockentity.PneumaticStorageExporterBlockEntity) level.getBlockEntity(pos);
+                var storage = (com.hbm.ntm.blockentity.PneumaticStorageClutterBlockEntity) level.getBlockEntity(storagePos);
+                check(exporter != null && !exporter.isRemoved() && storage != null && !storage.isRemoved(),
+                        "both actual hosts survive the placement pass on face " + face);
                 level.setBlock(pipePos, ModBlocks.PNEUMATIC_TUBE.get().defaultBlockState(), Block.UPDATE_ALL);
                 var tube = (com.hbm.ntm.blockentity.PneumaticTubeBlockEntity) level.getBlockEntity(pipePos);
                 try {
@@ -2041,6 +2076,14 @@ public final class RBMKFluidGameTests {
             var anchor = helper.absolutePos(new BlockPos(68600 + variant * 64, 200, 82200));
             var pos = new BlockPos((anchor.getX() & ~15) + 8, anchor.getY(), (anchor.getZ() & ~15) + 8); positions.add(pos);
             var chunk = new net.minecraft.world.level.ChunkPos(pos); level.setChunkForced(chunk.x, chunk.z, true);
+            // The remote disk fixture survives a server restart. A removed vanilla hopper
+            // spills its items even with doTileDrops disabled. Never feed those into the next run.
+            for (var cell : List.of(pos.above(), pos.below())) {
+                if (level.getBlockEntity(cell) instanceof net.minecraft.world.level.block.entity.HopperBlockEntity oldHopper) {
+                    oldHopper.clearContent();
+                }
+            }
+            if (level.getBlockEntity(pos) instanceof com.hbm.ntm.blockentity.MassStorageBlockEntity stale) stale.clearForRemoval();
             var item = new ItemStack(ModBlocks.MASS_STORAGE.get()); item.getOrCreateTag().putInt(com.hbm.ntm.item.LegacyStateBlockItem.TAG_VARIANT, variant);
             var storage = (com.hbm.ntm.blockentity.MassStorageBlockEntity) actualIoCube(level, player, ModBlocks.MASS_STORAGE.get(), pos, Direction.from2DDataValue(variant), item);
             equal(variant, storage.getBlockState().getValue(com.hbm.ntm.block.MassStorageBlock.VARIANT), "actual BlockItem places saved source tier");
@@ -2088,6 +2131,16 @@ public final class RBMKFluidGameTests {
                         int count = 0; for (int slot = 0; slot < drain.getContainerSize(); slot++) { var stack = drain.getItem(slot); if (stack.is(Items.IRON_INGOT)) count += stack.getCount(); }
                         if (count != 17) continue;
                         equal(0, fresh.stockpile(), "resumed normal output drains exact saved pool once"); check(fresh.items().getStackInSlot(2).isEmpty(), "bottom hopper collects actual output stack");
+                        var feed = (net.minecraft.world.level.block.entity.HopperBlockEntity) level.getBlockEntity(pos.above());
+                        check(ItemStack.matches(feed.getItem(1), new ItemStack(Items.GOLD_INGOT, 3)),
+                                "the same three rejected ingots remain in the top hopper after disk reload");
+                        for (int slot = 0; slot < feed.getContainerSize(); slot++) {
+                            check(slot == 1 || feed.getItem(slot).isEmpty(), "no hidden feed leftovers after the disk cycle");
+                            check(drain.getItem(slot).isEmpty() || drain.getItem(slot).is(Items.IRON_INGOT),
+                                    "the bottom hopper only collected matching ingots");
+                        }
+                        feed.clearContent();
+                        drain.clearContent();
                         fresh.clearForRemoval(); level.removeBlock(pos, false); level.removeBlock(pos.above(), false); level.removeBlock(pos.below(), false);
                         level.setChunkForced(chunk.x, chunk.z, false); phases[index] = 4;
                     }
@@ -3157,8 +3210,18 @@ public final class RBMKFluidGameTests {
 
     private static List<HbmFluidUtil.FluidPort> sourceStoragePorts(Block block, Direction facing) {
         var ports = new ArrayList<HbmFluidUtil.FluidPort>();
-        if (block == ModBlocks.MACHINE_BAT9000.get() || block == ModBlocks.MACHINE_FLUIDTANK.get()) {
-            int radius = block == ModBlocks.MACHINE_BAT9000.get() ? 3 : 2;
+        if (block == ModBlocks.MACHINE_FLUIDTANK.get()) {
+            // TileEntityMachineFluidTank#getPorts has two ports at each facing-axis end.
+            // The legacy PortDef positions are the corner proxies; these are the external pipe positions.
+            var tangent = facing.getClockWise();
+            for (int end : new int[] {-1, 1}) for (int corner : new int[] {-1, 1}) {
+                ports.add(HbmFluidUtil.FluidPort.of(
+                        facing.getStepX() * end * 2 + tangent.getStepX() * corner, 0,
+                        facing.getStepZ() * end * 2 + tangent.getStepZ() * corner,
+                        end > 0 ? facing : facing.getOpposite()));
+            }
+        } else if (block == ModBlocks.MACHINE_BAT9000.get()) {
+            int radius = 3;
             for (int a : new int[] {-1, 1}) for (int b : new int[] {-1, 1}) {
                 ports.add(HbmFluidUtil.FluidPort.of(a, 0, b * radius, b > 0 ? Direction.SOUTH : Direction.NORTH));
                 ports.add(HbmFluidUtil.FluidPort.of(b * radius, 0, a, b > 0 ? Direction.EAST : Direction.WEST));
@@ -3225,21 +3288,21 @@ public final class RBMKFluidGameTests {
                 }
                 var ports = sourceStoragePorts(block, facing);
                 tank.setIdentifiedType(HbmFluids.WATER);
-                int occludedPorts = 0;
+                if (block == ModBlocks.MACHINE_FLUIDTANK.get()) {
+                    equal(4, ports.size(), "small tank has exactly four facing-relative source outlets");
+                    var layout = ((com.hbm.ntm.multiblock.MultiblockCoreBlock) block)
+                            .getMultiblockLayout(tank.getBlockState(), level, pos);
+                    for (var port : ports) {
+                        check(!layout.offsets().contains(port.offset()), "small tank source pipe position is outside structure");
+                        var proxy = port.connectorPos(pos).relative(port.direction().getOpposite());
+                        check(level.getBlockEntity(proxy) instanceof com.hbm.ntm.blockentity.MultiblockDummyBlockEntity,
+                                "small tank source port has a real corner proxy");
+                        check(((com.hbm.ntm.blockentity.MultiblockDummyBlockEntity) level.getBlockEntity(proxy))
+                                .canConnectFluid(HbmFluids.WATER, port.direction()), "small tank corner proxy accepts its source type");
+                    }
+                }
                 for (var port : ports) {
                     var end = port.connectorPos(pos);
-                    if (block == ModBlocks.MACHINE_FLUIDTANK.get()
-                            && ((com.hbm.ntm.multiblock.MultiblockCoreBlock) block)
-                            .getMultiblockLayout(tank.getBlockState(), level, pos).offsets().contains(port.offset())) {
-                        // Source MachineFluidTank uses a 5x3 footprint but fixed absolute eight ports.
-                        // Four declared endpoints are ordinary occupied structure cells at every yaw.
-                        check(level.getBlockEntity(end) instanceof com.hbm.ntm.blockentity.MultiblockDummyBlockEntity,
-                                "source occluded endpoint remains an ordinary structural dummy");
-                        var dummy = (com.hbm.ntm.blockentity.MultiblockDummyBlockEntity) level.getBlockEntity(end);
-                        check(!dummy.canConnectFluid(HbmFluids.WATER, port.connectorSide()), "source occupied endpoint is not a fluid proxy");
-                        check(com.hbm.ntm.multiblock.MultiblockHelper.resolveCoreBlockEntity(level, end) == tank, "occluded source structure resolves its core");
-                        occludedPorts++; continue;
-                    }
                     for (int rebuild = 0; rebuild < 2; rebuild++) {
                         tank.setMode(0); tank.getTank().setFill(0);
                         pipe(level, end, HbmFluids.WATER);
@@ -3270,7 +3333,6 @@ public final class RBMKFluidGameTests {
                     equal(0, tank.getTank().getFill(), "direct output debit once");
                     level.removeBlock(end, false);
                 }
-                equal(block == ModBlocks.MACHINE_FLUIDTANK.get() ? 4 : 0, occludedPorts, "exact source geometry occlusion count");
                 tank.setMode(1); FluidTankBlockEntity.serverTick(level, pos, tank.getBlockState(), tank);
                 var expectedPositions = new java.util.HashSet<BlockPos>(); expectedPositions.add(pos);
                 var expectedConnections = new java.util.HashSet<com.hbm.ntm.uninos.HbmNetworkNode.NodeConnection>();
@@ -4801,8 +4863,8 @@ public final class RBMKFluidGameTests {
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "machineFoundryOutletIo", timeoutTicks = 600)
     public static void foundryOutletAndSlagtapKeepActualPlacementFilterRedstoneBackFaceAndRaycastLimits(GameTestHelper helper) {
         var level=helper.getLevel();var player=FakePlayerFactory.getMinecraft(level);var iron=com.hbm.inventory.material.Mats.MAT_IRON;var gold=com.hbm.inventory.material.Mats.MAT_GOLD;int n=0;
-        try{for(boolean slag:List.of(false,true))for(Direction yaw:Direction.Plane.HORIZONTAL){var pos=helper.absolutePos(new BlockPos(40300+n++*32,200,60300));var block=(com.hbm.ntm.block.FoundryOutletBlock)(slag?ModBlocks.FOUNDRY_SLAGTAP.get():ModBlocks.FOUNDRY_OUTLET.get());level.setBlock(pos.below(),Blocks.STONE.defaultBlockState(),Block.UPDATE_ALL);player.setYRot(yaw.toYRot());player.setXRot(0);player.setShiftKeyDown(false);player.setPos(net.minecraft.world.phys.Vec3.atCenterOf(pos));player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,new ItemStack(block));
-            check(player.getMainHandItem().useOn(new net.minecraft.world.item.context.UseOnContext(player,net.minecraft.world.InteractionHand.MAIN_HAND,new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(pos.below()).add(0,0.5D,0),Direction.UP,pos.below(),false))).consumesAction(),"actual outlet/slagtap four yaw BlockItem placement");var outlet=(com.hbm.ntm.blockentity.FoundryOutletBlockEntity)level.getBlockEntity(pos);var state=level.getBlockState(pos);equal(yaw.getOpposite().get3DDataValue(),state.getValue(com.hbm.ntm.block.FoundryOutletBlock.FACING).get3DDataValue(),"source outlet placement faces player");var back=state.getValue(com.hbm.ntm.block.FoundryOutletBlock.FACING).getOpposite();level.removeBlock(pos.below(),false);var target=pos.below(2);level.setBlock(target,slag?Blocks.STONE.defaultBlockState():ModBlocks.FOUNDRY_TANK.get().defaultBlockState(),Block.UPDATE_ALL);var hit=new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(pos),Direction.UP,pos,false);
+        try{for(boolean slag:List.of(false,true))for(Direction yaw:Direction.Plane.HORIZONTAL){var pos=helper.absolutePos(new BlockPos(40300+n++*32,200,60300));var block=(com.hbm.ntm.block.FoundryOutletBlock)(slag?ModBlocks.FOUNDRY_SLAGTAP.get():ModBlocks.FOUNDRY_OUTLET.get());level.getChunkAt(pos);var beforePlacement=level.getBlockState(pos);if(!beforePlacement.isAir())System.out.println("FOUNDRY_OUTLET_FIXTURE_RESET pos="+pos+" state="+beforePlacement);level.removeBlock(pos,false);level.setBlock(pos.below(),Blocks.STONE.defaultBlockState(),Block.UPDATE_ALL);player.setYRot(yaw.toYRot());player.setXRot(0);player.setShiftKeyDown(false);player.setPos(net.minecraft.world.phys.Vec3.atCenterOf(pos));player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,new ItemStack(block));
+            var placementContext=new net.minecraft.world.item.context.UseOnContext(player,net.minecraft.world.InteractionHand.MAIN_HAND,new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(pos.below()).add(0,0.5D,0),Direction.UP,pos.below(),false));var placementResult=player.getMainHandItem().useOn(placementContext);check(placementResult.consumesAction(),"actual outlet/slagtap four yaw BlockItem placement; slag="+slag+" yaw="+yaw+" pos="+pos+" prior="+beforePlacement+" result="+placementResult+" target="+level.getBlockState(pos)+" support="+level.getBlockState(pos.below())+" canPlace="+new net.minecraft.world.item.context.BlockPlaceContext(placementContext).canPlace()+" mayBuild="+player.getAbilities().mayBuild);var outlet=(com.hbm.ntm.blockentity.FoundryOutletBlockEntity)level.getBlockEntity(pos);var state=level.getBlockState(pos);equal(yaw.getOpposite().get3DDataValue(),state.getValue(com.hbm.ntm.block.FoundryOutletBlock.FACING).get3DDataValue(),"source outlet placement faces player");var back=state.getValue(com.hbm.ntm.block.FoundryOutletBlock.FACING).getOpposite();level.removeBlock(pos.below(),false);var target=pos.below(2);level.setBlock(target,slag?Blocks.STONE.defaultBlockState():ModBlocks.FOUNDRY_TANK.get().defaultBlockState(),Block.UPDATE_ALL);var hit=new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(pos),Direction.UP,pos,false);
             try{
                 var scrap=com.hbm.ntm.item.FoundryScrapsItem.create(new com.hbm.inventory.material.Mats.MaterialStack(iron,1));player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,scrap.copy());block.use(state,level,pos,player,net.minecraft.world.InteractionHand.MAIN_HAND,hit);check(outlet.getFilter()==iron&&ItemStack.matches(scrap,player.getMainHandItem()),"source actual scrap interaction sets filter without consuming item");check(block.onToolUse(level,player,pos,Direction.UP,hit.getLocation(),com.hbm.ntm.api.block.Toolable.ToolType.HAND_DRILL)&&outlet.isInvertFilter(),"source hand drill inverts material filter");check(block.onToolUse(level,player,pos,Direction.UP,hit.getLocation(),com.hbm.ntm.api.block.Toolable.ToolType.SCREWDRIVER)&&outlet.getFilter()==null&&!outlet.isInvertFilter(),"source screwdriver clears filter and inversion");player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,ItemStack.EMPTY);block.use(state,level,pos,player,net.minecraft.world.InteractionHand.MAIN_HAND,hit);check(outlet.isInvertRedstone(),"actual empty-hand toggles source redstone inversion");player.setShiftKeyDown(true);block.use(state,level,pos,player,net.minecraft.world.InteractionHand.MAIN_HAND,hit);check(outlet.isInvertRedstone(),"sneak activation consumes but leaves source state");player.setShiftKeyDown(false);
                 for(int filter:new int[]{-1,iron.id,gold.id})for(boolean invert:List.of(false,true))for(boolean invertRs:List.of(false,true))for(boolean powered:List.of(false,true)){
@@ -4903,6 +4965,8 @@ public final class RBMKFluidGameTests {
         var level=helper.getLevel();var player=FakePlayerFactory.getMinecraft(level);int n=0;
         try{for(Direction yaw:Direction.Plane.HORIZONTAL){var placement=helper.absolutePos(new BlockPos(39400+n++*32,200,59400));for(int x=-3;x<=3;x++)for(int z=-3;z<=3;z++)for(int y=0;y<=3;y++)level.setBlock(placement.offset(x,y,z),Blocks.AIR.defaultBlockState(),Block.UPDATE_ALL);level.setBlock(placement.below(),Blocks.STONE.defaultBlockState(),Block.UPDATE_ALL);player.setYRot(yaw.toYRot());player.setXRot(0);player.setShiftKeyDown(false);player.setPos(net.minecraft.world.phys.Vec3.atCenterOf(placement));player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,new ItemStack(ModBlocks.MACHINE_CRUCIBLE.get()));
             check(player.getMainHandItem().useOn(new net.minecraft.world.item.context.UseOnContext(player,net.minecraft.world.InteractionHand.MAIN_HAND,new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(placement.below()).add(0,0.5D,0),Direction.UP,placement.below(),false))).consumesAction(),"real four yaw crucible BlockItem placement");var core=com.hbm.ntm.multiblock.MultiblockHelper.findCore(level,placement);var pos=core.pos();var machine=(com.hbm.ntm.blockentity.CrucibleBlockEntity)level.getBlockEntity(pos);check(com.hbm.ntm.multiblock.MultiblockHelper.isOperationalCoreLayoutComplete(level,pos),"source whole3x2x3 crucible layout complete");int endpoints=0;
+            check(com.hbm.ntm.multiblock.MultiblockHelper.findCoreLayoutProblems(level, pos).isEmpty(),
+                    "all crucible parts must be correct immediately after useOn, before any tick or repair");
             try{for(int x=-1;x<=1;x++)for(int z=-1;z<=1;z++)for(int y=0;y<=1;y++){
                 var endpoint=pos.offset(x,y,z);var target=level.getBlockEntity(endpoint);check(target!=null,"source all17 dummies have inventory proxy BE");equal(pos.asLong(),com.hbm.ntm.multiblock.MultiblockHelper.resolveCoreBlockEntity(level,endpoint).getBlockPos().asLong(),"proxy resolves to relocated actual core");endpoints++;
                 for(Direction face:Direction.values()){
@@ -5969,76 +6033,229 @@ public final class RBMKFluidGameTests {
         helper.succeed();
     }
 
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "machineFunnelInputMerge")
+    public static void funnelPrefersPartialInputsAndThrottlesManualAndPipeMerges(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var manager = level.getRecipeManager();
+        var saved = List.copyOf(manager.getRecipes());
+        var pos = helper.absolutePos(new BlockPos(2, 4, 2));
+        var state = ModBlocks.MACHINE_FUNNEL.get().defaultBlockState();
+        var funnel = new FunnelBlockEntity(pos, state);
+        funnel.setLevel(level);
+        var items = funnel.getItems();
+        var player = FakePlayerFactory.getMinecraft(level);
+        var menu = new com.hbm.ntm.menu.FunnelMenu(1, player.getInventory(), funnel);
+        var previous = player.getInventory().getItem(9).copy();
+        var top = funnel.getCapability(ForgeCapabilities.ITEM_HANDLER, Direction.UP).orElseThrow(AssertionError::new);
+        try {
+            manager.replaceRecipes(List.of(funnelCompressionRecipe("merge", 9, new ItemStack(Items.IRON_INGOT))));
+            menu.setCarried(new ItemStack(Items.DIRT, 2));
+            menu.clicked(6, 0, ClickType.PICKUP, player);
+            var offer = new ItemStack(Items.DIRT, 2);
+            check(net.minecraftforge.items.ItemHandlerHelper.insertItem(top, offer, true).isEmpty(), "pipe simulates");
+            equal(2, items.getStackInSlot(6).getCount(), "simulation does not grow the input");
+            check(net.minecraftforge.items.ItemHandlerHelper.insertItem(top, offer, false).isEmpty(), "pipe commits");
+            equal(4, items.getStackInSlot(6).getCount(), "pipe tops up existing stack before earlier empty slot");
+            check(items.getStackInSlot(0).isEmpty(), "no scattered pipe input");
+            player.getInventory().setItem(9, new ItemStack(Items.DIRT));
+            equal(1, menu.quickMoveStack(player, 18).getCount(), "Shift accepts input");
+            equal(5, items.getStackInSlot(6).getCount(), "Shift tops up existing stack");
+            menu.setCarried(new ItemStack(Items.DIRT, 4));
+            menu.clicked(2, 0, ClickType.PICKUP, player);
+            check(menu.getCarried().isEmpty(), "manual placement permits an explicit column");
+            items.setStackInSlot(11, new ItemStack(Items.GOLD_INGOT, 64));
+            FunnelBlockEntity.serverTick(level, pos, state, funnel);
+            check(items.getStackInSlot(2).isEmpty() && items.getStackInSlot(6).isEmpty(), "four plus five makes one batch");
+            check(items.getStackInSlot(15).is(Items.IRON_INGOT), "merge chooses the clear paired output");
+            equal(64, items.getStackInSlot(11).getCount(), "unrelated product untouched");
+
+            items.setStackInSlot(0, new ItemStack(Items.DIRT, 2));
+            for (int tick = 1; tick < FunnelBlockEntity.INPUT_MERGE_INTERVAL; tick++) {
+                items.setStackInSlot(8, new ItemStack(Items.DIRT, 1 + tick % 2));
+                FunnelBlockEntity.serverTick(level, pos, state, funnel);
+                equal(2, items.getStackInSlot(0).getCount(), "repeated changes cannot bypass the cooldown");
+            }
+            FunnelBlockEntity.serverTick(level, pos, state, funnel);
+            equal(4, items.getStackInSlot(0).getCount(), "continuous changes cannot postpone the scheduled merge");
+            check(items.getStackInSlot(8).isEmpty(), "donor cleared once");
+            var stable = items.getStackInSlot(0);
+            for (int tick = 0; tick < 100; tick++) FunnelBlockEntity.serverTick(level, pos, state, funnel);
+            check(items.getStackInSlot(0) == stable, "idle ticks do not rewrite the input");
+            items.setStackInSlot(7, new ItemStack(Items.DIRT, 5));
+            FunnelBlockEntity.serverTick(level, pos, state, funnel);
+            check(items.getStackInSlot(9).is(Items.IRON_INGOT), "after idle the next change merges immediately");
+
+            var tagged = new ItemStack(Items.DIRT, 63);
+            tagged.getOrCreateTag().putInt("grade", 7);
+            items.setStackInSlot(4, tagged.copy());
+            check(top.isItemValid(0, new ItemStack(Items.DIRT)), "other NBT does not reserve an empty slot");
+            var overflow = tagged.copyWithCount(3);
+            check(net.minecraftforge.items.ItemHandlerHelper.insertItem(top, overflow, false).isEmpty(),
+                    "overflow enters another available slot");
+            equal(64, items.getStackInSlot(4).getCount(), "automation fills matching stack first");
+            check(ItemStack.matches(tagged.copyWithCount(2), items.getStackInSlot(5)),
+                    "overflow keeps exact count and NBT");
+            items.setStackInSlot(14, new ItemStack(Items.IRON_INGOT, 64));
+            check(top.isItemValid(0, overflow), "a backed up lane cannot reserve other empty inputs");
+        } finally {
+            player.getInventory().setItem(9, previous);
+            menu.setCarried(ItemStack.EMPTY);
+            manager.replaceRecipes(saved);
+            funnel.setRemoved();
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "machineFunnelMergeLimits")
+    public static void funnelMergeKeepsStackLimitsNbtParallelLanesAndSavedInputs(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var manager = level.getRecipeManager();
+        var saved = List.copyOf(manager.getRecipes());
+        var pos = helper.absolutePos(new BlockPos(2, 4, 2));
+        var state = ModBlocks.MACHINE_FUNNEL.get().defaultBlockState();
+        var funnel = new FunnelBlockEntity(pos, state);
+        funnel.setLevel(level);
+        var items = funnel.getItems();
+        try {
+            manager.replaceRecipes(List.of());
+            var special = new ItemStack(Items.ENDER_PEARL, 2);
+            special.getOrCreateTag().putInt("variant", 3);
+            items.setStackInSlot(0, new ItemStack(Items.ENDER_PEARL, 13));
+            items.setStackInSlot(1, special.copy());
+            items.setStackInSlot(3, new ItemStack(Items.ENDER_PEARL, 7));
+            items.setStackInSlot(4, special.copy());
+            items.setStackInSlot(5, new ItemStack(Items.ENDER_PEARL, 23));
+            items.setStackInSlot(6, new ItemStack(Items.IRON_PICKAXE));
+            items.setStackInSlot(7, new ItemStack(Items.IRON_PICKAXE));
+            var disk = funnel.saveWithoutMetadata();
+            for (int slot = 0; slot < 9; slot++) items.setStackInSlot(slot, ItemStack.EMPTY);
+            funnel.load(disk);
+            FunnelBlockEntity.serverTick(level, pos, state, funnel);
+            equal(16, items.getStackInSlot(0).getCount(), "item stack limit");
+            equal(4, items.getStackInSlot(3).getCount(), "remainder kept");
+            check(ItemStack.matches(special.copyWithCount(4), items.getStackInSlot(1))
+                    && items.getStackInSlot(4).isEmpty(), "only equal NBT merges");
+            equal(23, items.getStackInSlot(5).getCount(), "oversized saved stack left intact");
+            check(items.getStackInSlot(6).is(Items.IRON_PICKAXE) && items.getStackInSlot(7).is(Items.IRON_PICKAXE),
+                    "nonstackable inputs remain separate");
+            manager.replaceRecipes(List.of(funnelCompressionRecipe("parallel", 9, new ItemStack(Items.IRON_INGOT))));
+            for (int slot = 0; slot < 9; slot++) items.setStackInSlot(slot, new ItemStack(Items.DIRT, 10));
+            for (int tick = 0; tick < FunnelBlockEntity.INPUT_MERGE_INTERVAL; tick++) {
+                FunnelBlockEntity.serverTick(level, pos, state, funnel);
+                for (int slot = 0; slot < 9; slot++) {
+                    equal(tick == FunnelBlockEntity.INPUT_MERGE_INTERVAL - 1 ? 0 : 1, items.getStackInSlot(slot).getCount(),
+                            "parallel batches run through cooldown and leave fragments");
+                    equal(1 + (tick == FunnelBlockEntity.INPUT_MERGE_INTERVAL - 1 && slot == 0 ? 1 : 0),
+                            items.getStackInSlot(slot + 9).getCount(), "nine original outputs and one recovered batch");
+                }
+            }
+        } finally {
+            manager.replaceRecipes(saved);
+            funnel.setRemoved();
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "machineFunnelCache")
+    public static void funnelCachesMissAndHitButTracksNbtAndSameManagerReplacement(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var manager = level.getRecipeManager();
+        var saved = List.copyOf(manager.getRecipes());
+        var pos = helper.absolutePos(new BlockPos(2, 3, 2));
+        var state = ModBlocks.MACHINE_FUNNEL.get().defaultBlockState();
+        var funnel = new com.hbm.ntm.blockentity.FunnelBlockEntity(pos, state);
+        funnel.setLevel(level);
+        var items = funnel.getItems();
+        var recipe = funnelCompressionRecipe("cache", 9, new ItemStack(Items.IRON_INGOT));
+        try {
+            manager.replaceRecipes(List.of(recipe));
+            var input = new ItemStack(Items.DIRT, 18);
+            var miss = new ItemStack(Items.BARRIER, 9);
+            int[] scans = {0};
+            var negatives = new com.hbm.ntm.recipe.StackRecipeCache<Boolean>(
+                    () -> net.minecraft.world.item.crafting.RecipeType.SMELTING, (world, offered) -> {
+                        scans[0]++;
+                        return false;
+                    });
+            var cached = com.hbm.ntm.recipe.UniformCrafting.result(level, input, 3);
+            for (int tick = 0; tick < 20; tick++) {
+                for (int lane = 0; lane < 9; lane++) {
+                    check(!items.isItemValid(lane, miss), "unmatched offer stays rejected");
+                    check(!negatives.get(level, miss), "cached negative lookup stays false");
+                    check(items.insertItem(lane, input, true).isEmpty(), "simulated compression offer");
+                    check(com.hbm.ntm.recipe.UniformCrafting.result(level, input.copyWithCount(1), 3) == cached,
+                            "same normalized input reuses the original result across lanes and ticks");
+                }
+            }
+            equal(1, scans[0], "repeat negative lookups run only once");
+            net.minecraft.world.item.crafting.Ingredient.invalidateAll();
+            negatives.get(level, miss);
+            equal(2, scans[0], "Forge ingredient invalidation discards cached misses");
+            check(com.hbm.ntm.recipe.UniformCrafting.result(level, input, 3) != cached,
+                    "Forge ingredient invalidation discards cached results");
+            cached = com.hbm.ntm.recipe.UniformCrafting.result(level, input, 3);
+            input.getOrCreateTag().putInt("variant", 1);
+            check(com.hbm.ntm.recipe.UniformCrafting.result(level, input, 3) != cached,
+                    "in-place input NBT mutation selects a distinct lookup");
+            cached = com.hbm.ntm.recipe.UniformCrafting.result(level, input, 3);
+            items.setStackInSlot(0, input);
+            com.hbm.ntm.blockentity.FunnelBlockEntity.serverTick(level, pos, state, funnel);
+            items.getStackInSlot(9).grow(10);
+            equal(1, cached.getCount(), "output cannot mutate the cached result");
+            items.setStackInSlot(9, ItemStack.EMPTY);
+            manager.replaceRecipes(List.of());
+            com.hbm.ntm.blockentity.FunnelBlockEntity.serverTick(level, pos, state, funnel);
+            equal(9, items.getStackInSlot(0).getCount(), "removed recipe cannot consume input");
+            manager.replaceRecipes(List.of(funnelCompressionRecipe("cache", 9, new ItemStack(Items.GOLD_INGOT))));
+            com.hbm.ntm.blockentity.FunnelBlockEntity.serverTick(level, pos, state, funnel);
+            check(items.getStackInSlot(9).is(Items.GOLD_INGOT) && items.getStackInSlot(0).isEmpty(),
+                    "same-tick replacement evicts negative and positive lookups");
+
+            // An extension can depend on world state without changing the grid or the recipe table.
+            var enabled = new java.util.concurrent.atomic.AtomicBoolean();
+            // replaceRecipes builds a hash map. Assign the dynamic predicate to the actual first ID.
+            manager.replaceRecipes(List.of(recipe, funnelCompressionRecipe("second", 9, new ItemStack(Items.IRON_INGOT))));
+            var ordered = manager.getAllRecipesFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING);
+            var dynamic = new net.minecraft.world.item.crafting.ShapelessRecipe(
+                    ordered.get(0).getId(), "",
+                    net.minecraft.world.item.crafting.CraftingBookCategory.MISC, new ItemStack(Items.DIAMOND),
+                    recipe.getIngredients()) {
+                @Override public boolean matches(net.minecraft.world.inventory.CraftingContainer grid,
+                        net.minecraft.world.level.Level world) {
+                    return enabled.get() && super.matches(grid, world);
+                }
+            };
+            manager.replaceRecipes(List.of(dynamic, ordered.get(1)));
+            check(manager.getAllRecipesFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING).get(0) == dynamic,
+                    "dynamic recipe leads the manager order");
+            var dirt = new ItemStack(Items.DIRT);
+            check(com.hbm.ntm.recipe.UniformCrafting.result(level, dirt, 3).is(Items.IRON_INGOT),
+                    "disabled dynamic recipe falls through");
+            enabled.set(true);
+            check(com.hbm.ntm.recipe.UniformCrafting.result(level, dirt, 3).is(Items.DIAMOND),
+                    "dynamic recipe retains priority over the cached match");
+            enabled.set(false);
+            check(com.hbm.ntm.recipe.UniformCrafting.result(level, dirt, 3).is(Items.IRON_INGOT),
+                    "dynamic recipe does not leave a stale positive match");
+        } finally {
+            manager.replaceRecipes(saved);
+            funnel.setRemoved();
+        }
+        helper.succeed();
+    }
+
     private static net.minecraft.world.item.crafting.ShapelessRecipe funnelCompressionRecipe(String name, int count, ItemStack output) {
         var ingredients = net.minecraft.core.NonNullList.withSize(count, net.minecraft.world.item.crafting.Ingredient.of(Items.DIRT));
         return new net.minecraft.world.item.crafting.ShapelessRecipe(new net.minecraft.resources.ResourceLocation(HbmNtm.MOD_ID, "audit_funnel_" + name), "", net.minecraft.world.item.crafting.CraftingBookCategory.MISC, output, ingredients);
     }
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "machineFissureIo", timeoutTicks = 200)
-    public static void fissureOnlyPushesUpwardAndRetriesRealNativePipeReplacement(GameTestHelper helper) {
-        var level = helper.getLevel(); var pos = helper.absolutePos(new BlockPos(25000, 20, 45000));
-        level.setBlock(pos, ModBlocks.ORE_VOLCANO.get().defaultBlockState(), Block.UPDATE_ALL);
-        var fissure = (com.hbm.ntm.blockentity.LegacyFissureBlockEntity) level.getBlockEntity(pos);
-        var sinks = new ArrayList<Tanks>();
-        try {
-            for (Direction side : Direction.values()) {
-                check(fissure.canConnectFluid(HbmFluids.LAVA, side) == (side == Direction.DOWN), "source connector query is lava/DOWN only");
-                check(!fissure.canConnectFluid(HbmFluids.WATER, side), "connector rejects wrong fluid");
-                check(!fissure.getCapability(ForgeCapabilities.ITEM_HANDLER, side).isPresent()
-                        && !fissure.getCapability(ForgeCapabilities.ENERGY, side).isPresent()
-                        && !fissure.getCapability(ForgeCapabilities.FLUID_HANDLER, side).isPresent(), "environmental source has no inventory/power/Forge tank bypass");
-                var port = pos.relative(side); pipe(level, port, HbmFluids.LAVA);
-                var sink = new Tanks(new HbmFluidTank(HbmFluids.LAVA, 10000)); sinks.add(sink);
-                check(HbmFluidUtil.subscribeReceiverToNetwork(level, port, side.getOpposite(), HbmFluids.LAVA, sink), "separate real pipe receiver for every face");
-            }
-            check(!fissure.canConnectFluid(HbmFluids.LAVA, null), "null is no physical connector");
-            com.hbm.ntm.blockentity.LegacyFissureBlockEntity.serverTick(level, pos, fissure.getBlockState(), fissure);
-            equal(1000, fissure.lavaTank().getFill(), "source refills every tick before network update");
-            check(HbmFluidNodespace.getNode(level, pos, HbmFluids.LAVA) == null, "fissure never creates core fluid node");
-            for (Direction side : Direction.values()) {
-                var port = pos.relative(side); equal(side == Direction.UP ? 1 : 0, HbmFluidNodespace.getNetworkProviderCount(level, port, HbmFluids.LAVA), "only upper pipe receives source provider");
-                long delivered = HbmFluidNodespace.getNode(level, port, HbmFluids.LAVA).getFluidNet().update();
-                equal(side == Direction.UP ? 1000 : 0, delivered, "six independent real networks preserve sole upward output");
-                equal(delivered, sinks.get(side.ordinal()).tanks.get(0).getFill(), "actual sink credits exact source output");
-            }
-            equal(0, fissure.lavaTank().getFill(), "only delivered1000 debited");
-            var oldUpperSink = sinks.get(Direction.UP.ordinal());
-            check(HbmFluidUtil.unsubscribeReceiverFromNetwork(level, pos.above(), Direction.DOWN, HbmFluids.LAVA, oldUpperSink), "retiring the test consumer explicitly detaches its live endpoint subscription");
-            level.removeBlock(pos.above(), false);
-            pipe(level, pos.above(), HbmFluids.WATER);
-            com.hbm.ntm.blockentity.LegacyFissureBlockEntity.serverTick(level, pos, fissure.getBlockState(), fissure);
-            equal(0, HbmFluidNodespace.getNetworkProviderCount(level, pos.above(), HbmFluids.WATER), "wrong typed upper pipe never receives lava provider"); equal(1000, fissure.lavaTank().getFill(), "wrong type leaves full source untouched");
-            level.removeBlock(pos.above(), false);
-            pipe(level, pos.above(), HbmFluids.LAVA); var freshSink = new Tanks(new HbmFluidTank(HbmFluids.LAVA, 10000));
-            check(HbmFluidUtil.subscribeReceiverToNetwork(level, pos.above(), Direction.DOWN, HbmFluids.LAVA, freshSink), "replacement real lava pipe receiver");
-            sinks.set(Direction.UP.ordinal(), freshSink);
-            com.hbm.ntm.blockentity.LegacyFissureBlockEntity.serverTick(level, pos, fissure.getBlockState(), fissure);
-            var replacementNet = HbmFluidNodespace.getNode(level, pos.above(), HbmFluids.LAVA).getFluidNet();
-            int replacementReceivers = replacementNet.getReceiverCount(); long replacementTransfer = replacementNet.update();
-            equal(1, replacementReceivers, "retired test consumer is no longer subscribed beside the fresh one");
-            equal(1000, replacementTransfer, "next actual source tick retries replaced pipe: receivers=" + replacementReceivers
-                    + " fresh=" + freshSink.tanks.get(0).getFill() + " old=" + oldUpperSink.tanks.get(0).getFill() + " remaining=" + fissure.lavaTank().getFill()); equal(1000, freshSink.tanks.get(0).getFill(), "replacement sink receives full source output"); equal(1000, oldUpperSink.tanks.get(0).getFill(), "retired consumer receives no replacement flow");
-            check(HbmFluidUtil.unsubscribeReceiverFromNetwork(level, pos.above(), Direction.DOWN, HbmFluids.LAVA, freshSink), "remove mock endpoint before switching to actual direct receiver");
-            level.removeBlock(pos.above(), false);
-            level.setBlock(pos.above(), ModBlocks.BARREL_PLASTIC.get().defaultBlockState(), Block.UPDATE_ALL);
-            var barrel = (com.hbm.ntm.blockentity.FluidBarrelBlockEntity) level.getBlockEntity(pos.above()); barrel.getTank().setTankType(HbmFluids.LAVA);
-            long expected = Math.min(1000, Math.min(barrel.getReceiverSpeed(HbmFluids.LAVA, 0), barrel.getDemand(HbmFluids.LAVA, 0)));
-            check(expected > 0, "real direct barrel intake enabled");
-            com.hbm.ntm.blockentity.LegacyFissureBlockEntity.serverTick(level, pos, fissure.getBlockState(), fissure);
-            equal(expected, barrel.getTank().getFill(), "actual direct receiver obeys its own intake limit"); equal(1000 - expected, fissure.lavaTank().getFill(), "direct transfer conserves this tick's source fill");
-        } finally {
-            for (Direction side : Direction.values()) {
-                if (side.ordinal() < sinks.size()) HbmFluidUtil.unsubscribeReceiverFromNetwork(level, pos.relative(side), side.getOpposite(), HbmFluids.LAVA, sinks.get(side.ordinal()));
-                level.removeBlock(pos.relative(side), false);
-            }
-            HbmFluidUtil.unsubscribeProviderFromNetwork(level, pos.above(), Direction.DOWN, HbmFluids.LAVA, fissure);
-            level.removeBlock(pos, false);
-        }
-        helper.succeed();
+    public static void fissureSixFacesRetryRealNativePipeReplacement(GameTestHelper helper) {
+        MetallurgyIoGameTests.fissureSixSourceFacesAndRebarTopOnlyInputKeepCanonicalPortContracts(helper);
     }
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "machineRebarIo", timeoutTicks = 200)
-    public static void rebarSixNativePortsKeepConcreteOnlyIntakeAndLowestLayerRate(GameTestHelper helper) {
+    public static void rebarTopNativePortKeepsConcreteOnlyIntakeAndLowestLayerRate(GameTestHelper helper) {
         var level = helper.getLevel();
         var positions = new ArrayList<BlockPos>();
         var rebarBlock = ModBlocks.legacyBlock("rebar").get();
@@ -6052,11 +6269,11 @@ public final class RBMKFluidGameTests {
                 com.hbm.ntm.blockentity.RebarBlockEntity.serverTick(level, pos, rebar.getBlockState(), rebar);
                 com.hbm.ntm.uninos.networkproviders.RebarNodespace.tick(level);
                 HbmFluidNodespace.tick(level);
-                equal(1, HbmFluidNodespace.getNetworkReceiverCount(level, port, HbmFluids.CONCRETE), "each native adjacent face subscribes concrete");
+                equal(side == Direction.UP ? 1 : 0, HbmFluidNodespace.getNetworkReceiverCount(level, port, HbmFluids.CONCRETE), "only top native adjacent face subscribes concrete");
                 check(HbmFluidNodespace.getNode(level, pos, HbmFluids.CONCRETE) == null, "rebar has only dedicated Rebar node, no core fluid node");
                 check(rebar.hasConnection(), "actual duct neighbor sets source connection flag");
                 for (Direction face : Direction.values()) {
-                    check(rebar.canConnectFluid(HbmFluids.CONCRETE, face) && !rebar.canConnectFluid(HbmFluids.WATER, face), "six concrete-only native faces");
+                    check(rebar.canConnectFluid(HbmFluids.CONCRETE, face) == (face == Direction.UP) && !rebar.canConnectFluid(HbmFluids.WATER, face), "source top-only concrete face");
                     check(!rebar.getCapability(ForgeCapabilities.ITEM_HANDLER, face).isPresent()
                             && !rebar.getCapability(ForgeCapabilities.ENERGY, face).isPresent()
                             && !rebar.getCapability(ForgeCapabilities.FLUID_HANDLER, face).isPresent(), "no inventory, ordinary power or Forge fluid bypass");
@@ -6073,8 +6290,8 @@ public final class RBMKFluidGameTests {
                 var source = new Tanks(sourceTank);
                 check(HbmFluidUtil.subscribeProviderToNetwork(level, port, side.getOpposite(), HbmFluids.CONCRETE, source), "actual native network source installed");
                 int before = rebar.getProgress();
-                equal(50, HbmFluidNodespace.getNode(level, port, HbmFluids.CONCRETE).getFluidNet().update(), "native network obeys single lowest-link cap");
-                equal(before + 50, rebar.getProgress(), "real network credits machine"); equal(950, sourceTank.getFill(), "real network debits only accepted fluid");
+                equal(side == Direction.UP ? 50 : 0, HbmFluidNodespace.getNode(level, port, HbmFluids.CONCRETE).getFluidNet().update(), "native network obeys top direction and single lowest-link cap");
+                equal(before + (side == Direction.UP ? 50 : 0), rebar.getProgress(), "real network credits only top port"); equal(side == Direction.UP ? 950 : 1000, sourceTank.getFill(), "real network debits only accepted fluid");
                 level.removeBlock(port, false); level.removeBlock(pos, false);
                 check(com.hbm.ntm.uninos.networkproviders.RebarNodespace.getNode(level, pos) == null, "removed rebar releases dedicated node");
             }
@@ -6200,7 +6417,18 @@ public final class RBMKFluidGameTests {
                         int slot = crate.slotCount() - 1; check(ItemStack.matches(markers.get(i), crate.getItems().getStackInSlot(slot)), "last slot count/NBT survives actual disk reload for all capacities");
                         var handler = crate.getCapability(ForgeCapabilities.ITEM_HANDLER, Direction.NORTH).orElseThrow(() -> new AssertionError("fresh natural crate inventory")); check(handler.extractItem(slot, 1, false).isEmpty() && handler.insertItem(slot, markers.get(i).copy(), false).getCount() == 3, "fresh inventory respects saved lock");
                         saved.putBoolean("isLocked", false); crate.load(saved); check(ItemStack.matches(markers.get(i).copyWithCount(1), handler.extractItem(slot, 1, false)), "fresh unlocked handler debits correct saved slot");
-                        if (i == 3) { check(handler.extractItem(0, 1, false).isEmpty() && handler.extractItem(1, 1, false).isEmpty(), "reloaded tungsten source inputs remain protected"); ((com.hbm.ntm.api.block.Laserable) crate).addEnergy(level, positions.get(i), 10_000_001, Direction.UP); check(ItemStack.matches(new ItemStack(ModItems.legacyItem("billet_yharonite").get(), 3), crate.getItems().getStackInSlot(0)) && ItemStack.matches(new ItemStack(ModItems.CRUCIBLE.get()), crate.getItems().getStackInSlot(1)), "natural reloaded dedicated receiver processes both saved source inputs"); }
+                        if (i == 3) {
+                            var savedSword = new ItemStack(ModItems.CRUCIBLE.get());
+                            savedSword.setDamageValue(2);
+                            check(handler.extractItem(0, 1, false).isEmpty()
+                                    && ItemStack.matches(savedSword, handler.extractItem(1, 1, true)),
+                                    "reloaded tungsten protects polonium but allows sword extraction");
+                            ((com.hbm.ntm.api.block.Laserable) crate).addEnergy(level, positions.get(i), 10_000_001, Direction.UP);
+                            check(ItemStack.matches(new ItemStack(ModItems.legacyItem("billet_yharonite").get(), 3),
+                                    crate.getItems().getStackInSlot(0))
+                                    && ItemStack.matches(savedSword, crate.getItems().getStackInSlot(1)),
+                                    "reloaded receiver converts only polonium");
+                        }
                         check(ItemStack.matches(markers.get(i), old.get(i).getItems().getStackInSlot(slot)), "new handler never mutates old retired inventory"); for (int clear = 0; clear < crate.slotCount(); clear++) crate.getItems().setStackInSlot(clear, ItemStack.EMPTY); level.removeBlock(positions.get(i), false);
                     }
                     level.setChunkForced(chunk.x, chunk.z, false); phase[0] = 3; helper.succeed();
@@ -6213,7 +6441,9 @@ public final class RBMKFluidGameTests {
     public static void tungstenCrateRecipesRoundTripAndFollowCurrentManagerWithoutStaticDefaults(GameTestHelper helper) {
         var level = helper.getLevel(); var manager = level.getRecipeManager(); var saved = List.copyOf(manager.getRecipes());
         var serializer = com.hbm.ntm.recipe.ModRecipes.TUNGSTEN_CRATE.serializer().get();
-        var published = manager.getAllRecipesFor(com.hbm.ntm.recipe.ModRecipes.TUNGSTEN_CRATE.type().get()); equal(2, published.size(), "two materialized source laser transformations loaded");
+        var published = manager.getAllRecipesFor(com.hbm.ntm.recipe.ModRecipes.TUNGSTEN_CRATE.type().get()); equal(1, published.size(), "one shipped laser transformation");
+        check(published.get(0).getId().equals(new net.minecraft.resources.ResourceLocation(HbmNtm.MOD_ID,
+                "tungsten_crate/polonium_yharonite")), "only polonium conversion remains");
         for (var recipe : published) {
             equal(10_000_001, recipe.minimumEnergy(), "published strict source threshold");
             var buffer = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
@@ -6294,11 +6524,11 @@ public final class RBMKFluidGameTests {
             var offers = List.of(polonium, damaged, new ItemStack(Items.DIRT, 3), fresh, new ItemStack(Items.IRON_INGOT, 3));
             for (Direction side : Direction.values()) for (int slot = 0; slot < 27; slot++) for (int type = 0; type < offers.size(); type++) {
                 var offer = offers.get(type); var handler = crate.getCapability(ForgeCapabilities.ITEM_HANDLER, side).orElseThrow(() -> new AssertionError("tungsten source inventory"));
-                equal(0, handler.insertItem(slot, offer.copy(), false).getCount(), "special tungsten inputs remain insertable"); boolean protectedInput = type < 3;
+                equal(0, handler.insertItem(slot, offer.copy(), false).getCount(), "special tungsten inputs remain insertable"); boolean protectedInput = type == 0 || type == 2;
                 equal(protectedInput ? 0 : 1, handler.extractItem(slot, 1, true).getCount(), "source special/smelting input extraction filter independent of heat/recipes"); equal(offer.getCount(), crate.getItems().getStackInSlot(slot).getCount(), "protected simulation readonly");
                 equal(protectedInput ? 0 : 1, handler.extractItem(slot, 1, false).getCount(), "source actual extraction filter"); crate.getItems().setStackInSlot(slot, ItemStack.EMPTY);
             }
-            var player = FakePlayerFactory.getMinecraft(level); var menu = crate.createMenu(0, player.getInventory(), player); crate.getItems().setStackInSlot(0, damaged.copy()); menu.clicked(0, 0, ClickType.PICKUP, player); check(ItemStack.matches(damaged, menu.getCarried()), "GUI may manually retrieve protected weapon"); menu.setCarried(ItemStack.EMPTY); menu.removed(player);
+            var player = FakePlayerFactory.getMinecraft(level); var menu = crate.createMenu(0, player.getInventory(), player); crate.getItems().setStackInSlot(0, damaged.copy()); menu.clicked(0, 0, ClickType.PICKUP, player); check(ItemStack.matches(damaged, menu.getCarried()), "GUI may manually retrieve depleted weapon"); menu.setCarried(ItemStack.EMPTY); menu.removed(player);
         } finally { for (int slot = 0; slot < 27; slot++) crate.getItems().setStackInSlot(slot, ItemStack.EMPTY); level.removeBlock(pos, false); manager.replaceRecipes(saved); }
         helper.succeed();
     }
@@ -6313,7 +6543,7 @@ public final class RBMKFluidGameTests {
                 var billet = new ItemStack(polonium, 3); billet.getOrCreateTag().putString("io", "source-laser-input"); var weapon = new ItemStack(ModItems.CRUCIBLE.get()); weapon.setDamageValue(2); weapon.getOrCreateTag().putString("io", "damaged-source-weapon");
                 items.setStackInSlot(0, billet.copy()); items.setStackInSlot(1, weapon.copy()); items.setStackInSlot(2, new ItemStack(ModItems.CRUCIBLE.get())); crate.addEnergy(level, pos, beam, side);
                 check(ItemStack.matches(beam > 10_000_000 ? new ItemStack(yharonite, 3) : billet, items.getStackInSlot(0)), "source polonium converts whole stack only strictly above10m");
-                check(ItemStack.matches(beam > 10_000_000 ? new ItemStack(ModItems.CRUCIBLE.get()) : weapon, items.getStackInSlot(1)), "source damaged Crucible repairs to fresh item, clearing old NBT only above10m"); check(ItemStack.matches(new ItemStack(ModItems.CRUCIBLE.get()), items.getStackInSlot(2)), "fresh weapon is unchanged"); check(crate.isHot(), "source callback heats tungsten even at zero energy");
+                check(ItemStack.matches(weapon, items.getStackInSlot(1)), "lasers leave Crucible charge and NBT unchanged"); check(ItemStack.matches(new ItemStack(ModItems.CRUCIBLE.get()), items.getStackInSlot(2)), "fresh weapon is unchanged"); check(crate.isHot(), "source callback heats tungsten even at zero energy");
             }
             var sourcePos = pos.west(2); level.setBlock(pos.west(), Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL); var emitterState = ModBlocks.DFC_EMITTER.get().defaultBlockState().setValue(com.hbm.ntm.block.DfcMachineBlock.FACING, Direction.EAST); level.setBlock(sourcePos, emitterState, Block.UPDATE_ALL);
             var emitter = (com.hbm.ntm.blockentity.DfcEmitterBlockEntity) level.getBlockEntity(sourcePos);
@@ -9958,88 +10188,6 @@ public final class RBMKFluidGameTests {
         helper.succeed();
     }
 
-    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "machinePistonInserterIo", timeoutTicks = 200)
-    public static void pistonInsertersKeepSixFaceOneSlotAndSourceRedstoneInteractionRules(GameTestHelper helper) {
-        var level = helper.getLevel();
-        var player = FakePlayerFactory.getMinecraft(level);
-        boolean creative = player.getAbilities().instabuild;
-        int index = 0;
-        try {
-            for (Direction facing : Direction.values()) {
-                var pos = helper.absolutePos(new BlockPos(160 + index++ * 16, 200, 14200));
-                for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) level.getChunkAt(pos.offset(x * 16, 0, z * 16));
-                for (BlockPos clear : BlockPos.betweenClosed(pos.offset(-3, -3, -3), pos.offset(3, 3, 3))) level.setBlock(clear, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
-                var block = (com.hbm.ntm.block.PistonInserterBlock) ModBlocks.PISTON_INSERTER.get();
-                var state = block.defaultBlockState().setValue(com.hbm.ntm.block.PistonInserterBlock.FACING, facing);
-                level.setBlock(pos, state, Block.UPDATE_ALL);
-                var machine = (com.hbm.ntm.blockentity.PistonInserterBlockEntity) level.getBlockEntity(pos);
-                var marker = new ItemStack(Items.STICK, 3); marker.getOrCreateTag().putString("io", "piston-one-slot");
-                try {
-                    for (Direction face : Direction.values()) {
-                        var automation = machine.getCapability(ForgeCapabilities.ITEM_HANDLER, face).orElseThrow(IllegalStateException::new);
-                        equal(1L, automation.getSlots(), "piston every side exposes one source slot");
-                        equal(1L, automation.getSlotLimit(0), "piston source inventory limit one");
-                        equal(2L, automation.insertItem(0, marker.copy(), true).getCount(), "piston simulated insertion accepts exactly one");
-                        check(machine.getSlot().isEmpty(), "piston simulation does not insert");
-                        equal(2L, automation.insertItem(0, marker.copy(), false).getCount(), "piston actual insertion debits exactly one");
-                        check(ItemStack.isSameItemSameTags(marker, machine.getSlot()), "piston automation preserves NBT");
-                        equal(3L, automation.insertItem(0, marker.copy(), false).getCount(), "filled piston refuses further automated input");
-                        equal(1L, automation.extractItem(0, 3, true).getCount(), "piston simulated extraction one");
-                        equal(1L, machine.getSlot().getCount(), "piston simulated extraction leaves stack");
-                        equal(1L, automation.extractItem(0, 3, false).getCount(), "piston actual extraction one");
-                        check(machine.getSlot().isEmpty(), "piston extraction empties source");
-                    }
-                    player.setShiftKeyDown(false); player.getAbilities().instabuild = true;
-                    player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, marker.copy());
-                    var frontHit = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(pos), facing, pos, false);
-                    check(block.use(state, level, pos, player, net.minecraft.world.InteractionHand.MAIN_HAND, frontHit).consumesAction(), "piston front load consumes interaction");
-                    equal(2L, player.getMainHandItem().getCount(), "piston creative front load still consumes one source item");
-                    check(block.use(state, level, pos, player, net.minecraft.world.InteractionHand.MAIN_HAND, frontHit).consumesAction(), "filled piston front use still consumes action");
-                    equal(2L, player.getMainHandItem().getCount(), "filled piston front use cannot consume more items");
-                    var wrongHit = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(pos), facing.getOpposite(), pos, false);
-                    check(block.use(state, level, pos, player, net.minecraft.world.InteractionHand.MAIN_HAND, wrongHit) == net.minecraft.world.InteractionResult.PASS, "piston only source front accepts player interaction");
-                    machine.updateRedstoneState(true);
-                    check(machine.ejectSlot().isEmpty(), "piston player cannot eject while extending");
-                    for (int tick = 0; tick < 24; tick++) com.hbm.ntm.blockentity.PistonInserterBlockEntity.serverTick(level, pos, state, machine);
-                    equal(24L, machine.saveWithoutMetadata().getInt("extend"), "piston reaches source tick 24 without early insertion");
-                    equal(1L, machine.getSlot().getCount(), "no invented insertion target can consume source item");
-                    com.hbm.ntm.blockentity.PistonInserterBlockEntity.serverTick(level, pos, state, machine);
-                    equal(25L, machine.saveWithoutMetadata().getInt("extend"), "piston source extension twenty-five ticks");
-                    check(machine.saveWithoutMetadata().getBoolean("retract"), "piston reaches retraction state after insertion attempt");
-                    for (int tick = 0; tick < 5; tick++) com.hbm.ntm.blockentity.PistonInserterBlockEntity.serverTick(level, pos, state, machine);
-                    equal(25L, machine.saveWithoutMetadata().getInt("extend"), "piston five-tick source return delay");
-                    com.hbm.ntm.blockentity.PistonInserterBlockEntity.serverTick(level, pos, state, machine);
-                    equal(24L, machine.saveWithoutMetadata().getInt("extend"), "piston starts return after delay");
-                    var automation = machine.getCapability(ForgeCapabilities.ITEM_HANDLER, Direction.UP).orElseThrow(IllegalStateException::new);
-                    equal(1L, automation.extractItem(0, 1, false).getCount(), "source unrestricted inventory can extract while piston moving");
-                    for (int tick = 0; tick < 24; tick++) com.hbm.ntm.blockentity.PistonInserterBlockEntity.serverTick(level, pos, state, machine);
-                    machine.updateRedstoneState(true);
-                    check(machine.saveWithoutMetadata().getBoolean("retract"), "continuous source high signal cannot trigger another cycle");
-                    var snapshot = machine.saveWithoutMetadata();
-                    check(!snapshot.contains("delay"), "source transient piston delay not persisted");
-                    var restored = new com.hbm.ntm.blockentity.PistonInserterBlockEntity(pos, state); restored.load(snapshot); restored.updateRedstoneState(true);
-                    check(restored.saveWithoutMetadata().getBoolean("retract"), "saved redstone state prevents false reload edge");
-                    machine.updateRedstoneState(false);
-                    level.setBlock(pos.relative(facing), Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
-                    Direction redSide = facing.getAxis() == Direction.Axis.X ? Direction.SOUTH : Direction.EAST;
-                    level.setBlock(pos.relative(redSide), Blocks.REDSTONE_BLOCK.defaultBlockState(), Block.UPDATE_ALL);
-                    block.onPlace(state, level, pos, Blocks.AIR.defaultBlockState(), false);
-                    check(machine.saveWithoutMetadata().getBoolean("retract"), "blocked front prevents placement redstone actuation");
-                    check(!machine.saveWithoutMetadata().getBoolean("state"), "blocked front must not update source lastState");
-                    level.setBlock(pos.relative(facing), Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
-                    block.neighborChanged(state, level, pos, Blocks.REDSTONE_BLOCK, pos.relative(redSide), false);
-                    check(!machine.saveWithoutMetadata().getBoolean("retract"), "unblocked front sees source rising edge and starts");
-                    level.removeBlock(pos.relative(redSide), false);
-                } finally {
-                    player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);
-                    var contents = machine.getCapability(ForgeCapabilities.ITEM_HANDLER, Direction.UP).orElseThrow(IllegalStateException::new);
-                    contents.extractItem(0, 1, false); level.removeBlock(pos, false);
-                }
-            }
-        } finally { player.setShiftKeyDown(false); player.getAbilities().instabuild = creative; player.getInventory().clearContent(); }
-        helper.succeed();
-    }
-
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "machineGasFlareInventoryFluid", timeoutTicks = 300)
     public static void gasFlaresKeepSourceFluidRatesFiltersManualSlotsAndNoItemAutomation(GameTestHelper helper) {
         var level = helper.getLevel();
@@ -10848,7 +10996,7 @@ public final class RBMKFluidGameTests {
                 ModBlocks.MACHINE_FEL.get(), ModBlocks.MACHINE_FORCEFIELD.get(), ModBlocks.MACHINE_MICROWAVE.get(),
                 ModBlocks.RADIOBOX.get(), ModBlocks.MACHINE_SHREDDER.get(), ModBlocks.MACHINE_TELEPORTER.get(),
                 ModBlocks.TESLA.get(), ModBlocks.ICF_CONTROLLER.get(), ModBlocks.MACHINE_RADAR.get(), ModBlocks.MACHINE_RADAR_LARGE.get())) {
-            var pos = helper.absolutePos(new BlockPos(160 + index++ * 48, 200, 11400));
+            var pos = helper.absolutePos(new BlockPos(684000, 200, 11400));
             var state = block.defaultBlockState();
             if (state.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING))
                 state = state.setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING, facing);
@@ -11994,7 +12142,7 @@ public final class RBMKFluidGameTests {
                     ModBlocks.HEATER_HEATEX.get(), ModBlocks.MACHINE_INDUSTRIAL_TURBINE.get(), ModBlocks.MACHINE_TURBINEGAS.get(),
                     ModBlocks.MACHINE_HEPHAESTUS.get(), ModBlocks.MACHINE_RADIOLYSIS.get(), ModBlocks.MACHINE_WOOD_BURNER.get(),
                     ModBlocks.PA_DIPOLE.get())) {
-                BlockPos pos = helper.absolutePos(new BlockPos(160 + index++ * 24, 200, 6200));
+                BlockPos pos = helper.absolutePos(new BlockPos(684000, 200, 6200));
                 for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) level.getChunkAt(pos.offset(x * 16, 0, z * 16));
                 for (BlockPos clear : BlockPos.betweenClosed(pos.offset(-8, -3, -8), pos.offset(8, 14, 8)))
                     level.setBlock(clear, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);

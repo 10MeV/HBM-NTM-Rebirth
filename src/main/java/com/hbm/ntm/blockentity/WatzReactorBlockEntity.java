@@ -118,7 +118,7 @@ public class WatzReactorBlockEntity extends HbmFluidNetworkBlockEntity
             return isItemValid(slot, stack) ? super.insertItem(slot, stack, simulate) : stack;
         }
     };
-    private final LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> new AccessibleItemHandler());
+    private LazyOptional<IItemHandler> itemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new AccessibleItemHandler());
 
     private final ItemStack[] locks = new ItemStack[SLOT_COUNT];
     private int heat;
@@ -540,6 +540,12 @@ public class WatzReactorBlockEntity extends HbmFluidNetworkBlockEntity
         readTank(data, coolantDisplayTank);
         readTank(data, hotCoolantDisplayTank);
         readTank(data, mudDisplayTank);
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        itemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new AccessibleItemHandler());
     }
 
     @Override

@@ -143,7 +143,7 @@ public class ElectrolyserBlockEntity extends HbmEnergyAndFluidBlockEntity
         }
     };
     private LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> items);
-    private LazyOptional<IItemHandler> itemHandler = LazyOptional.of(AccessibleItemHandler::new);
+    private LazyOptional<IItemHandler> itemHandler = com.hbm.ntm.util.MachineItemCapability.create(AccessibleItemHandler::new);
     private int progressFluid;
     private int processFluidTime = 100;
     private int progressOre;
@@ -869,7 +869,7 @@ public class ElectrolyserBlockEntity extends HbmEnergyAndFluidBlockEntity
     public void reviveCaps() {
         super.reviveCaps();
         internalItemHandler = LazyOptional.of(() -> items);
-        itemHandler = LazyOptional.of(AccessibleItemHandler::new);
+        itemHandler = com.hbm.ntm.util.MachineItemCapability.create(AccessibleItemHandler::new);
     }
 
     @Override

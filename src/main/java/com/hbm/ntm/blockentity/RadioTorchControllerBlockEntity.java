@@ -33,23 +33,19 @@ public class RadioTorchControllerBlockEntity extends RadioTorchBlockEntity {
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, RadioTorchControllerBlockEntity torch) {
-        if (!torch.radio.channel().isEmpty()) {
-            BlockEntity attached = torch.attachedBlockEntity(level);
-            // TileEntityRadioTorchController likewise invokes every
-            // IRORInteractive endpoint. Its legacy GUI may list
-            // getFunctionInfo(), but that list does not authorize commands.
-            if (attached instanceof RORInteractive interactive) {
-                RTTYSystem.RTTYChannel channel = RTTYSystem.listen(level, torch.radio.channel());
-                RTTYControllerState.ControllerRunResult result =
-                        torch.radio.runFromChannel(interactive, channel, level.getGameTime());
-                if (result.selfDestruct()) {
-                    torch.selfDestruct();
-                    return;
-                }
-                if (result.ran() || result.exceptionMessage() != null) {
-                    torch.setChangedAndSync(false);
-                }
-            }
+        String previous = torch.radio.previous();
+        boolean receiving = torch.radio.receiving();
+        BlockEntity attached = torch.radio.channel().isEmpty() ? null : torch.attachedBlockEntity(level);
+        RORInteractive interactive = attached instanceof RORInteractive endpoint ? endpoint : null;
+        RTTYSystem.RTTYChannel channel = interactive == null ? null : RTTYSystem.listen(level, torch.radio.channel());
+        RTTYControllerState.ControllerRunResult result =
+                torch.radio.runFromChannel(interactive, channel, level.getGameTime());
+        if (result.selfDestruct()) {
+            torch.selfDestruct();
+            return;
+        }
+        if (!previous.equals(torch.radio.previous()) || receiving != torch.radio.receiving()) {
+            torch.setChangedAndSync(false);
         }
         torch.networkPackLegacyRadioTorch();
     }
@@ -98,6 +94,7 @@ public class RadioTorchControllerBlockEntity extends RadioTorchBlockEntity {
         CompoundTag tag = new CompoundTag();
         radio.save(tag);
         tag.remove("prev");
+        tag.remove("r");
         return tag;
     }
 

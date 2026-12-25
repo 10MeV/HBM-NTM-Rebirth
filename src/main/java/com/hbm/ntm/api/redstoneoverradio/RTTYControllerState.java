@@ -13,17 +13,28 @@ public class RTTYControllerState {
     private String channel = "";
     private String previous = "";
     private boolean polling = true;
+    private boolean receiving;
+    private boolean firstTick = true;
 
     public String channel() {
         return channel;
     }
 
     public void setChannel(String channel) {
-        this.channel = RTTYDeviceState.clean(channel);
+        String nextChannel = RTTYDeviceState.clean(channel);
+        if (!nextChannel.equals(this.channel)) {
+            this.channel = nextChannel;
+            previous = "";
+            receiving = false;
+        }
     }
 
     public String previous() {
         return previous;
+    }
+
+    public boolean receiving() {
+        return receiving;
     }
 
     public boolean polling() {
@@ -36,30 +47,44 @@ public class RTTYControllerState {
 
     public ControllerRunResult runFromChannel(RORInteractive interactive, RTTYSystem.RTTYChannel rttyChannel,
             long currentGameTime) {
-        if (rttyChannel == null) {
-            return ControllerRunResult.none();
-        }
-        String received = rttyChannel.signalString();
-        if (RTTYDeviceState.isSelfDestructSignal(received)) {
-            return new ControllerRunResult(false, true, received, null, null);
-        }
-        if (!RORRemoteBridge.shouldRunControllerCommand(rttyChannel, currentGameTime, polling, received, previous)) {
-            return ControllerRunResult.none();
-        }
-        previous = received;
-        if (received == null || received.isEmpty()) {
-            return ControllerRunResult.none();
-        }
+        boolean nowReceiving = false;
         try {
-            return new ControllerRunResult(true, false, received, RORRemoteBridge.runCommand(interactive, received), null);
-        } catch (RORFunctionException ex) {
-            return new ControllerRunResult(false, false, received, null, ex.getMessage());
+            if (interactive == null || rttyChannel == null) {
+                return ControllerRunResult.none();
+            }
+            String received = rttyChannel.signalString();
+            if (RTTYDeviceState.isSelfDestructSignal(received)) {
+                return new ControllerRunResult(false, true, received, null, null);
+            }
+            if (rttyChannel.timeStamp() == -1 || rttyChannel.timeStamp() < currentGameTime - 1) {
+                return ControllerRunResult.none();
+            }
+            nowReceiving = true;
+            boolean shouldRun = polling || !receiving || !received.equals(previous);
+            previous = received;
+            if (!shouldRun || received.isEmpty()) {
+                return ControllerRunResult.none();
+            }
+            try {
+                return new ControllerRunResult(true, false, received,
+                        RORRemoteBridge.runCommand(interactive, received), null);
+            } catch (RORFunctionException ex) {
+                return new ControllerRunResult(false, false, received, null, ex.getMessage());
+            }
+        } finally {
+            // The runtime queue is initially empty after loading. Preserve the
+            // persisted burst for that first tick unless fresh input arrives.
+            if (!firstTick || nowReceiving) {
+                receiving = nowReceiving;
+            }
+            firstTick = false;
         }
     }
 
     public void save(CompoundTag tag) {
         tag.putBoolean(TAG_POLLING, polling);
         tag.putString(TAG_CHANNEL, channel);
+        tag.putBoolean("r", receiving);
         if (!previous.isEmpty()) {
             tag.putString(TAG_PREVIOUS, previous);
         }
@@ -71,6 +96,8 @@ public class RTTYControllerState {
         }
         channel = tag.getString(TAG_CHANNEL);
         previous = tag.getString(TAG_PREVIOUS);
+        receiving = tag.contains("r", Tag.TAG_BYTE) ? tag.getBoolean("r") : !previous.isEmpty();
+        firstTick = true;
     }
 
     public boolean applyControl(CompoundTag tag) {
@@ -83,7 +110,7 @@ public class RTTYControllerState {
         if (tag.contains(TAG_CHANNEL, Tag.TAG_STRING)) {
             String value = RTTYDeviceState.clean(tag.getString(TAG_CHANNEL));
             changed |= !channel.equals(value);
-            channel = value;
+            setChannel(value);
         }
         return changed;
     }

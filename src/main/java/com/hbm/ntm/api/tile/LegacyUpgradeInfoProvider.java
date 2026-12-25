@@ -19,10 +19,14 @@ public interface LegacyUpgradeInfoProvider {
 
     default boolean canProvideInfo(UpgradeType type, int level, boolean extendedInfo) {
         Map<UpgradeType, Integer> upgrades = getValidUpgrades();
-        return upgrades != null && upgrades.containsKey(type) && level <= upgrades.get(type);
+        return level >= 0 && upgrades != null && upgrades.containsKey(type) && level <= upgrades.get(type);
     }
 
     default void provideInfo(UpgradeType type, int level, List<Component> info, boolean extendedInfo) {
+        if (this instanceof net.minecraft.world.level.block.entity.BlockEntity machine
+                && canProvideInfo(type, level, extendedInfo)) {
+            LegacyMachineUpgradeInfo.append(machine, type, level, info);
+        }
     }
 
     Map<UpgradeType, Integer> getValidUpgrades();

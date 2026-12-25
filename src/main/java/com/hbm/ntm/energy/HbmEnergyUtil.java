@@ -48,6 +48,14 @@ public final class HbmEnergyUtil {
         return value > Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) value;
     }
 
+    /** Passive Forge views must share the native pending-output reservation. */
+    public static int extractStoredPower(HbmEnergyProvider provider, int maximum, boolean simulate) {
+        if (provider == null || maximum <= 0 || HbmEnergyPendingOutputs.containsPending(provider)) return 0;
+        int amount = toForgeInt(Math.min(maximum, Math.min(provider.getPower(), provider.getProviderSpeed())));
+        if (!simulate && amount > 0) provider.usePower(amount);
+        return amount;
+    }
+
     public static long movePower(HbmEnergyProvider provider, HbmEnergyReceiver receiver, long maxTransfer) {
         if (provider == null || receiver == null || provider == receiver || maxTransfer <= 0L
                 || HbmEnergyPendingOutputs.containsPending(provider)) {

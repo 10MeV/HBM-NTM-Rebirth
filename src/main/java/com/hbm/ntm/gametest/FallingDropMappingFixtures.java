@@ -130,7 +130,7 @@ final class FallingDropMappingFixtures {
   },
   {
     "block": "ore_bedrock_oil",
-    "item": null
+    "item": "ore_bedrock_oil"
   },
   {
     "block": "ore_tikite",
@@ -211,10 +211,6 @@ final class FallingDropMappingFixtures {
   {
     "block": "block_niter",
     "item": "block_niter"
-  },
-  {
-    "block": "block_copper",
-    "item": "block_copper"
   },
   {
     "block": "block_red_copper",
@@ -1337,6 +1333,10 @@ final class FallingDropMappingFixtures {
     "item": "pipe_anchor"
   },
   {
+    "block": "pipe_anchor_pneumatic",
+    "item": "pipe_anchor_pneumatic"
+  },
+  {
     "block": "fluid_duct_paintable",
     "item": "fluid_duct_paintable"
   },
@@ -1427,10 +1427,6 @@ final class FallingDropMappingFixtures {
   {
     "block": "crane_partitioner",
     "item": "crane_partitioner"
-  },
-  {
-    "block": "piston_inserter",
-    "item": "piston_inserter"
   },
   {
     "block": "drone_waypoint",
@@ -1706,7 +1702,7 @@ final class FallingDropMappingFixtures {
   },
   {
     "block": "balefire",
-    "item": null
+    "item": "balefire"
   },
   {
     "block": "dfc_emitter",

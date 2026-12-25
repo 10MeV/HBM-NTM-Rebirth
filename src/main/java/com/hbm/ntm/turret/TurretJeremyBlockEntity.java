@@ -4,10 +4,14 @@ import com.hbm.ntm.bullet.BulletConfig;
 import com.hbm.ntm.bullet.LegacySednaRuntimeBulletConfigs;
 import com.hbm.ntm.registry.ModBlockEntities;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.boss.EnderDragonPart;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
+import org.jetbrains.annotations.Nullable;
 
 public class TurretJeremyBlockEntity extends TurretBlockEntityBase {
     private static final List<BulletConfig> CONFIGS = List.of(
@@ -60,6 +64,44 @@ public class TurretJeremyBlockEntity extends TurretBlockEntityBase {
     }
 
     @Override
+    @Nullable
+    protected Entity selectNewTarget() {
+        Entity selected = null;
+        float highestHealth = Float.NEGATIVE_INFINITY;
+        int highestArmor = Integer.MIN_VALUE;
+        int tiedTargets = 0;
+        Vec3 pos = getTurretPos();
+        double range = getDetectorRange();
+        for (Entity candidate : getTargetCandidates()) {
+            LivingEntity living = candidate instanceof LivingEntity entity ? entity
+                    : candidate instanceof EnderDragonPart part ? part.parentMob : null;
+            float health = living == null ? 0.0F : living.getHealth();
+            int healthOrder = Float.compare(health, highestHealth);
+            if (healthOrder < 0) {
+                continue;
+            }
+            int armor = living == null ? 0 : living.getArmorValue();
+            if (healthOrder == 0 && armor < highestArmor) {
+                continue;
+            }
+            if (!isAcquirableTarget(candidate, getEntityPos(candidate).distanceTo(pos), range)) {
+                continue;
+            }
+            if (healthOrder > 0 || (healthOrder == 0 && armor > highestArmor)) {
+                selected = candidate;
+                highestHealth = health;
+                highestArmor = armor;
+                tiedTargets = 1;
+            } else if (healthOrder == 0 && armor == highestArmor
+                    && level.random.nextInt(++tiedTargets) == 0) {
+                // Reservoir sampling gives every equally ranked target the same chance.
+                selected = candidate;
+            }
+        }
+        return selected;
+    }
+
+    @Override
     protected void updateServerTick() {
         if (reload > 0) {
             reload--;
@@ -79,7 +121,7 @@ public class TurretJeremyBlockEntity extends TurretBlockEntityBase {
         if (config == null || !hasAmmo(config)) {
             return;
         }
-        spawnBullet(config, 50.0F);
+        spawnBullet(config, com.hbm.ntm.bullet.SednaDamageScaling.turretBaseDamage("turret_jeremy"));
         scheduleCasing(config);
         consumeAmmo(config);
         playTurretSound("hbm:turret.jeremy_fire", 4.0F, 1.0F);

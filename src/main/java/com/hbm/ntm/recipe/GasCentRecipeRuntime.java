@@ -24,9 +24,7 @@ public final class GasCentRecipeRuntime {
 
     public static List<GasCentRecipe> recipes(@Nullable RecipeManager recipeManager) {
         if (recipeManager != null) {
-            return recipeManager.getAllRecipesFor(ModRecipes.GAS_CENT.type().get()).stream()
-                    .sorted(RECIPE_ORDER)
-                    .toList();
+            return ORDERED_GAS_CENT.get(recipeManager);
         }
         return FALLBACK_RECIPES;
     }
@@ -68,6 +66,9 @@ public final class GasCentRecipeRuntime {
         }
         return new ItemStack(item.get(), count);
     }
+
+    private static final RecipeSnapshot<List<GasCentRecipe>> ORDERED_GAS_CENT = RecipeSnapshot.ordered(
+            () -> ModRecipes.GAS_CENT.type().get(), RECIPE_ORDER);
 
     private GasCentRecipeRuntime() {
     }

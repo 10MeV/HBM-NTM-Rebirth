@@ -13,11 +13,14 @@ $name = $properties['mod_id'] + '-' + $properties['mod_version'] + '.jar'
 $destinationFolder = Join-Path $releaseRoot 'build/release'
 $destination = Join-Path $destinationFolder $name
 
-function Get-ReleaseInputHash {
+function Get-ReleaseInputSnapshot {
+    $snapshot = [Collections.Generic.Dictionary[string, string]]::new([StringComparer]::Ordinal)
     $digest = [Security.Cryptography.SHA256]::Create()
     try {
+        # Git ignore rules do not affect Gradle compilation or JAR contents.
+        # Editing them during a build must not invalidate the release.
         $files = @('build.gradle', 'settings.gradle', 'gradle.properties',
-            'build.bat', 'scripts/build-release.ps1', '.gitignore',
+            'build.bat', 'scripts/build-release.ps1',
             'src/main/resource-aliases.json', 'src/main/obj-model-views.json',
             'LICENSE', 'LICENSE.LESSER', 'NOTICE.md') | ForEach-Object { Join-Path $releaseRoot $_ }
         foreach ($folder in @('src/main/java', 'src/main/resources', 'gradle', 'third_party_licenses')) {
@@ -25,14 +28,29 @@ function Get-ReleaseInputHash {
         }
         foreach ($file in ($files | Sort-Object -Unique)) {
             $relative = $file.Substring($releaseRoot.Length).Replace('\', '/')
-            $name = [Text.Encoding]::UTF8.GetBytes($relative + [char]0)
-            [void]$digest.TransformBlock($name, 0, $name.Length, $name, 0)
             $bytes = [IO.File]::ReadAllBytes($file)
-            [void]$digest.TransformBlock($bytes, 0, $bytes.Length, $bytes, 0)
+            $snapshot.Add($relative, [BitConverter]::ToString($digest.ComputeHash($bytes)).Replace('-', '').ToLowerInvariant())
         }
-        [void]$digest.TransformFinalBlock([byte[]]::new(0), 0, 0)
-        return [BitConverter]::ToString($digest.Hash).Replace('-', '').ToLowerInvariant()
+        return ,$snapshot
     } finally { $digest.Dispose() }
+}
+
+function Assert-ReleaseInputsUnchanged($Before, [string]$Phase) {
+    $after = Get-ReleaseInputSnapshot
+    $changes = @(
+        foreach ($path in $Before.Keys) {
+            if (!$after.ContainsKey($path)) { "Removed: $path" }
+            elseif ($Before[$path] -ne $after[$path]) { "Modified: $path" }
+        }
+        foreach ($path in $after.Keys) {
+            if (!$Before.ContainsKey($path)) { "Added: $path" }
+        }
+    )
+    if ($changes.Count -gt 0) {
+        $details = ($changes | Sort-Object | Select-Object -First 20) -join [Environment]::NewLine
+        if ($changes.Count -gt 20) { $details += [Environment]::NewLine + "... and $($changes.Count - 20) more." }
+        throw "Source/resource inputs changed $Phase; refusing a mixed release; previous release retained.$([Environment]::NewLine)$details"
+    }
 }
 
 try {
@@ -42,7 +60,7 @@ try {
     $previousHash = if (Test-Path -LiteralPath $destination) {
         (Get-FileHash -LiteralPath $destination -Algorithm SHA256).Hash
     } else { $null }
-    $before = Get-ReleaseInputHash
+    $before = Get-ReleaseInputSnapshot
 
     # Drop only the two verified generated outputs. Keep Forge/Gradle caches,
     # the previous release, diagnostics and all client outputs intact.
@@ -70,7 +88,7 @@ try {
     if (!$Online) { $buildArguments += '--offline' }
     & (Join-Path $releaseRoot 'gradlew.bat') @buildArguments
     if ($LASTEXITCODE -ne 0) { throw "Gradle release build failed ($LASTEXITCODE); previous release retained." }
-    if ((Get-ReleaseInputHash) -ne $before) { throw 'Source/resource inputs changed during build; refusing a mixed release.' }
+    Assert-ReleaseInputsUnchanged $before 'during build'
 
     $built = Join-Path $releaseBuild ('release/' + $name)
     if (!(Test-Path -LiteralPath $built)) { throw "Verified production JAR is missing: $built" }
@@ -100,7 +118,7 @@ try {
     [void][IO.Directory]::CreateDirectory($destinationFolder)
     $staged = $destination + '.tmp'
     [IO.File]::Copy($built, $staged, $true)
-    if ((Get-ReleaseInputHash) -ne $before) { throw 'Build inputs changed before publication; previous release retained.' }
+    Assert-ReleaseInputsUnchanged $before 'before publication'
     $currentHash = if (Test-Path -LiteralPath $destination) {
         (Get-FileHash -LiteralPath $destination -Algorithm SHA256).Hash
     } else { $null }

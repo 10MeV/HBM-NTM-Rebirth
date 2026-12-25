@@ -107,9 +107,9 @@ public class PASourceBlockEntity extends PABlockEntity {
                 fluidPort(rel(facing, -2).offset(rel(side, 2)), facing.getOpposite()),
                 fluidPort(rel(facing, -2).offset(rel(side, -2)), facing.getOpposite()),
                 fluidPort(rel(side, 5), side),
-                fluidPort(BlockPos.ZERO.below(2), facing),
-                fluidPort(rel(side, 2).below(2), facing),
-                fluidPort(rel(side, -2).below(2), facing));
+                fluidPort(BlockPos.ZERO.below(2), Direction.DOWN),
+                fluidPort(rel(side, 2).below(2), Direction.DOWN),
+                fluidPort(rel(side, -2).below(2), Direction.DOWN));
     }
 
     public void stepParticle() {

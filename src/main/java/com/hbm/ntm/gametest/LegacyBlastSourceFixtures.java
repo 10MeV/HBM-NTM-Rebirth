@@ -87,12 +87,12 @@ final class LegacyBlastSourceFixtures {
             "red_wire_coated:6.0 red_cable:6.0 red_cable_classic:6.0 red_cable_paintable:6.0 red_cable_gauge:6.0 red_cable_box:6.0 red_connector:6.0 " +
             "red_connector_super:6.0 red_pylon:6.0 red_pylon_steel:6.0 red_pylon_medium_wood:6.0 red_pylon_medium_wood_transformer:6.0 red_pylon_medium_steel:6.0 " +
             "red_pylon_medium_steel_transformer:6.0 red_pylon_large:6.0 substation:6.0 cable_switch:6.0 cable_detector:6.0 cable_diode:6.0 machine_detector:6.0 " +
-            "fluid_duct_neo:6.0 fluid_duct_box:6.0 fluid_duct_exhaust:6.0 fluid_duct_paintable_block_exhaust:6.0 pipe_anchor:6.0 fluid_duct_paintable:6.0 " +
+            "fluid_duct_neo:6.0 fluid_duct_box:6.0 fluid_duct_exhaust:6.0 fluid_duct_paintable_block_exhaust:6.0 pipe_anchor:6.0 pipe_anchor_pneumatic:6.0 fluid_duct_paintable:6.0 " +
             "fluid_duct_gauge:6.0 fluid_valve:6.0 fluid_switch:6.0 fluid_counter_valve:6.0 fluid_pump:6.0 machine_drain:6.0 radio_torch_sender:6.0 " +
             "radio_torch_receiver:6.0 radio_torch_counter:6.0 radio_torch_logic:6.0 radio_torch_reader:6.0 radio_torch_controller:6.0 radio_telex:6.0 " +
             "radio_autocal:6.0 conveyor:1.2 conveyor_express:1.2 conveyor_double:1.2 conveyor_triple:1.2 conveyor_chute:1.2 conveyor_lift:1.2 crane_extractor:6.0 " +
-            "crane_inserter:6.0 crane_grabber:6.0 crane_router:6.0 crane_boxer:6.0 crane_unboxer:6.0 crane_splitter:6.0 crane_partitioner:6.0 fan:6.0 " +
-            "piston_inserter:6.0 drone_waypoint:6.0 drone_crate:6.0 drone_waypoint_request:6.0 drone_dock:6.0 drone_crate_provider:6.0 drone_crate_requester:6.0 " +
+            "crane_inserter:6.0 crane_grabber:6.0 crane_router:6.0 crane_boxer:6.0 crane_unboxer:6.0 crane_splitter:6.0 crane_partitioner:6.0 " +
+            "drone_waypoint:6.0 drone_crate:6.0 drone_waypoint_request:6.0 drone_dock:6.0 drone_crate_provider:6.0 drone_crate_requester:6.0 " +
             "pneumatic_tube:6.0 pneumatic_tube_paintable:6.0 pneumatic_storage_access:6.0 pneumatic_storage_clutter:6.0 pneumatic_storage_mono:6.0 " +
             "pneumatic_storage_importer:6.0 pneumatic_storage_exporter:6.0 chain:1.2 ladder_sturdy:1.2 ladder_gold:1.2 ladder_copper:1.2 ladder_titanium:1.2 " +
             "ladder_steel:1.2 trapdoor_steel:4.8 barrel_plastic:3.0 barrel_corroded:3.0 barrel_steel:3.0 barrel_tcalloy:3.0 barrel_antimatter:3.0 " +

@@ -1,0 +1,44 @@
+{
+  "type": "hbm_ntm_rebirth:assembly_machine",
+  "internal_name": "ass.anvil.pump_steam",
+  "duration": 200,
+  "power": 100,
+  "input_items": [
+    {
+      "ingredient": {
+        "tag": "forge:cobblestone"
+      },
+      "count": 8,
+      "legacy_ore": "cobblestone"
+    },
+    {
+      "ingredient": {
+        "tag": "minecraft:planks"
+      },
+      "count": 16,
+      "legacy_ore": "plankWood"
+    },
+    {
+      "ingredient": {
+        "tag": "forge:plates/copper"
+      },
+      "count": 8,
+      "legacy_ore": "plateCopper"
+    },
+    {
+      "ingredient": {
+        "tag": "forge:pipes/lead"
+      },
+      "count": 2,
+      "legacy_ore": "pipeLead"
+    }
+  ],
+  "input_fluids": [],
+  "output_items": [
+    {
+      "item": "hbm_ntm_rebirth:pump_steam"
+    }
+  ],
+  "output_fluids": [],
+  "pools": []
+}

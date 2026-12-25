@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "L": {
+      "item": "hbm_ntm_rebirth:parts_legendary_tier2"
+    },
+    "I": {
+      "item": "hbm_ntm_rebirth:ink"
+    },
+    "P": {
+      "tag": "forge:paper"
+    },
+    "G": {
+      "tag": "forge:gunpowder"
+    }
+  },
+  "pattern": [
+    "GPG",
+    "ILI",
+    "GPG"
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:card_aos"
+  },
+  "show_notification": true
+}

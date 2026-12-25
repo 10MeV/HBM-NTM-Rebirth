@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:smelting",
+  "category": "misc",
+  "cookingtime": 200,
+  "experience": 2.0,
+  "ingredient": {
+    "item": "hbm_ntm_rebirth:crystal_schraranium"
+  },
+  "result": {
+    "item": "hbm_ntm_rebirth:nugget_schrabidium",
+    "count": 2
+  }
+}

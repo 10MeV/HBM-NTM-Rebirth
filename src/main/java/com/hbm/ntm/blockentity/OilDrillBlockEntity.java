@@ -130,9 +130,8 @@ public class OilDrillBlockEntity extends HbmEnergyAndFluidBlockEntity
             return isItemValid(slot, stack) ? super.insertItem(slot, stack, simulate) : stack;
         }
     };
-    private final LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> items);
-    private final LazyOptional<IItemHandler> externalItemHandler =
-            LazyOptional.of(() -> new OilDrillExternalItemHandler(items));
+    private LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> items);
+    private LazyOptional<IItemHandler> externalItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new OilDrillExternalItemHandler(items));
 
     private int indicator;
     private int speedLevel;
@@ -325,8 +324,8 @@ public class OilDrillBlockEntity extends HbmEnergyAndFluidBlockEntity
             return List.of(
                     new FluidPort(offset(rot, 2).offset(offset(dir, 2)), dir),
                     new FluidPort(offset(rot, 2).offset(offset(dir.getOpposite(), 2)), dir.getOpposite()),
-                    new FluidPort(offset(rot, 4).offset(offset(dir.getOpposite(), 2)), dir),
-                    new FluidPort(offset(rot, 4).offset(offset(dir, 2)), dir.getOpposite()));
+                    new FluidPort(offset(rot, 4).offset(offset(dir, 2)), dir),
+                    new FluidPort(offset(rot, 4).offset(offset(dir.getOpposite(), 2)), dir.getOpposite()));
         }
         return HbmFluidPortLayouts.horizontalAdjacent();
     }
@@ -339,8 +338,8 @@ public class OilDrillBlockEntity extends HbmEnergyAndFluidBlockEntity
             return List.of(
                     new EnergyPort(offset(rot, 2).offset(offset(dir, 2)), dir),
                     new EnergyPort(offset(rot, 2).offset(offset(dir.getOpposite(), 2)), dir.getOpposite()),
-                    new EnergyPort(offset(rot, 4).offset(offset(dir.getOpposite(), 2)), dir),
-                    new EnergyPort(offset(rot, 4).offset(offset(dir, 2)), dir.getOpposite()));
+                    new EnergyPort(offset(rot, 4).offset(offset(dir, 2)), dir),
+                    new EnergyPort(offset(rot, 4).offset(offset(dir.getOpposite(), 2)), dir.getOpposite()));
         }
         return List.of(
                 EnergyPort.of(1, 0, 0, Direction.EAST),
@@ -541,6 +540,13 @@ public class OilDrillBlockEntity extends HbmEnergyAndFluidBlockEntity
             return side == null ? itemHandler.cast() : externalItemHandler.cast();
         }
         return super.getCapability(capability, side);
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        itemHandler = LazyOptional.of(() -> items);
+        externalItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new OilDrillExternalItemHandler(items));
     }
 
     @Override
@@ -856,7 +862,8 @@ public class OilDrillBlockEntity extends HbmEnergyAndFluidBlockEntity
     }
 
     private Direction rotatedFacing() {
-        return com.hbm.ntm.multiblock.LegacyMultiblockOffsets.legacyUpSide(facing());
+        // TileEntityMachinePumpjack#getPorts uses ForgeDirection.DOWN rotation.
+        return com.hbm.ntm.multiblock.LegacyMultiblockOffsets.legacyDownSide(facing());
     }
 
     private static BlockPos offset(Direction direction, int amount) {

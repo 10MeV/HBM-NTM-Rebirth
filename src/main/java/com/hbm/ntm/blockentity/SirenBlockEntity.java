@@ -41,8 +41,8 @@ public class SirenBlockEntity extends BlockEntity implements MenuProvider {
             setChanged();
         }
     };
-    private final LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> items);
-    private final LazyOptional<IItemHandler> externalItemHandler = LazyOptional.of(() -> new SirenExternalItemHandler(items));
+    private LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> items);
+    private LazyOptional<IItemHandler> externalItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new SirenExternalItemHandler(items));
     private boolean lock;
     private String customName;
 
@@ -116,6 +116,13 @@ public class SirenBlockEntity extends BlockEntity implements MenuProvider {
         super.load(tag);
         HbmItemStackUtil.loadLegacyOrForgeItemsCompound(tag, TAG_ITEMS, items);
         customName = tag.contains(TAG_NAME, Tag.TAG_STRING) ? tag.getString(TAG_NAME) : null;
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        internalItemHandler = LazyOptional.of(() -> items);
+        externalItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new SirenExternalItemHandler(items));
     }
 
     @Override

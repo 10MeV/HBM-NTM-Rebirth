@@ -94,7 +94,7 @@ public class RTTYLogicState {
 
     public LogicReceiveResult receiveLogicSignal(RTTYSystem.RTTYChannel rttyChannel, long gameTime) {
         if (!RTTYSignalMapper.shouldReceive(rttyChannel, lastUpdate, polling)) {
-            return LogicReceiveResult.none();
+            return polling ? new LogicReceiveResult(true, 0, "") : LogicReceiveResult.none();
         }
 
         String signal = rttyChannel.signalString();

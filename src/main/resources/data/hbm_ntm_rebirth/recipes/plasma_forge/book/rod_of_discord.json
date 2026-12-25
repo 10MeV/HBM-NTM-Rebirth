@@ -1,0 +1,36 @@
+{
+  "type": "hbm_ntm_rebirth:plasma_forge",
+  "duration": 600,
+  "ignitionTemp": 1000000,
+  "input_fluids": [],
+  "input_items": [
+    {
+      "count": 1,
+      "ingredient": {
+        "tag": "forge:ender_pearls"
+      }
+    },
+    {
+      "count": 1,
+      "ingredient": {
+        "tag": "forge:rods/blaze"
+      }
+    },
+    {
+      "count": 1,
+      "ingredient": {
+        "tag": "forge:nuggets/euphemium"
+      }
+    }
+  ],
+  "internal_name": "plsm.book.rod_of_discord",
+  "output_fluids": [],
+  "output_items": [
+    {
+      "item": "hbm_ntm_rebirth:rod_of_discord"
+    }
+  ],
+  "pools": [],
+  "power": 10000000,
+  "source_order": 150
+}

@@ -158,7 +158,7 @@ public class FusionTorusBlockEntity extends HbmEnergyAndFluidBlockEntity
             return isItemValid(slot, stack) ? super.insertItem(slot, stack, simulate) : stack;
         }
     };
-    private final LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> new AccessibleItemHandler());
+    private LazyOptional<IItemHandler> itemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new AccessibleItemHandler());
     private final KlystronNode[] klystronNodes = new KlystronNode[4];
     private final PlasmaNode[] plasmaNodes = new PlasmaNode[4];
     private final boolean[] connections = new boolean[4];
@@ -565,6 +565,12 @@ public class FusionTorusBlockEntity extends HbmEnergyAndFluidBlockEntity
         for (int i = 0; i < connections.length; i++) {
             connections[i] = data.readBoolean();
         }
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        itemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new AccessibleItemHandler());
     }
 
     @Override

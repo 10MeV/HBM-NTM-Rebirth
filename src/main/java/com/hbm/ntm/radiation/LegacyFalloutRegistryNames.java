@@ -107,7 +107,7 @@ final class LegacyFalloutRegistryNames {
         paths.put("hbm:tile.block_titanium", "block_titanium");
         paths.put("hbm:tile.block_sulfur", "block_sulfur");
         paths.put("hbm:tile.block_niter", "block_niter");
-        paths.put("hbm:tile.block_copper", "block_copper");
+        paths.put("hbm:tile.block_copper", "minecraft:copper_block");
         paths.put("hbm:tile.block_red_copper", "block_red_copper");
         paths.put("hbm:tile.block_tungsten", "block_tungsten");
         paths.put("hbm:tile.block_aluminium", "block_aluminium");
@@ -500,6 +500,7 @@ final class LegacyFalloutRegistryNames {
         paths.put("hbm:tile.fluid_duct_exhaust", "fluid_duct_exhaust");
         paths.put("hbm:tile.fluid_duct_paintable_block_exhaust", "fluid_duct_paintable_block_exhaust");
         paths.put("hbm:tile.pipe_anchor", "pipe_anchor");
+        paths.put("hbm:tile.pipe_anchor_pneumatic", "pipe_anchor_pneumatic");
         paths.put("hbm:tile.fluid_duct_paintable", "fluid_duct_paintable");
         paths.put("hbm:tile.fluid_duct_gauge", "fluid_duct_gauge");
         paths.put("hbm:tile.fluid_valve", "fluid_valve");
@@ -529,7 +530,6 @@ final class LegacyFalloutRegistryNames {
         paths.put("hbm:tile.crane_unboxer", "crane_unboxer");
         paths.put("hbm:tile.crane_splitter", "crane_splitter");
         paths.put("hbm:tile.crane_partitioner", "crane_partitioner");
-        paths.put("hbm:tile.piston_inserter", "piston_inserter");
         paths.put("hbm:tile.drone_waypoint", "drone_waypoint");
         paths.put("hbm:tile.drone_crate", "drone_crate");
         paths.put("hbm:tile.drone_waypoint_request", "drone_waypoint_request");

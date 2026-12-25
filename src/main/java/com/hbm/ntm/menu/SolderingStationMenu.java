@@ -25,7 +25,7 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
-public class SolderingStationMenu extends AbstractContainerMenu implements RecipeTransferMenu {
+public class SolderingStationMenu extends AbstractContainerMenu implements RecipeTransferMenu, com.hbm.ntm.api.tile.LegacyUpgradeInfoMenu {
     private static final int MACHINE_SLOT_COUNT = SolderingStationBlockEntity.SLOT_COUNT;
     private static final int PLAYER_INVENTORY_START = MACHINE_SLOT_COUNT;
     private static final int PLAYER_INVENTORY_END = PLAYER_INVENTORY_START + 27;
@@ -222,5 +222,10 @@ public class SolderingStationMenu extends AbstractContainerMenu implements Recip
             return station;
         }
         throw new IllegalStateException("Expected soldering station block entity at " + pos);
+    }
+
+    @Override
+    public com.hbm.ntm.api.tile.LegacyUpgradeInfoProvider getUpgradeInfoProvider() {
+        return blockEntity;
     }
 }

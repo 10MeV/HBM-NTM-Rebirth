@@ -73,6 +73,8 @@ import com.hbm.ntm.neutron.RBMKThermalRuntime;
 import com.hbm.ntm.neutron.RBMKThermalState;
 import com.hbm.ntm.particle.ParticleUtil;
 import com.hbm.ntm.recipe.ModRecipes;
+import com.hbm.ntm.recipe.StackRecipeCache;
+import java.util.Optional;
 import com.hbm.ntm.recipe.OutgasserRecipe;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.registry.ModBlocks;
@@ -263,9 +265,8 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
             setChanged();
         }
     };
-    private final LazyOptional<IItemHandler> rodItemHandler = LazyOptional.of(() -> rodItems);
-    private final LazyOptional<IEnergyStorage> controlEnergyHandler =
-            LazyOptional.of(() -> new ForgeEnergyAdapter(this, true, false));
+    private LazyOptional<IItemHandler> rodItemHandler = LazyOptional.of(() -> rodItems);
+    private LazyOptional<IEnergyStorage> controlEnergyHandler = com.hbm.ntm.util.MachineCapabilityLease.create(live -> new ForgeEnergyAdapter(this, true, false, live));
     private final IItemHandlerModifiable rodMenuItems = new RodMenuItemHandler();
     private final ItemStackHandler storageItems = new ItemStackHandler(12) {
         @Override
@@ -283,7 +284,7 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
             return isItemValid(slot, stack) ? super.insertItem(slot, stack, simulate) : stack;
         }
     };
-    private final LazyOptional<IItemHandler> storageItemHandler = LazyOptional.of(() -> new StorageAutomationItemHandler());
+    private LazyOptional<IItemHandler> storageItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new StorageAutomationItemHandler());
     private final ItemStackHandler outgasserItems = new ItemStackHandler(2) {
         @Override
         protected void onContentsChanged(int slot) {
@@ -311,12 +312,11 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
             setChanged();
         }
     };
-    private final LazyOptional<IItemHandler> heaterItemHandler = LazyOptional.of(() -> this.heaterMenuItems);
+    private LazyOptional<IItemHandler> heaterItemHandler = LazyOptional.of(() -> this.heaterMenuItems);
     private final IItemHandlerModifiable storageMenuItems = new LayoutGuardedMenuItemHandler(storageItems);
     private final IItemHandlerModifiable outgasserMenuItems = new LayoutGuardedMenuItemHandler(outgasserItems);
     private final IItemHandlerModifiable outgasserAutomationItems = new OutgasserAutomationItemHandler();
-    private final LazyOptional<IItemHandler> outgasserAutomationItemHandler =
-            LazyOptional.of(() -> outgasserAutomationItems);
+    private LazyOptional<IItemHandler> outgasserAutomationItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> outgasserAutomationItems);
     private final IItemHandlerModifiable heaterMenuItems = new LayoutGuardedItemHandler(heaterItems);
     private double startingLevel;
     @Nullable
@@ -1493,12 +1493,8 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
                 && (existing.isEmpty() || com.hbm.ntm.util.LegacyPatternMatcher.matchesLegacyExact(existing, output));
     }
 
-    @Nullable
-    private OutgasserRecipe outgasserRecipeFor(ItemStack stack) {
-        if (level == null || stack.isEmpty()) {
-            return null;
-        }
-        return level.getRecipeManager()
+    private static final StackRecipeCache<Optional<OutgasserRecipe>> OUTGASSER_RECIPES =
+            new StackRecipeCache<>(() -> ModRecipes.OUTGASSER.type().get(), (level, stack) -> level.getRecipeManager()
                 .getAllRecipesFor(ModRecipes.OUTGASSER.type().get())
                 .stream()
                 .filter(recipe -> recipe.matchesIgnoringCount(stack))
@@ -1506,8 +1502,14 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
                         .comparing((OutgasserRecipe recipe) -> recipe.input().legacyOreName() != null)
                         .thenComparingInt(OutgasserRecipe::sourceOrder)
                         .thenComparing(recipe -> recipe.getId().toString()))
-                .findFirst()
-                .orElse(null);
+                .findFirst());
+
+    @Nullable
+    private OutgasserRecipe outgasserRecipeFor(ItemStack stack) {
+        if (level == null || stack.isEmpty()) {
+            return null;
+        }
+        return OUTGASSER_RECIPES.get(level, stack).orElse(null);
     }
 
     private void provideFluidIfPresent(HbmFluidTank tank) {
@@ -3370,6 +3372,16 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
             pipeNodes = pipeNodes == null ? Set.of() : Set.copyOf(pipeNodes);
             receivers = receivers == null ? Set.of() : Set.copyOf(receivers);
         }
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        rodItemHandler = LazyOptional.of(() -> rodItems);
+        controlEnergyHandler = com.hbm.ntm.util.MachineCapabilityLease.create(live -> new ForgeEnergyAdapter(this, true, false, live));
+        storageItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new StorageAutomationItemHandler());
+        heaterItemHandler = LazyOptional.of(() -> this.heaterMenuItems);
+        outgasserAutomationItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> outgasserAutomationItems);
     }
 
     @Override

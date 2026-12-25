@@ -5,6 +5,7 @@ import com.hbm.inventory.material.Mats.MaterialStack;
 import com.hbm.ntm.api.block.Toolable;
 import com.hbm.ntm.blockentity.FoundryCastingBlockEntity;
 import com.hbm.ntm.item.FoundryMoldItem;
+import com.hbm.ntm.item.LegacyToolItem;
 import com.hbm.ntm.registry.ModBlockEntities;
 import java.util.List;
 import net.minecraft.core.BlockPos;
@@ -97,6 +98,17 @@ public class FoundryCastingBlock extends Block implements EntityBlock, ICrucible
     public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player,
             InteractionHand hand, BlockHitResult hit) {
         if (!(level.getBlockEntity(pos) instanceof FoundryCastingBlockEntity casting)) {
+            return InteractionResult.PASS;
+        }
+        // Let the held tool run its existing Toolable action on both sides,
+        // before ordinary right-click handling can claim the click or take output.
+        if (player.getItemInHand(hand).getItem() instanceof LegacyToolItem tool
+                && tool.getToolType() == ToolType.SCREWDRIVER) {
+            // Reserve no-op clicks too: falling through to the other hand must
+            // not collect a product or install a different mold accidentally.
+            if (casting.getMoldStack().isEmpty() || casting.getAmount() > 0) {
+                return InteractionResult.sidedSuccess(level.isClientSide);
+            }
             return InteractionResult.PASS;
         }
         if (level.isClientSide) {

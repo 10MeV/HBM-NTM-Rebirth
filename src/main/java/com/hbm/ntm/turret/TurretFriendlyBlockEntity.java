@@ -41,6 +41,11 @@ public class TurretFriendlyBlockEntity extends TurretChekhovBlockEntity {
     }
 
     @Override
+    protected float getBaseDamage() {
+        return com.hbm.ntm.bullet.SednaDamageScaling.turretBaseDamage("turret_friendly");
+    }
+
+    @Override
     protected int legacyCasingEjectorId() {
         return LegacyCasingEjectors.TURRET_FRIENDLY;
     }

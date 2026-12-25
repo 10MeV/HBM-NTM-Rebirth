@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "B": {
+      "item": "hbm_ntm_rebirth:taurun_boots"
+    },
+    "P": {
+      "item": "hbm_ntm_rebirth:plate_armor_lunar"
+    },
+    "L": {
+      "item": "hbm_ntm_rebirth:parts_legendary_tier2"
+    },
+    "S": {
+      "tag": "forge:ingots/chainsteel"
+    }
+  },
+  "pattern": [
+    "SLS",
+    "PBP"
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:trenchmaster_boots"
+  },
+  "show_notification": true
+}

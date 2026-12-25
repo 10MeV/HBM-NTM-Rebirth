@@ -91,7 +91,7 @@ public final class HbmItemPoolLootProvider implements LootTableSubProvider {
                 entry(ModItems.DEFINITELYFOOD, 16, 32, 25),
                 entry(ModItems.PILL_HERBAL, 1, 2, 10), entry(ModItems.SERUM, 1, 1, 5),
                 entry(ModItems.HEART_PIECE, 1, 1, 5), entry(ModItems.SCRUMPY, 1, 1, 5),
-                entry(ModItems.LAUNCH_CODE_PIECE, 1, 1, 5), entry(ModItems.EGG_GLYPHID, 1, 1, 5),
+                entry(ModItems.EGG_GLYPHID, 1, 1, 5),
                 entry(legacyItem("gem_alexandrite"), 1, 1, 1), entry(ModItems.BLUEPRINT_FOLDER_DISCOVER, 1, 1, 1)));
 
         output.accept(HbmItemPoolIds.tableFor(HbmItemPoolIds.POOL_SUPPLIES), pool(

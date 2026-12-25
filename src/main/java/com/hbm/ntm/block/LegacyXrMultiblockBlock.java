@@ -235,9 +235,9 @@ public abstract class LegacyXrMultiblockBlock extends HorizontalMachineBlock imp
         LegacyMultiblockLayout layout = cachedLayout(state);
         boolean filled = usesUncheckedLegacyDummyFill(state)
                 ? MultiblockHelper.fillOffsetsWithLegacySourceOverwrite(level, corePos, layout.offsets(),
-                        offset -> getLegacyDummyState(state, offset), layout::proxyMode, layout::isLegacyExtraOffset)
+                        offset -> getMultiblockDummyState(state, offset), layout::proxyMode, layout::isLegacyExtraOffset)
                 : MultiblockHelper.fillOffsetsWithProxyModes(level, corePos, layout.offsets(),
-                        offset -> getLegacyDummyState(state, offset), layout::proxyMode, layout::isLegacyExtraOffset);
+                        offset -> getMultiblockDummyState(state, offset), layout::proxyMode, layout::isLegacyExtraOffset);
         boolean complete = filled && MultiblockHelper.isLayoutComplete(level, corePos, layout);
         if (!complete && requiresCompleteLegacyLayout(state)) {
             onIncompleteLegacyLayout(level, corePos, state);

@@ -59,7 +59,12 @@ public class FluidPumpBlockEntity extends HbmFluidNetworkBlockEntity
     }
 
     private FluidPumpBlockEntity(BlockPos pos, BlockState state, HbmFluidTank tank) {
-        super(ModBlockEntities.FLUID_PUMP.get(), pos, state, List.of(tank));
+        this(ModBlockEntities.FLUID_PUMP.get(), pos, state, tank);
+    }
+
+    protected FluidPumpBlockEntity(net.minecraft.world.level.block.entity.BlockEntityType<?> type,
+            BlockPos pos, BlockState state, HbmFluidTank tank) {
+        super(type, pos, state, List.of(tank));
         this.tank = tank;
     }
 
@@ -69,7 +74,7 @@ public class FluidPumpBlockEntity extends HbmFluidNetworkBlockEntity
         }
 
         boolean changed = pump.normalizeBuffer();
-        boolean powered = NetworkBlockUpdates.hasNeighborSignal(level, pos);
+        boolean powered = pump.sampleRedstone(level, pos);
         if (pump.redstone != powered) {
             pump.redstone = powered;
             pump.invalidateFluidHandlers();
@@ -83,7 +88,7 @@ public class FluidPumpBlockEntity extends HbmFluidNetworkBlockEntity
             pump.setChanged();
             level.sendBlockUpdated(pos, state, state, Block.UPDATE_CLIENTS);
         }
-        pump.networkPackNT(15);
+        pump.networkPackNT(pump.syncRange());
     }
 
     public HbmFluidTank getTank() {
@@ -346,7 +351,7 @@ public class FluidPumpBlockEntity extends HbmFluidNetworkBlockEntity
         return ClientboundBlockEntityDataPacket.create(this);
     }
 
-    private void refreshPumpPorts() {
+    protected void refreshPumpPorts() {
         if (level == null || level.isClientSide) {
             return;
         }
@@ -419,7 +424,7 @@ public class FluidPumpBlockEntity extends HbmFluidNetworkBlockEntity
         }
     }
 
-    private boolean normalizeBuffer() {
+    protected boolean normalizeBuffer() {
         int nextBuffer = Math.max(tank.getFill(), bufferSize);
         if (nextBuffer == tank.getMaxFill()) {
             return false;
@@ -450,11 +455,11 @@ public class FluidPumpBlockEntity extends HbmFluidNetworkBlockEntity
         return cachedOutputPort;
     }
 
-    private Direction inputSide() {
+    protected Direction inputSide() {
         return LegacyMultiblockOffsets.legacyUpSide(facing());
     }
 
-    private Direction outputSide() {
+    protected Direction outputSide() {
         return inputSide().getOpposite();
     }
 
@@ -468,4 +473,10 @@ public class FluidPumpBlockEntity extends HbmFluidNetworkBlockEntity
     private static boolean hasTankTag(CompoundTag tag, String key) {
         return tag.contains(key) || tag.contains(key + "_type") || tag.contains(key + "_type_id");
     }
+
+    protected boolean sampleRedstone(Level level, BlockPos pos) {
+        return NetworkBlockUpdates.hasNeighborSignal(level, pos);
+    }
+
+    protected int syncRange() { return 15; }
 }

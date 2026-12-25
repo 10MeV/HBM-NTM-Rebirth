@@ -121,9 +121,8 @@ public abstract class TurretBlockEntityBase extends HbmEnergyBlockEntity impleme
             return super.insertItem(slot, stack, simulate);
         }
     };
-    private final LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> items);
-    private final LazyOptional<IItemHandler> externalItemHandler =
-            LazyOptional.of(() -> new TurretExternalItemHandler(this, items));
+    private LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> items);
+    private LazyOptional<IItemHandler> externalItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new TurretExternalItemHandler(this, items));
 
     private double rotationYaw;
     private double rotationPitch;
@@ -603,27 +602,39 @@ public abstract class TurretBlockEntityBase extends HbmEnergyBlockEntity impleme
     }
 
     protected void seekNewTarget() {
+        target = selectNewTarget();
+        targetPos = target == null ? null : getEntityPos(target);
+    }
+
+    protected List<Entity> getTargetCandidates() {
         if (level == null) {
-            return;
+            return List.of();
         }
         Vec3 pos = getTurretPos();
         double range = getDetectorRange();
         AABB bounds = new AABB(pos, pos).inflate(range);
+        return level.getEntitiesOfClass(Entity.class, bounds);
+    }
+
+    /** Shared acquisition envelope; target ranking must not bypass these checks. */
+    protected boolean isAcquirableTarget(Entity entity, double distance, double range) {
+        return distance < range && entityAcceptableTarget(entity) && canAcquireTarget(entity);
+    }
+
+    @Nullable
+    protected Entity selectNewTarget() {
+        Vec3 pos = getTurretPos();
         Entity closestTarget = null;
+        double range = getDetectorRange();
         double closest = range;
-        for (Entity entity : level.getEntitiesOfClass(Entity.class, bounds)) {
-            Vec3 entityPos = getEntityPos(entity);
-            double distance = entityPos.distanceTo(pos);
-            if (distance > range || !entityAcceptableTarget(entity) || !canAcquireTarget(entity)) {
-                continue;
-            }
-            if (distance < closest) {
+        for (Entity entity : getTargetCandidates()) {
+            double distance = getEntityPos(entity).distanceTo(pos);
+            if (distance < closest && isAcquirableTarget(entity, distance, range)) {
                 closest = distance;
                 closestTarget = entity;
             }
         }
-        target = closestTarget;
-        targetPos = closestTarget == null ? null : getEntityPos(closestTarget);
+        return closestTarget;
     }
 
     protected void turnTowards(Vec3 entityPos) {
@@ -1415,6 +1426,13 @@ public abstract class TurretBlockEntityBase extends HbmEnergyBlockEntity impleme
 
     protected int[] externalAccessibleSlots() {
         return new int[] {SLOT_AMMO_START, 2, 3, 4, 5, 6, 7, 8, SLOT_AMMO_END};
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        itemHandler = LazyOptional.of(() -> items);
+        externalItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new TurretExternalItemHandler(this, items));
     }
 
     @Override

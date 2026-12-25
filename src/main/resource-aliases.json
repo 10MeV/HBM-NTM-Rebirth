@@ -1,6 +1,11 @@
 {
   "version": 1,
   "packed": [
+    "assets/hbm_ntm_rebirth/models/machines/black_hole_compressor_static.obj",
+    "assets/hbm_ntm_rebirth/models/machines/black_hole_compressor_static.scene.json",
+    "assets/hbm_ntm_rebirth/models/machines/black_hole_compressor_work.obj",
+    "assets/hbm_ntm_rebirth/models/machines/black_hole_compressor_work.animation.json",
+    "assets/hbm_ntm_rebirth/models/machines/black_hole_compressor_work.scene.json",
     "assets/hbm_ntm_rebirth/models/weapons/m2_200.obj",
     "assets/hbm_ntm_rebirth/models/weapons/animations/m2_200.json"
   ],
@@ -625,8 +630,7 @@
         "assets/hbm_ntm_rebirth/models/item/anvil_osmiridium.json",
         "assets/hbm_ntm_rebirth/models/item/anvil_saturnite.json",
         "assets/hbm_ntm_rebirth/models/item/anvil_schrabidate.json",
-        "assets/hbm_ntm_rebirth/models/item/anvil_steel.json",
-        "assets/hbm_ntm_rebirth/models/item/piston_inserter.json"
+        "assets/hbm_ntm_rebirth/models/item/anvil_steel.json"
       ]
     },
     {
@@ -1240,9 +1244,10 @@
       ]
     },
     {
-      "source": "assets/hbm_ntm_rebirth/models/item/ingot_steel_dusted_1.json",
-      "sha256": "5fb7aee02a595f74b692673ff2083b551393fb10e1ffb3f40acad4a168063031",
+      "source": "assets/hbm_ntm_rebirth/models/item/ingot_steel_dusted.json",
+      "sha256": "649219e41e4dea0f0ed1a8b100413d4d9b3dd778f152059ba05fd80032cccfec",
       "aliases": [
+        "assets/hbm_ntm_rebirth/models/item/ingot_steel_dusted_1.json",
         "assets/hbm_ntm_rebirth/models/item/ingot_steel_dusted_2.json",
         "assets/hbm_ntm_rebirth/models/item/ingot_steel_dusted_3.json",
         "assets/hbm_ntm_rebirth/models/item/ingot_steel_dusted_4.json",
@@ -1621,7 +1626,6 @@
         "assets/hbm_ntm_rebirth/models/block/bombs/flat_fuck.mtl",
         "assets/hbm_ntm_rebirth/models/block/bombs/michl.mtl",
         "assets/hbm_ntm_rebirth/models/block/bombs/salted_boy.mtl",
-        "assets/hbm_ntm_rebirth/models/block/machines/piston_inserter.mtl",
         "assets/hbm_ntm_rebirth/models/block/machines/radiolysis.mtl",
         "assets/hbm_ntm_rebirth/models/block/missiles/missilev2.mtl",
         "assets/hbm_ntm_rebirth/models/block/reactors/breeding_reactor_fixed.mtl"
@@ -3182,13 +3186,6 @@
       "sha256": "8aa0f2d6f6e618f904f33f0eaf442faff5981b078b5984e40c89b5f0f373f02c",
       "aliases": [
         "assets/hbm_ntm_rebirth/textures/block/legacy_blocks/block_combine_steel.png"
-      ]
-    },
-    {
-      "source": "assets/hbm_ntm_rebirth/textures/block/block_copper.png",
-      "sha256": "555fb19b8e1cd1deb23bed453b97382c82f81f11d48aefc28821a6f5afec1d1f",
-      "aliases": [
-        "assets/hbm_ntm_rebirth/textures/block/legacy_blocks/block_copper.png"
       ]
     },
     {
@@ -9065,13 +9062,6 @@
       ]
     },
     {
-      "source": "assets/hbm_ntm_rebirth/textures/block/machines/piston_inserter.png",
-      "sha256": "d9831f77f65aeda92468ec2bf8c5089ebe0bfbebab75a9409b4781b56c23a01e",
-      "aliases": [
-        "assets/hbm_ntm_rebirth/textures/models/machines/piston_inserter.png"
-      ]
-    },
-    {
       "source": "assets/hbm_ntm_rebirth/textures/block/machines/pump.png",
       "sha256": "e31cda289ced1b29a1a8e3437e0b0eb4a85d9098dec9eae2c8e22613bedda5a6",
       "aliases": [
@@ -9432,6 +9422,13 @@
       "sha256": "64f1a63d48edff6aa32638fb267e6eb96b84577d101db03bc4ec6e130b1f8abf",
       "aliases": [
         "assets/hbm_ntm_rebirth/textures/models/network/pipe_anchor.png"
+      ]
+    },
+    {
+      "source": "assets/hbm_ntm_rebirth/textures/block/network/pipe_anchor_pneumatic.png",
+      "sha256": "680dc70e658dcc0719ce31ca354e321aaaba2d38472264b83dccec72d550c4d8",
+      "aliases": [
+        "assets/hbm_ntm_rebirth/textures/models/network/pipe_anchor_pneumatic.png"
       ]
     },
     {
@@ -10703,28 +10700,28 @@
     },
     {
       "source": "assets/hbm_ntm_rebirth/textures/block/pneumatic_tube_paintable.png",
-      "sha256": "349d4010183995b5b5cb9fd1db8ddb9a9985bdcfa04a8e722d9b36ec0029643b",
+      "sha256": "53e3257c2da1b259a7e437168d98a4c2aad23dda4f74255c0d8e7951e3d5e802",
       "aliases": [
         "assets/hbm_ntm_rebirth/textures/block/legacy_blocks/pneumatic_tube_paintable.png"
       ]
     },
     {
       "source": "assets/hbm_ntm_rebirth/textures/block/pneumatic_tube_paintable_overlay.png",
-      "sha256": "1b94439b3b09c3ea0b41757e51f4acc348c1594d10d599a59e08dbeb522f958c",
+      "sha256": "f9a5b6296e76840df11c36ccb42751a7d6d6c83170a93a60d7ccfb9b7622b421",
       "aliases": [
         "assets/hbm_ntm_rebirth/textures/block/legacy_blocks/pneumatic_tube_paintable_overlay.png"
       ]
     },
     {
       "source": "assets/hbm_ntm_rebirth/textures/block/pneumatic_tube_paintable_overlay_in.png",
-      "sha256": "f725dd8424e705332038b94b3c025e687040e016a1c7268dcd47cd563cc4b813",
+      "sha256": "523e6b1a706fab3dbbb49ba69423fac6c840f51b3f2f1eae2bd713f08d4a4fa6",
       "aliases": [
         "assets/hbm_ntm_rebirth/textures/block/legacy_blocks/pneumatic_tube_paintable_overlay_in.png"
       ]
     },
     {
       "source": "assets/hbm_ntm_rebirth/textures/block/pneumatic_tube_paintable_overlay_out.png",
-      "sha256": "0ec9b5f565a2c80471415c24ab9e30a5566384a2af3a13a4f7b8a5415ecbeb3a",
+      "sha256": "e5b99eea5b8d8552d8ccd352d7e79a1ac9fd207510ac55dfe956eecd3199fad1",
       "aliases": [
         "assets/hbm_ntm_rebirth/textures/block/legacy_blocks/pneumatic_tube_paintable_overlay_out.png"
       ]
@@ -20690,7 +20687,6 @@
         "assets/hbm_ntm_rebirth/textures/item/flask.png",
         "assets/hbm_ntm_rebirth/textures/item/fuel_additive.png",
         "assets/hbm_ntm_rebirth/textures/item/glitch.png",
-        "assets/hbm_ntm_rebirth/textures/item/item_expensive.png",
         "assets/hbm_ntm_rebirth/textures/item/item_secret.png",
         "assets/hbm_ntm_rebirth/textures/item/missile_skin_camo.png",
         "assets/hbm_ntm_rebirth/textures/item/missile_skin_desert.png",

@@ -236,9 +236,6 @@
       "forge:storage_blocks/cmb_steel",
       "forge:storage_blocks/combine_steel"
     ],
-    "hbm_ntm_rebirth:block_copper": [
-      "forge:storage_blocks/copper"
-    ],
     "hbm_ntm_rebirth:block_desh": [
       "forge:storage_blocks/desh",
       "forge:storage_blocks/workers_alloy"
@@ -573,9 +570,6 @@
     ],
     "hbm_ntm_rebirth:ingot_dura_steel": [
       "forge:ingots/dura_steel"
-    ],
-    "hbm_ntm_rebirth:ingot_electronium": [
-      "forge:ingots/electronium"
     ],
     "hbm_ntm_rebirth:ingot_euphemium": [
       "forge:ingots/euphemium"
@@ -3775,7 +3769,6 @@
     "hbm_ntm_rebirth:block_coke": "Original OreDictManager explicit identity; spelling aliases preserve form.",
     "hbm_ntm_rebirth:block_coltan": "Original OreDictManager/ModItems material identity; precise modern form, no aggregate substitution.",
     "hbm_ntm_rebirth:block_combine_steel": "Original OreDictManager/ModItems material identity; precise modern form, no aggregate substitution.",
-    "hbm_ntm_rebirth:block_copper": "Original OreDictManager/ModItems material identity; precise modern form, no aggregate substitution.",
     "hbm_ntm_rebirth:block_desh": "Original OreDictManager/ModItems material identity; precise modern form, no aggregate substitution.",
     "hbm_ntm_rebirth:block_dineutronium": "Original OreDictManager/ModItems material identity; precise modern form, no aggregate substitution.",
     "hbm_ntm_rebirth:block_dura_steel": "Original OreDictManager/ModItems material identity; precise modern form, no aggregate substitution.",
@@ -3876,7 +3869,6 @@
     "hbm_ntm_rebirth:ingot_desh": "Original OreDictManager/ModItems material identity; precise modern form, no aggregate substitution.",
     "hbm_ntm_rebirth:ingot_dineutronium": "Original OreDictManager/ModItems material identity; precise modern form, no aggregate substitution.",
     "hbm_ntm_rebirth:ingot_dura_steel": "Original OreDictManager/ModItems material identity; precise modern form, no aggregate substitution.",
-    "hbm_ntm_rebirth:ingot_electronium": "Original OreDictManager/ModItems material identity; precise modern form, no aggregate substitution.",
     "hbm_ntm_rebirth:ingot_euphemium": "Original OreDictManager/ModItems material identity; precise modern form, no aggregate substitution.",
     "hbm_ntm_rebirth:ingot_ferrouranium": "Original OreDictManager/ModItems material identity; precise modern form, no aggregate substitution.",
     "hbm_ntm_rebirth:ingot_fiberglass": "Original OreDictManager/ModItems material identity; precise modern form, no aggregate substitution.",

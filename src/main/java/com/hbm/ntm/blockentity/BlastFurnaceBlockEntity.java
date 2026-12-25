@@ -18,6 +18,7 @@ import com.hbm.ntm.multiblock.LegacyProxyInventory;
 import com.hbm.ntm.particle.ParticleUtil;
 import com.hbm.ntm.recipe.BlastFurnaceRecipe;
 import com.hbm.ntm.recipe.ModRecipes;
+import com.hbm.ntm.recipe.StackRecipeCache;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.registry.ModBlocks;
 import com.hbm.ntm.registry.ModSounds;
@@ -58,6 +59,20 @@ import org.jetbrains.annotations.Nullable;
 
 public class BlastFurnaceBlockEntity extends HbmFluidBlockEntity
         implements MenuProvider, MachineFluidTransceiver, ProductionMachineHost, LegacyProxyInventory {
+    // Narrow by a nonempty slot without changing the recipe manager's order;
+    // the second slot and output capacity remain live checks.
+    private static final StackRecipeCache<List<BlastFurnaceRecipe>> RECIPE_CANDIDATES =
+            new StackRecipeCache<>(() -> ModRecipes.BLAST_FURNACE.type().get(), (level, stack) -> level.getRecipeManager()
+                    .getAllRecipesFor(ModRecipes.BLAST_FURNACE.type().get()).stream()
+                    .filter(recipe -> recipe.getClass() != BlastFurnaceRecipe.class
+                            || recipe.inputs().stream().anyMatch(input -> input.test(stack)))
+                    .toList());
+    private static final StackRecipeCache<Boolean> ACCEPTED_INPUTS =
+            new StackRecipeCache<>(() -> ModRecipes.BLAST_FURNACE.type().get(), (level, stack) -> level.getRecipeManager()
+                    .getAllRecipesFor(ModRecipes.BLAST_FURNACE.type().get()).stream()
+                    .flatMap(recipe -> recipe.inputs().stream())
+                    .anyMatch(input -> input.canAccumulateInSlot(stack)));
+
     private static final int FLOOR_COUNT = 2 * 2;
     public static final int SLOT_FUEL = 0;
     public static final int SLOT_INPUT_1 = 1;
@@ -70,7 +85,7 @@ public class BlastFurnaceBlockEntity extends HbmFluidBlockEntity
     // 1.7.10: FUEL_COAL (1,600) * 24; must also accept a 32,000-tick coal coke block.
     public static final int MAX_FUEL = 38_400;
     public static final int FLUE_GAS = 100;
-    public static final int AIRBLAST_CAPACITY = 4_000;
+    public static final int AIRBLAST_CAPACITY = 8_000;
     public static final int FLUE_CAPACITY = 1_000;
 
     private static final String TAG_ITEMS = "items";
@@ -106,9 +121,9 @@ public class BlastFurnaceBlockEntity extends HbmFluidBlockEntity
         }
     };
     /** Full inventory capability for menu/internal callers (side == null only). */
-    private final LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> items);
+    private LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> items);
     /** Legacy ISidedInventory ordering and automation permissions for external callers. */
-    private final LazyOptional<IItemHandler> externalItemHandler = LazyOptional.of(AccessibleItemHandler::new);
+    private LazyOptional<IItemHandler> externalItemHandler = com.hbm.ntm.util.MachineItemCapability.create(AccessibleItemHandler::new);
 
     private boolean progressing;
     private float progress;
@@ -325,6 +340,13 @@ public class BlastFurnaceBlockEntity extends HbmFluidBlockEntity
     }
 
     @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        itemHandler = LazyOptional.of(() -> items);
+        externalItemHandler = com.hbm.ntm.util.MachineItemCapability.create(AccessibleItemHandler::new);
+    }
+
+    @Override
     public void invalidateCaps() {
         super.invalidateCaps();
         itemHandler.invalidate();
@@ -354,6 +376,8 @@ public class BlastFurnaceBlockEntity extends HbmFluidBlockEntity
         if (hasTankTag(tag, "t0")) {
             airblastTank.readFromNbt(tag, "t0");
         }
+        // Apply the upgraded machine capacity to existing modern saves as well.
+        airblastTank.changeTankSize(AIRBLAST_CAPACITY);
         if (hasTankTag(tag, "t1")) {
             flueTank.readFromNbt(tag, "t1");
         }
@@ -390,8 +414,8 @@ public class BlastFurnaceBlockEntity extends HbmFluidBlockEntity
         speed = 0.0F;
         BlastFurnaceRecipe recipe = findRecipe(level);
         if (!isTilted() && recipe != null && fuel >= FUEL_RATE && canFitOutputs(recipe)) {
-            speed = Math.max(0.5F, Math.min(5.0F,
-                    0.5F + airblastTank.getFill() * 8.0F / Math.max(1, airblastTank.getMaxFill())));
+            speed = Math.max(0.5F, Math.min(10.0F,
+                    0.5F + airblastTank.getFill() * 16.0F / AIRBLAST_CAPACITY));
             progressing = true;
             progress += speed / recipe.duration();
             if (progress >= 1.0F) {
@@ -514,8 +538,8 @@ public class BlastFurnaceBlockEntity extends HbmFluidBlockEntity
     private BlastFurnaceRecipe findRecipe(Level level) {
         ItemStack first = items.getStackInSlot(SLOT_INPUT_1);
         ItemStack second = items.getStackInSlot(SLOT_INPUT_2);
-        for (BlastFurnaceRecipe recipe : level.getRecipeManager()
-                .getAllRecipesFor(ModRecipes.BLAST_FURNACE.type().get())) {
+        if (first.isEmpty() && second.isEmpty()) return null;
+        for (BlastFurnaceRecipe recipe : RECIPE_CANDIDATES.get(level, first.isEmpty() ? second : first)) {
             if (recipe.matches(first, second)) {
                 return recipe;
             }
@@ -596,6 +620,7 @@ public class BlastFurnaceBlockEntity extends HbmFluidBlockEntity
         ports.add(FluidPort.of(2, 0, 0, Direction.EAST));
         ports.add(FluidPort.of(-2, 0, 0, Direction.WEST));
         ports.add(FluidPort.of(0, 0, 2, Direction.SOUTH));
+        ports.add(FluidPort.of(0, 0, -2, Direction.NORTH));
         ports.add(FluidPort.of(facing.getStepX() * 2, 3, facing.getStepZ() * 2, facing));
         ports.add(FluidPort.of(facing.getStepX() * 2, 5, facing.getStepZ() * 2, facing));
         ports.add(FluidPort.of(0, 7, 0, Direction.UP));
@@ -621,9 +646,7 @@ public class BlastFurnaceBlockEntity extends HbmFluidBlockEntity
         if (level == null) {
             return false;
         }
-        return level.getRecipeManager().getAllRecipesFor(ModRecipes.BLAST_FURNACE.type().get()).stream()
-                .flatMap(recipe -> recipe.inputs().stream())
-                .anyMatch(input -> input.canAccumulateInSlot(stack));
+        return ACCEPTED_INPUTS.get(level, stack);
     }
 
     private final class AccessibleItemHandler implements IItemHandler {

@@ -1,0 +1,10 @@
+{
+  "type": "hbm_ntm_rebirth:black_hole_compressor",
+  "inputs": [
+    { "ingredient": { "item": "minecraft:copper_block" }, "count": 256 }
+  ],
+  "outputs": [
+    { "item": "hbm_ntm_rebirth:electron_degenerate_matter", "count": 1 }
+  ],
+  "duration_seconds": 20
+}

@@ -16,6 +16,8 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -25,6 +27,8 @@ import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
 
 public class FoundryMoldItem extends Item {
+    public static final TagKey<Item> CASTING_EXCLUDED_OUTPUTS = ItemTags.create(
+            new ResourceLocation("hbm_ntm_rebirth", "foundry_casting_excluded_outputs"));
     private static final String TAG_MOLD = "mold";
     private static final List<Mold> MOLDS = new ArrayList<>();
     private static final Map<Integer, Mold> BY_ID = new LinkedHashMap<>();
@@ -182,7 +186,7 @@ public class FoundryMoldItem extends Item {
             }
             if (shape == MaterialShapes.BLOCK) {
                 ItemStack block = blockOverride(material);
-                if (!block.isEmpty()) {
+                if (isCastableOutput(block)) {
                     return block;
                 }
             }
@@ -191,7 +195,8 @@ public class FoundryMoldItem extends Item {
             // metals (notably copper/iron/gold) must participate through tags.
             for (String name : material.names) {
                 ItemStack[] entries = com.hbm.ntm.util.HbmRegistryUtil.itemTagStacks(
-                        LegacyOreDictionaryMappings.itemTag(shape.name() + name)).toArray(ItemStack[]::new);
+                        LegacyOreDictionaryMappings.itemTag(shape.name() + name)).stream()
+                        .filter(FoundryMoldItem::isCastableOutput).toArray(ItemStack[]::new);
                 if (entries.length == 0) {
                     continue;
                 }
@@ -206,8 +211,9 @@ public class FoundryMoldItem extends Item {
             for (String prefix : Mats.modernPathPrefixes(shape)) {
                 for (String materialName : Mats.modernPathNames(material)) {
                     Item item = findItem(prefix + materialName);
-                    if (item != Items.AIR) {
-                        return new ItemStack(item, amount);
+                    ItemStack output = new ItemStack(item, amount);
+                    if (isCastableOutput(output)) {
+                        return output;
                     }
                 }
             }
@@ -232,12 +238,20 @@ public class FoundryMoldItem extends Item {
                     continue;
                 }
                 Item item = findItem(itemName);
-                if (item != Items.AIR) {
-                    return new ItemStack(item);
+                ItemStack output = new ItemStack(item);
+                if (isCastableOutput(output)) {
+                    return output;
                 }
             }
             return ItemStack.EMPTY;
         }
+    }
+
+    private static boolean isCastableOutput(ItemStack stack) {
+        // Common recipe tags and registry names also include compound plates.
+        // They are not single-material castings; consult the live datapack tag
+        // before either tag-based selection or the modern registry fallback.
+        return !stack.isEmpty() && !stack.is(CASTING_EXCLUDED_OUTPUTS);
     }
 
     private static ItemStack blockOverride(NTMMaterial material) {

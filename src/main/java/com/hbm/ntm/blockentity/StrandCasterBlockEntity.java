@@ -92,8 +92,8 @@ public class StrandCasterBlockEntity extends HbmFluidBlockEntity
     };
     // Menus and internal logic require the mold slot plus all output slots; sided
     // automation is intentionally limited to completed casting output.
-    private final LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> items);
-    private final LazyOptional<IItemHandler> externalItemHandler = LazyOptional.of(() -> new ExternalItemHandler(items));
+    private LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> items);
+    private LazyOptional<IItemHandler> externalItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new ExternalItemHandler(items));
     private final ICapabilityProvider fluidDelegate = new FluidDelegate();
     private final List<HbmFluidTank> receivingTanks;
     private final List<HbmFluidTank> sendingTanks;
@@ -325,6 +325,13 @@ public class StrandCasterBlockEntity extends HbmFluidBlockEntity
     @Override
     public ICapabilityProvider getLegacyProxyDelegate(BlockPos proxyPos) {
         return fluidProxyPositions().contains(proxyPos) ? fluidDelegate : null;
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        internalItemHandler = LazyOptional.of(() -> items);
+        externalItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new ExternalItemHandler(items));
     }
 
     @Override

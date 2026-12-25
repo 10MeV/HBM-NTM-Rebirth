@@ -105,10 +105,10 @@ public class MachineBatteryBlockEntity extends HbmEnergyNetworkBlockEntity imple
         }
     };
     private final RORDispatcher ror;
-    private final LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> items);
-    private final LazyOptional<IItemHandler> topItemHandler = LazyOptional.of(() -> new BatterySidedItemHandler(items, SLOTS_TOP));
-    private final LazyOptional<IItemHandler> bottomItemHandler = LazyOptional.of(() -> new BatterySidedItemHandler(items, SLOTS_BOTTOM));
-    private final LazyOptional<IItemHandler> sideItemHandler = LazyOptional.of(() -> new BatterySidedItemHandler(items, SLOTS_SIDE));
+    private LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> items);
+    private LazyOptional<IItemHandler> topItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new BatterySidedItemHandler(items, SLOTS_TOP));
+    private LazyOptional<IItemHandler> bottomItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new BatterySidedItemHandler(items, SLOTS_BOTTOM));
+    private LazyOptional<IItemHandler> sideItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new BatterySidedItemHandler(items, SLOTS_SIDE));
     private final BatteryEnergyStorage batteryEnergy;
     private final long[] powerLog = new long[20];
     private long delta;
@@ -781,6 +781,15 @@ public class MachineBatteryBlockEntity extends HbmEnergyNetworkBlockEntity imple
         int ordinal = data.readByte();
         batteryEnergy.setPriority(ordinal >= 0 && ordinal < priorities.length
                 ? priorities[ordinal] : HbmEnergyReceiver.ConnectionPriority.LOW);
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        itemHandler = LazyOptional.of(() -> items);
+        topItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new BatterySidedItemHandler(items, SLOTS_TOP));
+        bottomItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new BatterySidedItemHandler(items, SLOTS_BOTTOM));
+        sideItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new BatterySidedItemHandler(items, SLOTS_SIDE));
     }
 
     @Override

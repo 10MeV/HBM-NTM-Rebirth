@@ -31,7 +31,7 @@ public final class HbmCalculator {
                     buffer.append('-');
                     i++;
                 }
-                while (i < tokens.length && (Character.isDigit(tokens[i]) || tokens[i] == '.')) {
+                while (i < tokens.length && (isDigit(tokens[i]) || tokens[i] == '.')) {
                     buffer.append(tokens[i++]);
                 }
                 values.push(Double.parseDouble(buffer.toString()));
@@ -53,9 +53,9 @@ public final class HbmCalculator {
                 operators.push(Character.toString(tokens[i]));
             } else if (tokens[i] == '!') {
                 values.push((double) factorial((int) Math.round(values.pop())));
-            } else if (Character.isLetter(tokens[i])) {
+            } else if (isLetter(tokens[i])) {
                 StringBuilder charBuffer = new StringBuilder();
-                while (i < tokens.length && Character.isLetter(tokens[i])) {
+                while (i < tokens.length && isLetter(tokens[i])) {
                     charBuffer.append(tokens[i++]);
                 }
                 String string = charBuffer.toString();
@@ -78,8 +78,16 @@ public final class HbmCalculator {
 
     private static boolean isNumberStart(char[] tokens, int index) {
         char token = tokens[index];
-        return Character.isDigit(token) || token == '.'
+        return isDigit(token) || token == '.'
                 || (token == '-' && (index == 0 || "+-*/%^(".contains(String.valueOf(tokens[index - 1]))));
+    }
+
+    private static boolean isDigit(char token) {
+        return token >= '0' && token <= '9';
+    }
+
+    private static boolean isLetter(char token) {
+        return token >= 'A' && token <= 'Z' || token >= 'a' && token <= 'z';
     }
 
     private static boolean isOperator(char token) {

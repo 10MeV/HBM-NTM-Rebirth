@@ -1,0 +1,34 @@
+{
+  "parent": "minecraft:recipes/root",
+  "rewards": {
+    "recipes": [
+      "hbm_ntm_rebirth:smelting/crystal_fluorite_to_fluorite"
+    ]
+  },
+  "criteria": {
+    "has_crystal_fluorite_to_fluorite": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "hbm_ntm_rebirth:crystal_fluorite"
+            ]
+          }
+        ]
+      }
+    },
+    "has_the_recipe": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": {
+        "recipe": "hbm_ntm_rebirth:smelting/crystal_fluorite_to_fluorite"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_crystal_fluorite_to_fluorite",
+      "has_the_recipe"
+    ]
+  ]
+}

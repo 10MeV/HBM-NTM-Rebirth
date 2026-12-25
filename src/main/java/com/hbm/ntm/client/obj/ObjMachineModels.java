@@ -20,12 +20,12 @@ public final class ObjMachineModels {
             "chemical_factory", "chemical_plant", "chimney_brick", "chimney_industrial",
             "chungus", "coker", "combustion_engine", "compressor", "condenser", "crucible",
             "conveyor_press", "cyclotron", "derrick", "dieselgen", "drone",
-            "electric_heater", "electrolyser", "elevator", "exposure_chamber", "fan", "fel",
+            "electric_heater", "electrolyser", "elevator", "exposure_chamber", "fel",
             "fensu", "fensu2", "firebox", "flare_stack", "fracking_tower", "furnace_steel",
             "gascent", "heatex", "heating_oven", "hephaestus", "hydrotreater", "igen",
             "industrial_boiler", "industrial_turbine", "intake", "liquefactor",
             "machine_deuterium_tower", "microwave", "mining_drill", "mining_laser", "mixer",
-            "oilburner", "orbus", "ore_slopper", "piston_inserter", "pump", "pumpjack",
+            "oilburner", "orbus", "ore_slopper", "pump", "pumpjack",
             "purex", "pyrooven", "radar", "radar_large", "radar_screen", "radgen",
             "rotary_furnace", "rtg", "satlink", "sawmill", "silex", "solar_boiler", "solar_mirror",
             "soldering_station", "solidifier", "steam_engine", "stirling", "strand_caster", "telex",
@@ -41,13 +41,13 @@ public final class ObjMachineModels {
             "coker", "combination_oven", "combustion_engine", "compressor", "compressor_compact",
             "condenser", "conveyor_press", "crucible_heat", "cyclotron", "derrick", "dieselgen",
             "drain", "drone", "drum_gray", "electric_heater", "electrolyser", "elevator",
-            "exposure_chamber", "fan", "fel", "fensu", "fensu2", "firebox",
+            "exposure_chamber", "fel", "fensu", "fensu2", "firebox",
             "flare_stack", "fracking_tower", "fraction_spacer", "fraction_tower", "furnace_iron",
             "furnace_steel", "gascent", "heater_heatex", "heating_oven", "hephaestus", "igen",
             "hydrotreater", "industrial_boiler", "industrial_turbine", "intake", "liquefactor",
             "machine_deuterium_tower", "microwave", "mining_drill", "mining_laser_base",
             "mining_laser_laser", "mining_laser_pivot", "mixer", "oilburner",
-            "orbus", "ore_slopper", "piston_inserter", "pump_electric", "pump_steam", "pumpjack",
+            "orbus", "ore_slopper", "pump_electric", "pump_steam", "pumpjack",
             "purex", "pyrooven", "radar_base", "radar_dish", "radar_large", "radar_screen", "radgen", "refueler",
             "rotary_furnace", "rtg", "satlink", "sawmill", "silex", "solar_boiler",
             "solar_mirror", "soldering_station", "solidifier", "steam_engine", "strand_caster", "telex",
@@ -293,6 +293,12 @@ public final class ObjMachineModels {
     public static final LegacyWavefrontModel RADAR_SCREEN_LEGACY = legacyModel("radar_screen").noSmooth().asVBO();
     public static final LegacyWavefrontModel SOLAR_MIRROR_LEGACY = legacyModel("solar_mirror").noSmooth().asVBO();
     public static final LegacyWavefrontModel TELEX_LEGACY = legacyModel("telex").asVBO();
+    public static final LegacyWavefrontModel NETWORK_SEPARATOR = new LegacyWavefrontModel(
+            new ResourceLocation(HbmNtm.MOD_ID, "models/network/network_separator.obj"),
+            new ResourceLocation(HbmNtm.MOD_ID, "textures/models/network/network_separator.png")).asVBO();
+    public static final LegacyWavefrontModel FLOW_CONTROL_PUMP = new LegacyWavefrontModel(
+            new ResourceLocation(HbmNtm.MOD_ID, "models/network/flow_control_pump.obj"),
+            new ResourceLocation(HbmNtm.MOD_ID, "textures/models/network/flow_control_pump.png")).asVBO();
     public static final LegacyWavefrontModel AUTOCAL_LEGACY = legacyModel("autocal").asVBO();
     public static final LegacyWavefrontModel ARC_WELDER = legacyModel("arc_welder").noSmooth().asVBO();
     public static final LegacyWavefrontModel SOLDERING_STATION = legacyModel("soldering_station").noSmooth().asVBO();
@@ -331,7 +337,6 @@ public final class ObjMachineModels {
     public static final LegacyWavefrontModel FURNACE_STEEL = legacyModel("furnace_steel").asVBO();
     public static final LegacyWavefrontModel CONVEYOR_PRESS = legacyModel("conveyor_press").asVBO();
     public static final LegacyWavefrontModel MICROWAVE = legacyModel("microwave").asVBO();
-    public static final LegacyWavefrontModel PISTON_INSERTER = legacyModel("piston_inserter").asVBO();
     public static final LegacyWavefrontModel IGEN = legacyModel("igen").asVBO();
     public static final LegacyWavefrontModel DELIVERY_DRONE = legacyModel("drone").asVBO();
 
@@ -383,7 +388,6 @@ public final class ObjMachineModels {
     public static final ResourceLocation ROTARY_FURNACE_TEXTURE = machineTexture("rotary_furnace");
     public static final ResourceLocation MICROWAVE_TEXTURE = machineTexture("microwave");
     public static final ResourceLocation REFUELER_TEXTURE = machineTexture("refueler");
-    public static final ResourceLocation PISTON_INSERTER_TEXTURE = machineTexture("piston_inserter");
     public static final ResourceLocation LEGACY_FLUIDTANK_FRAME_TEXTURE = machineTexture("tank");
     public static final ResourceLocation UF6_TANK_TEXTURE = machineTexture("uf6_tank");
     public static final ResourceLocation PUF6_TANK_TEXTURE = machineTexture("puf6_tank");

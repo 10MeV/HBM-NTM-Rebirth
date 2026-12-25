@@ -38,12 +38,13 @@ public abstract class HbmEnergyBlockEntity extends BlockEntity implements HbmEne
         HbmLoadedEnergy, HbmEnergyPortInspectable, InfoProviderEC, HbmLegacyLoadedTile {
     private static final String TAG_ENERGY = "Energy";
     private static final int ENERGY_PORT_KEEPALIVE_TICKS = 20;
+    private static final Direction[] SIDES = Direction.values();
 
     protected final HbmEnergyStorage energy;
     private final HbmLegacyLoadedTileState legacyLoadedTile = new HbmLegacyLoadedTileState();
-    private final LazyOptional<IEnergyStorage> forgeEnergy;
-    private final LazyOptional<IEnergyStorage> forgeEnergyInput;
-    private final LazyOptional<IEnergyStorage> forgeEnergyOutput;
+    private LazyOptional<IEnergyStorage> forgeEnergy;
+    private LazyOptional<IEnergyStorage> forgeEnergyInput;
+    private LazyOptional<IEnergyStorage> forgeEnergyOutput;
     private boolean energyPortSubscriptionDirty = true;
     private int lastProviderPortSignature = Integer.MIN_VALUE;
     private int lastReceiverPortSignature = Integer.MIN_VALUE;
@@ -54,9 +55,22 @@ public abstract class HbmEnergyBlockEntity extends BlockEntity implements HbmEne
         super(type, pos, state);
         this.energy = energy;
         this.energy.setLoadedCheck(this::isEnergyLoaded);
-        this.forgeEnergy = LazyOptional.of(() -> new ForgeEnergyAdapter(this.energy));
-        this.forgeEnergyInput = LazyOptional.of(() -> new ForgeEnergyAdapter(this.energy, true, false));
-        this.forgeEnergyOutput = LazyOptional.of(() -> new ForgeEnergyAdapter(this.energy, false, true));
+        createEnergyCapabilities();
+    }
+
+    private void createEnergyCapabilities() {
+        forgeEnergy = com.hbm.ntm.util.MachineCapabilityLease.create(
+                live -> new ForgeEnergyAdapter(energy, true, true, live));
+        forgeEnergyInput = com.hbm.ntm.util.MachineCapabilityLease.create(
+                live -> new ForgeEnergyAdapter(energy, true, false, live));
+        forgeEnergyOutput = com.hbm.ntm.util.MachineCapabilityLease.create(
+                live -> new ForgeEnergyAdapter(energy, false, true, live));
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        createEnergyCapabilities();
     }
 
     @Override
@@ -144,7 +158,7 @@ public abstract class HbmEnergyBlockEntity extends BlockEntity implements HbmEne
             return 0L;
         }
         long transferred = 0L;
-        for (Direction side : Direction.values()) {
+        for (Direction side : SIDES) {
             long remaining = totalMaxTransfer - transferred;
             if (remaining <= 0L) {
                 break;
@@ -159,7 +173,7 @@ public abstract class HbmEnergyBlockEntity extends BlockEntity implements HbmEne
             return 0L;
         }
         long transferred = 0L;
-        for (Direction side : Direction.values()) {
+        for (Direction side : SIDES) {
             long remaining = totalMaxTransfer - transferred;
             if (remaining <= 0L) {
                 break;
@@ -188,7 +202,7 @@ public abstract class HbmEnergyBlockEntity extends BlockEntity implements HbmEne
             return 0;
         }
         int subscribed = 0;
-        for (Direction side : Direction.values()) {
+        for (Direction side : SIDES) {
             if (subscribeEnergyProviderToSide(side)) {
                 subscribed++;
             }
@@ -203,7 +217,7 @@ public abstract class HbmEnergyBlockEntity extends BlockEntity implements HbmEne
             return 0;
         }
         int subscribed = 0;
-        for (Direction side : Direction.values()) {
+        for (Direction side : SIDES) {
             if (subscribeEnergyReceiverToSide(side)) {
                 subscribed++;
             }
@@ -281,7 +295,7 @@ public abstract class HbmEnergyBlockEntity extends BlockEntity implements HbmEne
 
     protected int unsubscribeEnergyProviderFromAllSides() {
         int unsubscribed = 0;
-        for (Direction side : Direction.values()) {
+        for (Direction side : SIDES) {
             if (unsubscribeEnergyProviderFromSide(side)) {
                 unsubscribed++;
             }
@@ -291,7 +305,7 @@ public abstract class HbmEnergyBlockEntity extends BlockEntity implements HbmEne
 
     protected int unsubscribeEnergyReceiverFromAllSides() {
         int unsubscribed = 0;
-        for (Direction side : Direction.values()) {
+        for (Direction side : SIDES) {
             if (unsubscribeEnergyReceiverFromSide(side)) {
                 unsubscribed++;
             }
@@ -332,23 +346,23 @@ public abstract class HbmEnergyBlockEntity extends BlockEntity implements HbmEne
     }
 
     private boolean shouldRefreshProviderPorts(Iterable<EnergyPort> ports) {
-        int signature = energyPortSignature(ports);
-        return energyPortSubscriptionDirty || signature != lastProviderPortSignature || isEnergyPortKeepalive();
+        return energyPortSubscriptionDirty || isEnergyPortKeepalive()
+                || energyPortSignature(ports) != lastProviderPortSignature;
     }
 
     private boolean shouldRefreshReceiverPorts(Iterable<EnergyPort> ports) {
-        int signature = energyPortSignature(ports);
-        return energyPortSubscriptionDirty || signature != lastReceiverPortSignature || isEnergyPortKeepalive();
+        return energyPortSubscriptionDirty || isEnergyPortKeepalive()
+                || energyPortSignature(ports) != lastReceiverPortSignature;
     }
 
     private boolean shouldRefreshProviderAllSides() {
-        int signature = energyAllSidesSignature(true);
-        return energyPortSubscriptionDirty || signature != lastProviderAllSidesSignature || isEnergyPortKeepalive();
+        return energyPortSubscriptionDirty || isEnergyPortKeepalive()
+                || energyAllSidesSignature(true) != lastProviderAllSidesSignature;
     }
 
     private boolean shouldRefreshReceiverAllSides() {
-        int signature = energyAllSidesSignature(false);
-        return energyPortSubscriptionDirty || signature != lastReceiverAllSidesSignature || isEnergyPortKeepalive();
+        return energyPortSubscriptionDirty || isEnergyPortKeepalive()
+                || energyAllSidesSignature(false) != lastReceiverAllSidesSignature;
     }
 
     protected boolean isEnergyPortKeepalive() {
@@ -367,7 +381,7 @@ public abstract class HbmEnergyBlockEntity extends BlockEntity implements HbmEne
 
     private int energyAllSidesSignature(boolean provider) {
         int signature = provider ? 17 : 19;
-        for (Direction side : Direction.values()) {
+        for (Direction side : SIDES) {
             boolean enabled = provider ? canExtractEnergy(side) : canReceiveEnergy(side);
             signature = 31 * signature + side.ordinal();
             signature = 31 * signature + (enabled ? 1 : 0);

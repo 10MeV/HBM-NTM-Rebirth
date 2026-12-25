@@ -1,0 +1,42 @@
+{
+  "type": "hbm_ntm_rebirth:plasma_forge",
+  "duration": 600,
+  "ignitionTemp": 10000000,
+  "input_fluids": [],
+  "input_items": [
+    {
+      "count": 4,
+      "ingredient": [
+        {
+          "tag": "forge:billets/po210"
+        },
+        {
+          "tag": "forge:billets/polonium210"
+        }
+      ]
+    },
+    {
+      "count": 2,
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:powder_spark_mix"
+      }
+    },
+    {
+      "count": 1,
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:particle_sparkticle"
+      }
+    }
+  ],
+  "internal_name": "plsm.yharonite",
+  "output_fluids": [],
+  "output_items": [
+    {
+      "count": 4,
+      "item": "hbm_ntm_rebirth:billet_yharonite"
+    }
+  ],
+  "pools": [],
+  "power": 10000000,
+  "source_order": 154
+}

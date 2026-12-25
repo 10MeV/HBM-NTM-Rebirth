@@ -169,11 +169,16 @@ import java.util.UUID;
 
 @Mod.EventBusSubscriber(modid = HbmNtm.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class CommonForgeEvents {
-    /** Keep stored processors in existing 1.20.1 worlds when their item IDs are retired. */
+    /** Preserve placed blocks and inventories in existing 1.20.1 worlds without re-registering retired IDs. */
     @SubscribeEvent
-    public static void remapRetiredProcessors(MissingMappingsEvent event) {
+    public static void remapRetiredContent(MissingMappingsEvent event) {
+        for (var mapping : event.getMappings(ForgeRegistries.Keys.BLOCKS, HbmNtm.MOD_ID)) {
+            if ("block_copper".equals(mapping.getKey().getPath())) mapping.remap(Blocks.COPPER_BLOCK);
+        }
         for (var mapping : event.getMappings(ForgeRegistries.Keys.ITEMS, HbmNtm.MOD_ID)) {
             switch (mapping.getKey().getPath()) {
+                case "block_copper" -> mapping.remap(Items.COPPER_BLOCK);
+                case "ingot_electronium" -> mapping.remap(ModItems.legacyItem("electron_degenerate_matter").get());
                 case "circuit_chip_quantum" -> mapping.remap(ModItems.legacyItem("quantum_computing_unit").get());
                 case "circuit_chip_bismoid" -> mapping.remap(ModItems.legacyItem("high_performance_cpu").get());
             }
@@ -201,6 +206,9 @@ public final class CommonForgeEvents {
     private static final int CRATER_MELT_RADIUS = 64;
     private static final int CRATER_MELT_SAMPLES_PER_PLAYER = 32;
     private static final Map<ResourceKey<Level>, Set<Integer>> TRACKED_ITEM_ENTITIES = new HashMap<>();
+    // LivingTick runs before Entity.baseTick, which overwrites the vanilla fire flag.
+    // Apply visual-only temperature fire at level END without starting a second damage timer.
+    private static final Map<ResourceKey<Level>, Set<Integer>> TEMPERATURE_FIRE_VISUALS = new HashMap<>();
     private static boolean handlingConveyorWandLineBreak;
 
     @SubscribeEvent
@@ -908,6 +916,7 @@ public final class CommonForgeEvents {
             return;
         }
         LegacyRailCarEntity.updateMotion(level);
+        syncTemperatureFireVisuals(level);
         Set<Integer> tracked = TRACKED_ITEM_ENTITIES.get(level.dimension());
         if (tracked == null || tracked.isEmpty()) {
             return;
@@ -932,6 +941,20 @@ public final class CommonForgeEvents {
         if (tracked.isEmpty()) {
             TRACKED_ITEM_ENTITIES.remove(level.dimension());
         }
+    }
+
+    private static void syncTemperatureFireVisuals(ServerLevel level) {
+        Set<Integer> tracked = TEMPERATURE_FIRE_VISUALS.get(level.dimension());
+        if (tracked == null) return;
+        tracked.removeIf(id -> {
+            Entity entity = level.getEntity(id);
+            if (!(entity instanceof LivingEntity living) || living.isRemoved()) return true;
+            boolean temperatureFire = living.isAlive() && !living.fireImmune()
+                    && (HbmLivingProperties.getFire(living) > 0 || HbmLivingProperties.getPhosphorus(living) > 0);
+            living.setSharedFlagOnFire(temperatureFire || living.getRemainingFireTicks() > 0);
+            return !temperatureFire;
+        });
+        if (tracked.isEmpty()) TEMPERATURE_FIRE_VISUALS.remove(level.dimension());
     }
 
     private static void applyDroppedItemHazards(ItemEntity itemEntity) {
@@ -1006,12 +1029,8 @@ public final class CommonForgeEvents {
             }
             return;
         }
-        if (stack.is(ModItems.PELLET_ANTIMATTER.get())) {
-            itemEntity.discard();
-            if (WeaponConfig.droppedAntimatterCellsEnabled()) {
-                WeaponExplosionUtil.antimatter(level, itemEntity.getX(), itemEntity.getY(), itemEntity.getZ(),
-                        20.0F, itemEntity, 50.0F).explode();
-            }
+        if (HazardRegistry.requiresImmediateDropCheck(stack)) {
+            HazardExposureUtil.updateDroppedItem(itemEntity);
             return;
         }
         if (stack.is(ModItems.CELL_ANTI_SCHRABIDIUM.get())) {
@@ -1251,6 +1270,7 @@ public final class CommonForgeEvents {
                 RadarScanner.unloadLevel(serverLevel);
             }
             TRACKED_ITEM_ENTITIES.remove(level.dimension());
+            TEMPERATURE_FIRE_VISUALS.remove(level.dimension());
         }
     }
 
@@ -1629,6 +1649,10 @@ public final class CommonForgeEvents {
     }
 
     private static void handleTemperatureEffects(LivingEntity entity) {
+        if (HbmLivingProperties.getFire(entity) > 0 || HbmLivingProperties.getPhosphorus(entity) > 0) {
+            TEMPERATURE_FIRE_VISUALS.computeIfAbsent(entity.level().dimension(), key -> new HashSet<>())
+                    .add(entity.getId());
+        }
         if (entity.isDeadOrDying()) {
             return;
         }

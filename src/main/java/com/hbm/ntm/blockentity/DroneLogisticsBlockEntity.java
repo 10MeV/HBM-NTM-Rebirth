@@ -50,7 +50,7 @@ public class DroneLogisticsBlockEntity extends BlockEntity implements MenuProvid
      */
     private boolean batchingInventoryChange;
     private final ItemStackHandler items;
-    private final LazyOptional<IItemHandler> itemCapability;
+    private LazyOptional<IItemHandler> itemCapability;
     private final DroneFilter[] filters = new DroneFilter[9];
 
     public DroneLogisticsBlockEntity(BlockPos pos, BlockState state) { this(pos, state, kindFromState(state)); }
@@ -64,7 +64,10 @@ public class DroneLogisticsBlockEntity extends BlockEntity implements MenuProvid
                 }
             }
         };
-        this.itemCapability = LazyOptional.of(() -> switch (kind) {
+        this.itemCapability = createItemCapability();
+    }
+    private LazyOptional<IItemHandler> createItemCapability() {
+        return com.hbm.ntm.util.MachineItemCapability.create(() -> switch (kind) {
             case REQUESTER -> new RequesterExternalItemHandler(items);
             case PROVIDER -> new ProviderExternalItemHandler(items);
             case DOCK -> NoExternalItemHandler.INSTANCE;
@@ -219,6 +222,12 @@ public class DroneLogisticsBlockEntity extends BlockEntity implements MenuProvid
         return ClientboundBlockEntityDataPacket.create(this);
     }
     @Override public <T> @NotNull LazyOptional<T> getCapability(@NotNull Capability<T> cap, @Nullable net.minecraft.core.Direction side) { return cap==ForgeCapabilities.ITEM_HANDLER ? itemCapability.cast() : super.getCapability(cap, side); }
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        itemCapability = createItemCapability();
+    }
+
     @Override public void invalidateCaps() { super.invalidateCaps(); itemCapability.invalidate(); }
     private void setChangedAndSync() { setChanged(); if(level!=null) level.sendBlockUpdated(worldPosition,getBlockState(),getBlockState(),3); }
     private static Kind kindFromState(BlockState state) {

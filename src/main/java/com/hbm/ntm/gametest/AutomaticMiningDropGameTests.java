@@ -64,9 +64,17 @@ public final class AutomaticMiningDropGameTests {
         var seeds = new ItemStack(Items.OAK_SAPLING, 300);
         seeds.getOrCreateTag().putString("harvest", "retained");
         outputs.addDrops(List.of(seeds));
+        var legacy = saw.saveWithoutMetadata();
+        legacy.remove("ReplantPlaneCursor");
+        legacy.putInt("ReplantCursor", 12000);
+        saw.load(legacy);
+        var migrated = saw.saveWithoutMetadata();
+        helper.assertTrue(migrated.getInt("ReplantPlaneCursor") == 0
+                && migrated.getList("ReplantSaplings", 10).equals(legacy.getList("ReplantSaplings", 10)),
+                "A legacy volume cursor restarts the planting plane without losing reserved seeds");
         int planted = 0;
         try {
-            for (int tick = 0; tick < 180; tick++) {
+            for (int tick = 0; tick < 400; tick++) {
                 var before = saw.saveWithoutMetadata();
                 for (int slot = 0; slot < 24; slot++) helper.assertTrue(!bottom.getStackInSlot(slot).is(Items.OAK_SAPLING),
                         "Reserved saplings cannot be exported before the planting pass completes");
@@ -75,9 +83,14 @@ public final class AutomaticMiningDropGameTests {
                 helper.assertTrue(now - planted <= 8, "At most eight saplings are placed in one tick");
                 planted = now;
                 var after = saw.saveWithoutMetadata();
+                if (before.getInt("ReplantCooldown") > 1) {
+                    helper.assertTrue(after.getInt("ReplantPlaneCursor") == before.getInt("ReplantPlaneCursor")
+                            && after.getList("ReplantSaplings", 10).equals(before.getList("ReplantSaplings", 10)),
+                            "Waiting ticks leave the search cursor and reserved seeds unchanged");
+                }
                 if (after.getList("ReplantSaplings", 10).isEmpty()) break;
-                helper.assertTrue(after.getInt("ReplantCursor") - before.getInt("ReplantCursor") <= 128,
-                        "At most 128 candidate positions are inspected in one tick");
+                helper.assertTrue(after.getInt("ReplantPlaneCursor") - before.getInt("ReplantPlaneCursor") <= 128,
+                        "At most 128 candidate positions are inspected in one planting batch");
                 if (tick == 5) saw.load(after);
             }
             helper.assertTrue(planted == plantingPositions.size(), "Every plantable position in the working annulus is filled, planted="
@@ -104,13 +117,15 @@ public final class AutomaticMiningDropGameTests {
         var saw = replantSaw(helper, 1100);
         var level = helper.getLevel();
         var pos = saw.getBlockPos();
-        var sites = List.of(pos.east(3), pos.west(9), pos.south(5).above(3));
+        var sites = List.of(pos.east(3), pos.west(9), pos.south(5));
+        var elevated = pos.south(6).above(3);
+        var lower = pos.north(6).below(3);
         var blocked = pos.east(4);
         var wet = pos.west(4);
         var inner = pos.north(2);
         var outer = pos.south(10);
         var all = new ArrayList<>(sites);
-        all.addAll(List.of(blocked, wet, inner, outer));
+        all.addAll(List.of(blocked, wet, inner, outer, elevated, lower));
         for (var site : all) level.setBlock(site.below(), Blocks.DIRT.defaultBlockState(), Block.UPDATE_CLIENTS);
         level.setBlock(blocked, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
         level.setBlock(wet, Blocks.WATER.defaultBlockState(), Block.UPDATE_CLIENTS);
@@ -130,9 +145,12 @@ public final class AutomaticMiningDropGameTests {
                 tickReplantSaw(saw);
             }
             helper.assertTrue(sites.stream().allMatch(p -> level.getBlockState(p).is(Blocks.BIRCH_SAPLING)),
-                    "Real harvested species plant on ground and elevated terrain, including the radius boundary");
+                    "Real harvested species fill the machine's planting plane, including the radius boundary");
             helper.assertTrue(level.getBlockState(blocked).is(Blocks.STONE) && level.getBlockState(wet).is(Blocks.WATER)
                     && level.isEmptyBlock(inner) && level.isEmptyBlock(outer), "Planting respects obstacles, water and range");
+            helper.assertTrue(level.isEmptyBlock(elevated) && level.isEmptyBlock(lower)
+                    && level.getBlockState(elevated.below()).is(Blocks.DIRT) && level.getBlockState(lower.below()).is(Blocks.DIRT),
+                    "Suitable soil above and below the machine's planting plane remains unplanted");
             var cut = saw.getClass().getDeclaredMethod("tryCutBlock", net.minecraft.world.level.Level.class, BlockPos.class);
             cut.setAccessible(true);
             helper.assertTrue(!(boolean) cut.invoke(saw, level, sites.get(0)), "The blade cannot harvest young saplings again");
@@ -141,6 +159,38 @@ public final class AutomaticMiningDropGameTests {
                     && leftovers.stream().filter(s -> s.is(Items.CHERRY_SAPLING)).mapToInt(ItemStack::getCount).sum() == 2,
                     "Normal and captured neighbor drops conserve each species without substituting oak: actual="
                     + leftovers.stream().map(s -> s.save(new CompoundTag())).toList());
+            outputs.addDrops(List.of(new ItemStack(Items.CHERRY_SAPLING, 4)));
+            tickReplantSaw(saw);
+            var firstBatch = saw.saveWithoutMetadata();
+            helper.assertTrue(firstBatch.getInt("ReplantPlaneCursor") == 128 && firstBatch.getInt("ReplantCooldown") == 10,
+                    "A newly reserved queue starts immediately with one bounded planting batch");
+            for (int waiting = 1; waiting <= 9; waiting++) {
+                tickReplantSaw(saw);
+                var waitingState = saw.saveWithoutMetadata();
+                helper.assertTrue(waitingState.getInt("ReplantPlaneCursor") == firstBatch.getInt("ReplantPlaneCursor")
+                        && waitingState.getList("ReplantSaplings", 10).equals(firstBatch.getList("ReplantSaplings", 10))
+                        && waitingState.getInt("ReplantCooldown") == 10 - waiting,
+                        "The nine ticks between batches only count down without searching or planting");
+                if (waiting == 4) {
+                    saw.load(waitingState);
+                    helper.assertTrue(saw.saveWithoutMetadata().getInt("ReplantCooldown") == 6,
+                            "Reload preserves the remaining wait before the next planting batch");
+                }
+            }
+            tickReplantSaw(saw);
+            helper.assertTrue(saw.saveWithoutMetadata().getList("ReplantSaplings", 10).isEmpty()
+                    && level.isEmptyBlock(elevated) && level.isEmptyBlock(lower),
+                    "The next eligible tick completes the second batch and never scans other heights");
+            var completedPass = saw.getDrops();
+            helper.assertTrue(completedPass.stream().mapToInt(ItemStack::getCount).sum() == 4
+                    && completedPass.stream().allMatch(s -> s.is(Items.CHERRY_SAPLING)),
+                    "All four surplus cherry saplings become output when the planting plane is full");
+            var idle = saw.saveWithoutMetadata();
+            var replant = saw.getClass().getDeclaredMethod("replant", net.minecraft.world.level.Level.class);
+            replant.setAccessible(true);
+            replant.invoke(saw, level);
+            helper.assertTrue(saw.saveWithoutMetadata().equals(idle),
+                    "An empty planting queue leaves its persisted state unchanged without restarting a scan");
             outputs.addDrops(List.of(new ItemStack(Items.CHERRY_SAPLING, 4)));
             saw.load(saw.saveWithoutMetadata());
             level.removeBlock(pos, false);

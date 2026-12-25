@@ -31,7 +31,7 @@ public class Bat9000BlockEntity extends LegacyBigTankBlockEntity {
             FluidPort.of(-3, 0, -1, Direction.WEST));
 
     /** Full six-slot inventory for the menu and internal callers (Forge side == null). */
-    private final LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(this::getItems);
+    private LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(this::getItems);
 
     public Bat9000BlockEntity(BlockPos pos, BlockState state) {
         super(pos, state, ModBlockEntities.BAT9000.get(), new HbmFluidTank(HbmFluids.NONE, TANK_CAPACITY));
@@ -42,6 +42,12 @@ public class Bat9000BlockEntity extends LegacyBigTankBlockEntity {
         // TileEntityBarrel#isItemValidForSlot governs automation. The legacy
         // container's ordinary Slots bypass it through plainMachineSlot.
         return getTankContainerAutomationItemHandler().isItemValid(slot, stack);
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        internalItemHandler = LazyOptional.of(this::getItems);
     }
 
     @Override

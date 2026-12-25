@@ -18,7 +18,7 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
-public class OilburnerMenu extends AbstractContainerMenu {
+public class OilburnerMenu extends AbstractContainerMenu implements com.hbm.ntm.api.tile.LegacyUpgradeInfoMenu {
     private static final int MACHINE_SLOT_COUNT = OilburnerBlockEntity.SLOT_COUNT;
     private static final int PLAYER_INVENTORY_START = MACHINE_SLOT_COUNT;
     private static final int PLAYER_SLOT_END = PLAYER_INVENTORY_START + 36;
@@ -44,11 +44,17 @@ public class OilburnerMenu extends AbstractContainerMenu {
                 OilburnerBlockEntity.SLOT_FLUID_OUTPUT, 26, 53));
         addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(),
                 OilburnerBlockEntity.SLOT_IDENTIFIER, 44, 71));
+        addSlot(HbmInventoryMenuHelper.upgradeSlot(blockEntity.getItems(), OilburnerBlockEntity.SLOT_UPGRADE, 80, 73));
         HbmInventoryMenuHelper.addPlayerInventoryAndHotbar(this::addSlot, playerInventory, 8, 121, 179);
         addDataSlots();
     }
 
     public OilburnerBlockEntity getBlockEntity() {
+        return blockEntity;
+    }
+
+    @Override
+    public com.hbm.ntm.api.tile.LegacyUpgradeInfoProvider getUpgradeInfoProvider() {
         return blockEntity;
     }
 
@@ -89,8 +95,13 @@ public class OilburnerMenu extends AbstractContainerMenu {
     }
 
     public int heatBarHeight() {
-        return heatEnergy * 52 / OilburnerBlockEntity.MAX_HEAT;
+        return maxHeatEnergy <= 0 ? 0 : Math.min(52, heatEnergy * 52 / maxHeatEnergy);
     }
+
+    private int maxHeatEnergy = OilburnerBlockEntity.BASE_MAX_HEAT;
+    private int maxBurnRate = 10;
+    public int getMaxBurnRate() { return maxBurnRate; }
+    public int getMaxHeatEnergy() { return maxHeatEnergy; }
 
     @Override
     public boolean stillValid(Player player) {
@@ -104,6 +115,11 @@ public class OilburnerMenu extends AbstractContainerMenu {
                     MACHINE_SLOT_COUNT, PLAYER_INVENTORY_START, PLAYER_SLOT_END);
         }
         ItemStack stack = slots.get(index).getItem();
+        if (stack.getItem() instanceof com.hbm.ntm.item.ItemMachineUpgrade) {
+            return HbmInventoryMenuHelper.moveMachineStack(slots, this::moveItemStackTo, index,
+                    MACHINE_SLOT_COUNT, PLAYER_INVENTORY_START, PLAYER_SLOT_END,
+                    OilburnerBlockEntity.SLOT_UPGRADE, OilburnerBlockEntity.SLOT_UPGRADE + 1);
+        }
         if (stack.getItem() instanceof IFluidIdentifierItem) {
             return HbmInventoryMenuHelper.moveMachineStack(slots, this::moveItemStackTo, index,
                     MACHINE_SLOT_COUNT, PLAYER_INVENTORY_START, PLAYER_SLOT_END,
@@ -121,6 +137,8 @@ public class OilburnerMenu extends AbstractContainerMenu {
         HbmMenuDataSlots.addInt(this::addDataSlot, blockEntity::getLastBurned, value -> lastBurned = value);
         HbmMenuDataSlots.addInt(this::addDataSlot, blockEntity::getLastHeatProduced,
                 value -> lastHeatProduced = value);
+        HbmMenuDataSlots.addInt(this::addDataSlot, blockEntity::getMaxHeatEnergy, value -> maxHeatEnergy = value);
+        HbmMenuDataSlots.addInt(this::addDataSlot, blockEntity::getMaxBurnRate, value -> maxBurnRate = value);
         tank = HbmFluidGuiHelper.watchTank(this::addDataSlot, blockEntity.getTank());
     }
 

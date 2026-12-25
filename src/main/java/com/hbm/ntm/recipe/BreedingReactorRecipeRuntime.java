@@ -30,6 +30,9 @@ public final class BreedingReactorRecipeRuntime {
         recipe("meteorite_sword_etched", "meteorite_sword_bred", 1000);
     }
 
+    private static final RecipeSnapshot<List<BreedingReactorRecipe>> ORDERED_BREEDING_REACTOR = RecipeSnapshot.ordered(
+            () -> ModRecipes.BREEDING_REACTOR.type().get(), RECIPE_ORDER);
+
     private BreedingReactorRecipeRuntime() {
     }
 
@@ -44,11 +47,7 @@ public final class BreedingReactorRecipeRuntime {
         if (stack.isEmpty()) {
             return null;
         }
-        for (BreedingReactorRecipe recipe : level.getRecipeManager()
-                .getAllRecipesFor(ModRecipes.BREEDING_REACTOR.type().get())
-                .stream()
-                .sorted(RECIPE_ORDER)
-                .toList()) {
+        for (BreedingReactorRecipe recipe : ORDERED_BREEDING_REACTOR.get(level.getRecipeManager())) {
             if (recipe.matches(stack)) {
                 return recipe.asRuntimeRecipe();
             }
@@ -74,9 +73,7 @@ public final class BreedingReactorRecipeRuntime {
         if (level == null) {
             return displayRecipes();
         }
-        return level.getRecipeManager()
-                .getAllRecipesFor(ModRecipes.BREEDING_REACTOR.type().get()).stream()
-                .sorted(RECIPE_ORDER)
+        return ORDERED_BREEDING_REACTOR.get(level.getRecipeManager()).stream()
                 .flatMap(recipe -> recipe.input().displayStacks().stream()
                         .map(input -> new DisplayRecipe(input, recipe.asRuntimeRecipe())))
                 .toList();

@@ -52,7 +52,7 @@ import org.jetbrains.annotations.Nullable;
 
 public class MixerBlockEntity extends HbmEnergyAndFluidBlockEntity
         implements com.hbm.ntm.energy.HbmEnergyReceiver, MenuProvider, MachineFluidTransceiver, HbmLegacyButtonReceiver,
-        HbmFluidCopiable, ProductionMachineHost {
+        HbmFluidCopiable, ProductionMachineHost, com.hbm.ntm.api.tile.LegacyUpgradeInfoProvider {
     public static final int SLOT_BATTERY = 0;
     public static final int SLOT_SOLID_INPUT = 1;
     public static final int SLOT_FLUID_ID = 2;
@@ -98,10 +98,10 @@ public class MixerBlockEntity extends HbmEnergyAndFluidBlockEntity
             return isItemValid(slot, stack) ? super.insertItem(slot, stack, simulate) : stack;
         }
     };
-    private final LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> items);
-    private final LazyOptional<IItemHandler> externalItemHandler = LazyOptional.of(() -> new AccessibleItemHandler());
-    private final LazyOptional<IEnergyStorage> energyInput =
-            LazyOptional.of(() -> new ForgeEnergyAdapter(energy, true, false));
+    private LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> items);
+    private LazyOptional<IItemHandler> externalItemHandler = com.hbm.ntm.util.MachineItemCapability.create(AccessibleItemHandler::new);
+    private LazyOptional<IEnergyStorage> energyInput =
+            com.hbm.ntm.util.MachineCapabilityLease.create(live -> new ForgeEnergyAdapter(energy, true, false, live));
 
     private int progress;
     private int processTime;
@@ -578,6 +578,14 @@ public class MixerBlockEntity extends HbmEnergyAndFluidBlockEntity
     }
 
     @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        internalItemHandler = LazyOptional.of(() -> items);
+        externalItemHandler = com.hbm.ntm.util.MachineItemCapability.create(AccessibleItemHandler::new);
+        energyInput = com.hbm.ntm.util.MachineCapabilityLease.create(live -> new ForgeEnergyAdapter(energy, true, false, live));
+    }
+
+    @Override
     public void invalidateCaps() {
         super.invalidateCaps();
         internalItemHandler.invalidate();
@@ -628,5 +636,10 @@ public class MixerBlockEntity extends HbmEnergyAndFluidBlockEntity
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
             return isLoaded() && slot == 0 && isValidSolidInput(stack);
         }
+    }
+
+    @Override
+    public java.util.Map<UpgradeType, Integer> getValidUpgrades() {
+        return VALID_UPGRADES;
     }
 }

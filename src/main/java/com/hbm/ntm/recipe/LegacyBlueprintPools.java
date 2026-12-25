@@ -36,6 +36,19 @@ public final class LegacyBlueprintPools {
         return kind(pool) == Kind.MODE_528;
     }
 
+    /** A folder rolls pool names, not recipes: shared pools must have only one chance. */
+    public static List<String> matchingPools(RecipeManager recipes, String prefix) {
+        return recipes.getRecipes().stream()
+                .filter(GenericMachineRecipe.class::isInstance)
+                .map(GenericMachineRecipe.class::cast)
+                .sorted(Comparator.comparing(GenericMachineRecipe::getMachine)
+                        .thenComparing(GenericMachineRecipe.LEGACY_ORDER))
+                .flatMap(recipe -> recipe.getPools().stream())
+                .filter(pool -> !pool.isBlank() && pool.startsWith(prefix) && !is528(pool))
+                .distinct()
+                .toList();
+    }
+
     /** ItemBlueprints#getSubItems enumerated each non-secret recipe pool once. */
     public static List<String> creativePools(RecipeManager recipes) {
         return recipes.getRecipes().stream()

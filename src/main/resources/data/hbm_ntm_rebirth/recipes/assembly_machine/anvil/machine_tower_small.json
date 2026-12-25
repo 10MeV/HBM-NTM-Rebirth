@@ -1,0 +1,40 @@
+{
+  "type": "hbm_ntm_rebirth:assembly_machine",
+  "internal_name": "ass.anvil.machine_tower_small",
+  "duration": 200,
+  "power": 100,
+  "input_items": [
+    {
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:brick_concrete"
+      },
+      "count": 64
+    },
+    {
+      "ingredient": {
+        "tag": "forge:bars/iron"
+      },
+      "count": 64
+    },
+    {
+      "ingredient": {
+        "tag": "forge:bars/iron"
+      },
+      "count": 64
+    },
+    {
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:machine_condenser"
+      },
+      "count": 4
+    }
+  ],
+  "input_fluids": [],
+  "output_items": [
+    {
+      "item": "hbm_ntm_rebirth:machine_tower_small"
+    }
+  ],
+  "output_fluids": [],
+  "pools": []
+}

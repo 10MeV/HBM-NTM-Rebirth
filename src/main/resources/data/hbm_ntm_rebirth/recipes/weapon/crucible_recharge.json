@@ -1,0 +1,29 @@
+{
+  "type": "hbm_ntm_rebirth:crucible_recharge",
+  "category": "equipment",
+  "ingredients": [
+    [
+      {
+        "type": "hbm_ntm_rebirth:legacy_item_damage",
+        "item": "hbm_ntm_rebirth:crucible",
+        "damage": 1
+      },
+      {
+        "type": "hbm_ntm_rebirth:legacy_item_damage",
+        "item": "hbm_ntm_rebirth:crucible",
+        "damage": 2
+      },
+      {
+        "type": "hbm_ntm_rebirth:legacy_item_damage",
+        "item": "hbm_ntm_rebirth:crucible",
+        "damage": 3
+      }
+    ],
+    {
+      "item": "hbm_ntm_rebirth:electron_degenerate_matter"
+    }
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:crucible"
+  }
+}

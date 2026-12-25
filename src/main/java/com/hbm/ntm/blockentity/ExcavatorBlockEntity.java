@@ -147,8 +147,8 @@ public class ExcavatorBlockEntity extends HbmEnergyAndFluidBlockEntity
             return isItemValid(slot, stack) ? super.insertItem(slot, stack, simulate) : stack;
         }
     };
-    private final LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> items);
-    private final LazyOptional<IItemHandler> externalItemHandler = LazyOptional.of(ExcavatorExternalItemHandler::new);
+    private LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> items);
+    private LazyOptional<IItemHandler> externalItemHandler = com.hbm.ntm.util.MachineItemCapability.create(ExcavatorExternalItemHandler::new);
 
     private boolean enableDrill;
     private boolean enableCrusher;
@@ -954,11 +954,12 @@ public class ExcavatorBlockEntity extends HbmEnergyAndFluidBlockEntity
 
     @Override
     public boolean canProvideInfo(UpgradeType type, int level, boolean extendedInfo) {
-        return VALID_UPGRADES.containsKey(type) && level >= 1 && level <= VALID_UPGRADES.get(type);
+        return VALID_UPGRADES.containsKey(type) && level >= 0 && level <= VALID_UPGRADES.get(type);
     }
 
     @Override
     public void provideInfo(UpgradeType type, int level, List<Component> info, boolean extendedInfo) {
+        if (!canProvideInfo(type, level, extendedInfo)) return;
         info.add(Component.translatable("block.hbm_ntm_rebirth.machine_excavator"));
         if (type == UpgradeType.SPEED) {
             info.add(Component.translatable("tooltip.hbm_ntm_rebirth.upgrade.delay",
@@ -1002,6 +1003,13 @@ public class ExcavatorBlockEntity extends HbmEnergyAndFluidBlockEntity
             return side == null ? itemHandler.cast() : externalItemHandler.cast();
         }
         return super.getCapability(capability, side);
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        itemHandler = LazyOptional.of(() -> items);
+        externalItemHandler = com.hbm.ntm.util.MachineItemCapability.create(ExcavatorExternalItemHandler::new);
     }
 
     @Override

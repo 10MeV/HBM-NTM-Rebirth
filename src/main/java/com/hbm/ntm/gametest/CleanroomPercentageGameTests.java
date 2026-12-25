@@ -575,8 +575,7 @@ public final class CleanroomPercentageGameTests {
                         || item instanceof com.hbm.ntm.block.PneumaticStorageClutterBlock
                         || item instanceof com.hbm.ntm.block.PneumaticStorageMonoBlock
                         || item instanceof com.hbm.ntm.block.PneumaticStorageImporterBlock
-                        || item instanceof com.hbm.ntm.block.PneumaticStorageExporterBlock
-                        || item==ModBlocks.PISTON_INSERTER.get();
+                        || item instanceof com.hbm.ntm.block.PneumaticStorageExporterBlock;
                 if(logistics&&item!=ModBlocks.MACHINE_CONVEYOR_PRESS.get())for(var variant:item.getStateDefinition().getPossibleStates())
                     check(com.hbm.ntm.cleanroom.CleanroomInterior.allowedState(variant),"all logistics states allowed: "+variant);
             }

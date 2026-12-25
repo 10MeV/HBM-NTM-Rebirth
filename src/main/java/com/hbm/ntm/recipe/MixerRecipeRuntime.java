@@ -6,6 +6,10 @@ import java.util.List;
 import net.minecraft.world.level.Level;
 
 public final class MixerRecipeRuntime {
+    private static final RecipeSnapshot<List<MixerRecipe>> ORDERED_MIXER = RecipeSnapshot.ordered(
+            () -> ModRecipes.MIXER.type().get(), Comparator.comparingInt(MixerRecipe::sourceOrder)
+                    .thenComparing(recipe -> recipe.getId().toString()));
+
     private MixerRecipeRuntime() {
     }
 
@@ -13,10 +17,8 @@ public final class MixerRecipeRuntime {
         if (level == null || output == null) {
             return List.of();
         }
-        return level.getRecipeManager().getAllRecipesFor(ModRecipes.MIXER.type().get()).stream()
+        return ORDERED_MIXER.get(level.getRecipeManager()).stream()
                 .filter(recipe -> recipe.output().type() == output)
-                .sorted(Comparator.comparingInt(MixerRecipe::sourceOrder)
-                        .thenComparing(recipe -> recipe.getId().toString()))
                 .toList();
     }
 

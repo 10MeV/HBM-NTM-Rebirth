@@ -58,7 +58,6 @@ import com.hbm.ntm.item.DrillbitItem;
 import com.hbm.ntm.item.DroneLinkerItem;
 import com.hbm.ntm.item.DroneItem;
 import com.hbm.ntm.item.EffectPillItem;
-import com.hbm.ntm.item.ExpensiveModeItem;
 import com.hbm.ntm.item.EnvSuitArmorItem;
 import com.hbm.ntm.item.EuphemiumArmorItem;
 import com.hbm.ntm.item.FabulousHatArmorItem;
@@ -125,6 +124,9 @@ import com.hbm.ntm.item.LegacyCrayonItem;
 import com.hbm.ntm.item.LegacyCustomKitItem;
 import com.hbm.ntm.item.LegacyDuckSpawnItem;
 import com.hbm.ntm.item.LegacyGavelItem;
+import com.hbm.ntm.item.DiamondGavelItem;
+import com.hbm.ntm.item.BalefireMatchItem;
+import com.hbm.ntm.item.RodOfDiscordItem;
 import com.hbm.ntm.item.LegacyLoreItem;
 import com.hbm.ntm.item.LegacyMemeSpoonItem;
 import com.hbm.ntm.item.LegacyMusicDiscItem;
@@ -474,9 +476,9 @@ public final class ModItems {
     public static final RegistryObject<Item> GEAR_LARGE = part("gear_large");
     public static final RegistryObject<Item> GEAR_LARGE_STEEL = part("gear_large_steel");
     public static final RegistryObject<Item> SAWBLADE = part("sawblade");
-    public static final RegistryObject<Item> SHREDDER_BLADES_STEEL = shredderBlade("blades_steel", 400);
-    public static final RegistryObject<Item> SHREDDER_BLADES_TITANIUM = shredderBlade("blades_titanium", 500);
-    public static final RegistryObject<Item> SHREDDER_BLADES_DESH = shredderBlade("blades_desh", 0);
+    public static final RegistryObject<Item> SHREDDER_BLADES_STEEL = shredderBlade("blades_steel", 400, 1);
+    public static final RegistryObject<Item> SHREDDER_BLADES_TITANIUM = shredderBlade("blades_titanium", 500, 2);
+    public static final RegistryObject<Item> SHREDDER_BLADES_DESH = shredderBlade("blades_desh", 0, 3);
     public static final RegistryObject<Item> UPGRADE_TEMPLATE = part("upgrade_template");
     public static final RegistryObject<Item> UPGRADE_MUFFLER = registerLegacy("upgrade_muffler",
             () -> new MufflerItem(new Item.Properties()));
@@ -2041,6 +2043,12 @@ public final class ModItems {
     public static final RegistryObject<Item> LEAD_GAVEL = registerLegacy("lead_gavel",
             () -> new LegacyGavelItem(HbmToolTiers.STEEL, 6.0F, true, "item.hbm_ntm_rebirth.lead_gavel.desc",
                     toolProperties(HbmToolTiers.STEEL, false)));
+    public static final RegistryObject<Item> DIAMOND_GAVEL = registerLegacy("diamond_gavel",
+            () -> new DiamondGavelItem(new Item.Properties().durability(Tiers.DIAMOND.getUses())));
+    public static final RegistryObject<Item> BALEFIRE_AND_STEEL = registerLegacy("balefire_and_steel",
+            () -> new BalefireMatchItem(new Item.Properties().durability(256)));
+    public static final RegistryObject<Item> ROD_OF_DISCORD = registerLegacy("rod_of_discord",
+            () -> new RodOfDiscordItem(new Item.Properties().stacksTo(1)));
     public static final RegistryObject<Item> PIPE_LEAD = registerLegacy("pipe_lead",
             () -> new LegacyPipeLeadItem(new Item.Properties().stacksTo(1).durability(250)));
     public static final RegistryObject<Item> REER_GRAAR = registerLegacy("reer_graar",
@@ -2456,19 +2464,6 @@ public final class ModItems {
             new CrayonSpec("crayon_magenta", 12801229),
             new CrayonSpec("crayon_orange", 15435844),
             new CrayonSpec("crayon_white", 15790320)
-    );
-
-    public static final List<RegistryObject<Item>> EXPENSIVE_MODE_ITEMS = expensiveModeItems(
-            "item_expensive_steel_plating",
-            "item_expensive_heavy_frame",
-            "item_expensive_circuit",
-            "item_expensive_lead_plating",
-            "item_expensive_ferro_plating",
-            "item_expensive_computer",
-            "item_expensive_bronze_tubes",
-            "item_expensive_plastic",
-            "item_expensive_gold_dust",
-            "item_expensive_degenerate_matter"
     );
 
     public static final List<RegistryObject<Item>> ORE_BYPRODUCT_ITEMS = oreByproductItems(
@@ -2998,7 +2993,7 @@ public final class ModItems {
                     .build())));
 
     public static final List<RegistryObject<Item>> EXTRA_PARTS_TAB_ITEMS = Stream.concat(CHEMICAL_DYE_ITEMS.stream(),
-            Stream.concat(Stream.concat(Stream.concat(Stream.concat(CIRCUIT_ITEMS.stream(), EXPENSIVE_MODE_ITEMS.stream()), ORE_BYPRODUCT_ITEMS.stream()), simpleParts(
+            Stream.concat(Stream.concat(Stream.concat(CIRCUIT_ITEMS.stream(), ORE_BYPRODUCT_ITEMS.stream()), simpleParts(
             "ingot_pu_mix",
             "ingot_am241",
             "ingot_am242",
@@ -3019,7 +3014,7 @@ public final class ModItems {
             "ingot_starmetal",
             "ingot_dineutronium",
             "nugget_dineutronium",
-            "ingot_electronium",
+            "electron_degenerate_matter",
             "ingot_osmiridium",
             "ingot_graphite",
             "ingot_firebrick",
@@ -3873,6 +3868,7 @@ public final class ModItems {
             MEMESPOON,
             WOOD_GAVEL,
             LEAD_GAVEL,
+            DIAMOND_GAVEL,
             PIPE_LEAD,
             ULLAPOOL_CABER,
             CHAINSAW
@@ -4481,6 +4477,7 @@ public final class ModItems {
     ), WEAPON_MOD_CREATIVE_ITEMS.stream()).toList();
 
     public static final List<RegistryObject<Item>> CONSUMABLE_TAB_ITEMS = Stream.concat(Stream.of(
+            ROD_OF_DISCORD,
             RBMK_TOOL,
             REACTOR_SENSOR,
             OIL_DETECTOR,
@@ -4969,8 +4966,8 @@ public final class ModItems {
         return simpleItem(name);
     }
 
-    private static RegistryObject<Item> shredderBlade(String name, int durability) {
-        RegistryObject<Item> item = ITEMS.register(name, () -> new ShredderBladeItem(durability));
+    private static RegistryObject<Item> shredderBlade(String name, int durability, int speedMultiplier) {
+        RegistryObject<Item> item = ITEMS.register(name, () -> new ShredderBladeItem(durability, speedMultiplier));
         ITEMS_BY_LEGACY_NAME.put(name, item);
         return item;
     }
@@ -5068,10 +5065,6 @@ public final class ModItems {
 
     private static List<RegistryObject<Item>> stackSizeItems(int stackSize, String... names) {
         return Stream.of(names).map(name -> registerLegacy(name, () -> new Item(new Item.Properties().stacksTo(stackSize)))).toList();
-    }
-
-    private static List<RegistryObject<Item>> expensiveModeItems(String... names) {
-        return Stream.of(names).map(ModItems::expensiveModeItem).toList();
     }
 
     private static List<RegistryObject<Item>> oreByproductItems(OreByproductSpec... specs) {
@@ -5898,10 +5891,6 @@ public final class ModItems {
     private static RegistryObject<Item> himarsAmmo(LegacyArtilleryAmmoCatalog.HimarsRocket type) {
         return registerLegacy(type.legacyName(),
                 () -> new HimarsAmmoItem(new Item.Properties().stacksTo(1), type));
-    }
-
-    private static RegistryObject<Item> expensiveModeItem(String name) {
-        return registerLegacy(name, () -> new ExpensiveModeItem(new Item.Properties()));
     }
 
     private static RegistryObject<Item> oreByproductItem(String name, int tintColor) {

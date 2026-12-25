@@ -4,5 +4,6 @@
   "hbm_armor_wear": "coremods/armor_wear.js",
   "hbm_armor_swing": "coremods/armor_swing.js",
   "hbm_sealed_rooms": "coremods/sealed_rooms.js",
-  "hbm_jetpack_body_pose": "coremods/jetpack_body_pose.js"
+  "hbm_jetpack_body_pose": "coremods/jetpack_body_pose.js",
+  "hbm_jetpack_fall_distance": "coremods/jetpack_fall_distance.js"
 }

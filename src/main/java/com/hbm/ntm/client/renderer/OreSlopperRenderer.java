@@ -12,13 +12,11 @@ import com.hbm.ntm.item.BedrockOreItem;
 import com.hbm.ntm.item.BedrockOreItem.BedrockOreGrade;
 import com.hbm.ntm.item.BedrockOreItem.BedrockOreType;
 import com.mojang.blaze3d.vertex.PoseStack;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.util.Mth;
-import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
@@ -137,15 +135,8 @@ public class OreSlopperRenderer implements BlockEntityRenderer<OreSlopperBlockEn
         LegacyPoseRotations.rotateYDegrees(poseStack, 90.0F);
         LegacyPoseRotations.rotateXDegrees(poseStack, -90.0F);
         poseStack.scale(1.75F, 1.75F, 1.75F);
-        Minecraft.getInstance().getItemRenderer().renderStatic(
-                stack,
-                ItemDisplayContext.FIXED,
-                packedLight,
-                OverlayTexture.NO_OVERLAY,
-                poseStack,
-                buffer,
-                blockEntity.getLevel(),
-                0);
+        LegacyDecoItemRenderer.renderFramedItem(stack, blockEntity.getLevel(), poseStack, buffer,
+                packedLight, OverlayTexture.NO_OVERLAY);
         poseStack.popPose();
     }
 }

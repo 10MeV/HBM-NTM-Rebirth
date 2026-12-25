@@ -1,0 +1,32 @@
+{
+  "type": "hbm_ntm_rebirth:plasma_forge",
+  "duration": 600,
+  "ignitionTemp": 1000000,
+  "input_fluids": [],
+  "input_items": [
+    {
+      "count": 1,
+      "ingredient": {
+        "tag": "forge:ingots/steel"
+      },
+      "legacy_ore": "ingotSteel"
+    },
+    {
+      "count": 1,
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:egg_balefire_shard"
+      }
+    }
+  ],
+  "internal_name": "plsm.book.balefire_and_steel",
+  "output_fluids": [],
+  "output_items": [
+    {
+      "item": "hbm_ntm_rebirth:balefire_and_steel",
+      "nbt": "{Damage:0}"
+    }
+  ],
+  "pools": [],
+  "power": 10000000,
+  "source_order": 151
+}

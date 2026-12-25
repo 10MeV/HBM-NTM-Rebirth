@@ -18,9 +18,11 @@ import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.client.resources.model.BlockModelRotation;
 import net.minecraft.core.Direction;
+import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.client.model.data.ModelData;
 import org.jetbrains.annotations.NotNull;
@@ -58,6 +60,13 @@ public final class Mk2PileConnectedTextureBakedModel implements BakedModel {
     }
 
     @Override
+    public @NotNull ModelData getModelData(@NotNull BlockAndTintGetter level, @NotNull BlockPos pos,
+            @NotNull BlockState state, @NotNull ModelData data) {
+        return data.derive().with(Mk2PileConnectedTextureData.CONNECTION_MASK,
+                Mk2PileConnectedTextureData.connectionMask(level, pos)).build();
+    }
+
+    @Override
     @Deprecated
     public List<BakedQuad> getQuads(@Nullable BlockState state, @Nullable Direction side, RandomSource random) {
         return getQuads(state, side, random, ModelData.EMPTY, null);
@@ -78,7 +87,8 @@ public final class Mk2PileConnectedTextureBakedModel implements BakedModel {
         List<BakedQuad> quads = new ArrayList<>(24);
         for (Direction face : Direction.values()) {
             boolean horizontal = face.getAxis().isHorizontal();
-            TextureAtlasSprite full = horizontal ? side : top;
+            // BlockPile.recCore is primed with iconTop even on horizontal faces.
+            TextureAtlasSprite full = horizontal && role != Mk2PileStructureBlock.Role.CORE ? side : top;
             TextureAtlasSprite connected = horizontal ? sideTexture(role) : topTexture(role);
             int neighborhood = (int) (connections >>> (face.ordinal() * 8)) & 0xFF;
             addFace(quads, face, neighborhood, full, connected);

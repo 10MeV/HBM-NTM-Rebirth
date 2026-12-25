@@ -115,8 +115,8 @@ public class MachineBatterySocketBlockEntity extends HbmEnergyNetworkBlockEntity
         }
     };
     private final RORDispatcher ror;
-    private final LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> items);
-    private final LazyOptional<IItemHandler> sidedItemHandler = LazyOptional.of(() -> new SocketSidedItemHandler(items));
+    private LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> items);
+    private LazyOptional<IItemHandler> sidedItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new SocketSidedItemHandler(items));
     private final SocketEnergyStorage socketEnergy;
     private final long[] powerLog = new long[20];
     private long delta;
@@ -762,6 +762,13 @@ public class MachineBatterySocketBlockEntity extends HbmEnergyNetworkBlockEntity
         for (BlockPos offset : MachineBatterySocketBlock.socketOffsets(getFacing())) {
             level.updateNeighbourForOutputSignal(worldPosition.offset(offset), block);
         }
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        itemHandler = LazyOptional.of(() -> items);
+        sidedItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new SocketSidedItemHandler(items));
     }
 
     @Override

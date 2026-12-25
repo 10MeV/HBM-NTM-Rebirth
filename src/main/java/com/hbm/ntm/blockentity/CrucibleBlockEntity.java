@@ -98,9 +98,8 @@ public class CrucibleBlockEntity extends BlockEntity
         }
     };
     private final HbmLegacyLoadedTileState legacyLoadedTile = new HbmLegacyLoadedTileState();
-    private final LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> items);
-    private final LazyOptional<IItemHandler> externalItemHandler =
-            LazyOptional.of(() -> new CrucibleExternalItemHandler(items));
+    private LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> items);
+    private LazyOptional<IItemHandler> externalItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new CrucibleExternalItemHandler(items));
     private final List<MaterialStack> recipeStack = new ArrayList<>();
     private final List<MaterialStack> wasteStack = new ArrayList<>();
 
@@ -288,6 +287,13 @@ public class CrucibleBlockEntity extends BlockEntity
     @Override
     public MaterialStack flow(Level level, BlockPos pos, Direction side, MaterialStack stack) {
         return null;
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        itemHandler = LazyOptional.of(() -> items);
+        externalItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new CrucibleExternalItemHandler(items));
     }
 
     @Override

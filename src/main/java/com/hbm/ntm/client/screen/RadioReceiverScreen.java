@@ -56,12 +56,17 @@ public class RadioReceiverScreen extends AbstractContainerScreen<RadioReceiverMe
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        RadioTooltips.beginFrame(this);
         renderBackground(graphics);
         super.render(graphics, mouseX, mouseY, partialTick);
         if (hovering(mouseX, mouseY, 137, 17)) {
-            graphics.renderTooltip(font, Component.translatable("text.hbm_ntm_rebirth.ec92e1dc9bb3"), mouseX, mouseY);
+            RadioTooltips.show(graphics, font, mouseX, mouseY, Component.translatable("text.hbm_ntm_rebirth.ec92e1dc9bb3"));
         } else if (hovering(mouseX, mouseY, 173, 17)) {
-            graphics.renderTooltip(font, Component.translatable("text.hbm_ntm_rebirth.3d03a1dea561"), mouseX, mouseY);
+            RadioTooltips.show(graphics, font, mouseX, mouseY, RadioTooltips.text("receiver.power"),
+                    RadioTooltips.text(menu.getBlockEntity().isOn() ? "state.on" : "state.off"));
+        } else if (frequency.isMouseOver(mouseX, mouseY)) {
+            RadioTooltips.show(graphics, font, mouseX, mouseY, RadioTooltips.text("channel.receive", 10),
+                    Component.literal(frequency.getValue()), RadioTooltips.text("receiver.channel"), RadioTooltips.text("save.required"));
         }
     }
 

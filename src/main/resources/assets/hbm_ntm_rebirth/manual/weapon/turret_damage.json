@@ -1,0 +1,57 @@
+{
+  "name": "Turret Damage and Ammunition",
+  "icon": [
+    "hbm_ntm_rebirth:turret_chekhov",
+    1,
+    0
+  ],
+  "trigger": [
+    [
+      "hbm_ntm_rebirth:turret_sentry"
+    ],
+    [
+      "hbm_ntm_rebirth:turret_sentry_damaged"
+    ],
+    [
+      "hbm_ntm_rebirth:turret_friendly"
+    ],
+    [
+      "hbm_ntm_rebirth:turret_chekhov"
+    ],
+    [
+      "hbm_ntm_rebirth:turret_jeremy"
+    ],
+    [
+      "hbm_ntm_rebirth:turret_richard"
+    ],
+    [
+      "hbm_ntm_rebirth:turret_tauon"
+    ],
+    [
+      "hbm_ntm_rebirth:turret_howard"
+    ],
+    [
+      "hbm_ntm_rebirth:turret_howard_damaged"
+    ],
+    [
+      "hbm_ntm_rebirth:turret_maxwell"
+    ],
+    [
+      "hbm_ntm_rebirth:turret_fritz"
+    ],
+    [
+      "hbm_ntm_rebirth:turret_arty"
+    ],
+    [
+      "hbm_ntm_rebirth:turret_himars"
+    ]
+  ],
+  "title": {
+    "en_us": "Turrets: Damage and Ammunition",
+    "zh_cn": "炮塔：伤害与弹药"
+  },
+  "content": {
+    "zh_cn": "基础伤害单位为 HP，2 HP 等于一颗心。普通弹丸的伤害为基础伤害乘弹药倍率，护甲、命中部位与效果仍会影响实际伤害。<br><br>机枪：<br>哨兵炮塔“布朗”基础 9，每 10 tick 发射一颗；损坏的“埃德温”基础同为 9，但固定使用 FMJ，实际每颗 7.2，每 20 tick 真正射出一颗，另一侧仅有空发动作。<br>“友好先生”使用 5.56 mm，基础 8，每 5 tick 一发。<br>“契诃夫的枪”使用 .50 BMG，基础 40，每 2 tick 一发。二者均需先预热 20 个开火 tick。契诃夫的普通弹 40、FMJ 32、空尖弹 60、穿甲弹 50、贫铀弹 60；不支持高爆弹。<br><br>重炮与火箭：<br>“杰里米”基础 160，每 40 tick 一发。获取新目标时，优先选择有效范围内当前剩余生命值最高的单位；生命值相同选护甲值最高者，两项都相同则等概率随机。有效锁定保持至目标失效，不随血量变化反复切换。普通炮弹 160、高爆炮弹 240、穿甲弹 320、贫铀弹 400、W9 核炮弹发射伤害参数 400。爆炸弹按距离衰减，穿甲弹与贫铀弹可穿透实体；W9 使用本炮塔发射参数，不套用其他核炮弹的独立伤害值。<br>“理查德”基础 120，每 10 tick 一发，17 发后有 100 tick 装填。HE 120、HEAT 爆炸参数 60 且额外直击 180，爆破/燃烧/白磷弹各 90，持续效果另计。<br><br>能量与近防：<br>“陶恩”每次命中随机 50～70，每 5 tick 攻击一次；需要陶子弹药，使用直接电击伤害，仍受无敌帧影响。<br>“霍华德”每 2 tick 作一次命中判定，成功时随机造成 20～30，默认命中率 50%；双炮视觉不代表两次伤害。每件弹药装入 200 次判定。损坏的“玛士撒拉”每 4 tick 判定，成功伤害 10～15，默认命中率 25%，其射击不扣减装填计数。两者忽略无敌帧。命中率可由服务器配置调整。<br>“麦克斯韦”每 tick 造成 1 + 0.25×速度等级 + 2.5×超载等级的微波伤害，忽略无敌帧。升级共用 9 个槽位，各类型最高 27 级；不能同时装满所有类型。只装 27 级超载时为 68.5/tick。节电、效果与燃烧升级继续按原规则生效。<br><br>按原公式运行的炮塔：<br>“弗里茨”每 tick 喷出一颗火焰，耗 2 mB 液体燃料；每颗伤害为 min(燃料热值÷500000, 20)。默认柴油 1.1、煤油 5.12，野火燃料封顶 20；持续火焰另计。<br>“格雷格”和“亨利”的伤害由所装炮弹或火箭决定，爆炸、核爆、集束、毒气、白磷和货运效果分别结算。格雷格普通炮弹无遮挡近爆心理论上限 481，高爆 721，特制 1201；亨利普通火箭 961，六联温压 3201，单发大型火箭 4001，大型温压 9601。它们不是所有距离处的实际掉血。迷你核弹独立核爆上限 250，核炮弹上限 2500；距离、防护和核爆后端作用次数另计。<br><br>炮塔必须满足开启、能源、目标与瞄准条件；弹药不足会阻止对应武器开火，损坏型的供能和弹药规则依其自身机制。伤害调整不改变射程、射速、装填或目标识别。",
+    "en_us": "Damage is measured in HP; 2 HP equals one heart. Ordinary projectile damage equals the turret base times the ammunition multiplier. Armor, hit location and ammunition effects still affect actual damage.<br><br>Machine guns:<br>Sentry: base 9, one round every 10 ticks. Damaged Sentry: base 9 with fixed FMJ, giving 7.2 per actual projectile every 20 ticks; the other barrel only performs an empty firing action.<br>Friendly: 5.56 mm, base 8, one round every 5 ticks.<br>Chekhov: .50 BMG, base 40, one round every 2 ticks. Both need 20 firing ticks of spin-up. Chekhov ammunition: SP 40, FMJ 32, JHP 60, AP 50 and DU 60. HE is not supported.<br><br>Cannon and rockets:<br>Jeremy: base 160, one shell every 40 ticks. When acquiring a new target, choose the eligible unit with the highest current health, then the highest armor value if health is tied. If both are tied, choose at random with equal probability. Keep a valid lock until the target becomes invalid rather than switching as health changes. Standard 160, explosive 240, AP 320, DU 400 and W9 launch damage 400. Explosive damage falls with distance; AP and DU can penetrate entities. W9 uses this turret launch parameter rather than an independent artillery nuke damage value.<br>Richard: base 120, one rocket every 10 ticks, with a 100-tick reload after 17 shots. HE 120; HEAT explosion parameter 60 plus an additional direct hit of 180; demolition, incendiary and phosphorus each use 90, with lingering effects counted separately.<br><br>Energy and CIWS:<br>Tauon: random 50 to 70 per attack, every 5 ticks. Consumes tau ammunition and applies direct electrical damage subject to invulnerability frames.<br>Howard: one hit roll every 2 ticks, random 20 to 30 damage on success, default 50% hit rate. The two visible barrels do not cause two damage calls. One ammunition item loads 200 attempts. Damaged Howard: every 4 ticks, 10 to 15 on success, default 25% hit rate, without decrementing its loaded counter. Both ignore invulnerability frames. Server settings can change hit probability.<br>Maxwell: 1 + 0.25 times speed level + 2.5 times overdrive level HP each tick, ignoring invulnerability frames. All upgrade types share nine slots, each type capped at level 27. With only overdrive level 27, damage is 68.5 per tick. Power, range and afterburn upgrades keep their existing behavior.<br><br>Fuel and artillery formulas:<br>Fritz fires one flame per tick, spending 2 mB of liquid fuel. Damage per projectile is min(fuel heat per bucket / 500000, 20): default diesel 1.1, kerosene 5.12 and balefire capped at 20. Lingering fire is separate.<br>Arty and HIMARS use their shell or rocket effects, including explosions, nuclear blasts, clusters, gas, phosphorus and cargo. Unobstructed theoretical near-center limits: Arty standard 481, HE 721, classic 1201; HIMARS standard 961, six-rocket thermobaric 3201, single large rocket 4001, large thermobaric 9601. These are not guaranteed damage at every distance. Independent mini-nuke blast limit is 250 and full nuclear shell limit is 2500; distance, protection and backend repetition matter.<br><br>Turrets must meet activation, power, targeting and alignment conditions. Insufficient ammunition blocks the corresponding weapon, while damaged variants retain their own power and ammunition rules. This balance does not change range, cadence, reload or target classification."
+  }
+}

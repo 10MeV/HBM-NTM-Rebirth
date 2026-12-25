@@ -3,7 +3,6 @@ package com.hbm.ntm.blockentity;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.registry.ModBlocks;
 import com.hbm.ntm.menu.BasicMachineMenu;
-import com.hbm.ntm.recipe.ModRecipes;
 import com.hbm.ntm.recipe.PressRecipe;
 import com.hbm.ntm.network.HbmLegacyLoadedTile;
 import com.hbm.ntm.network.HbmLegacyLoadedTileState;
@@ -19,7 +18,6 @@ import net.minecraft.network.Connection;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -42,7 +40,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import com.hbm.ntm.item.ItemPressStamp;
 
-import java.util.Comparator;
 import java.util.List;
 
 public class BasicMachineBlockEntity extends BlockEntity implements MenuProvider, HbmLegacyLoadedTile {
@@ -95,8 +92,8 @@ public class BasicMachineBlockEntity extends BlockEntity implements MenuProvider
             return super.insertItem(slot, stack, simulate);
         }
     };
-    private final LazyOptional<IItemHandler> internalItems = LazyOptional.of(() -> items);
-    private final LazyOptional<IItemHandler> automationItems = LazyOptional.of(() -> new AccessibleItemHandler());
+    private LazyOptional<IItemHandler> internalItems = LazyOptional.of(() -> items);
+    private LazyOptional<IItemHandler> automationItems = com.hbm.ntm.util.MachineItemCapability.create(() -> new AccessibleItemHandler());
 
     private int burnTime;
     private int speed;
@@ -405,6 +402,13 @@ public class BasicMachineBlockEntity extends BlockEntity implements MenuProvider
     }
 
     @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        internalItems = LazyOptional.of(() -> items);
+        automationItems = com.hbm.ntm.util.MachineItemCapability.create(() -> new AccessibleItemHandler());
+    }
+
+    @Override
     public void invalidateCaps() {
         super.invalidateCaps();
         internalItems.invalidate();
@@ -431,14 +435,8 @@ public class BasicMachineBlockEntity extends BlockEntity implements MenuProvider
     }
 
     private PressRecipe findMatchingPressRecipe(Level level) {
-        SimpleContainer container = new SimpleContainer(items.getStackInSlot(SLOT_INPUT), items.getStackInSlot(SLOT_STAMP));
-        return level.getRecipeManager().getAllRecipesFor(ModRecipes.PRESS.type().get()).stream()
-                .sorted(Comparator.comparingInt(PressRecipe::sourceOrder)
-                        .thenComparing(recipe -> recipe.getId().toString()))
-                .filter(recipe -> recipe.matches(container, level))
-                .filter(this::canFitOutput)
-                .findFirst()
-                .orElse(null);
+        return PressRecipe.find(level, items.getStackInSlot(SLOT_INPUT), items.getStackInSlot(SLOT_STAMP),
+                this::canFitOutput);
     }
 
     private boolean isPressActiveForSync(boolean canProcess) {

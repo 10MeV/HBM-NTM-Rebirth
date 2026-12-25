@@ -1,0 +1,44 @@
+{
+  "type": "hbm_ntm_rebirth:precass",
+  "duration": 3600,
+  "input_fluids": [],
+  "input_items": [
+    {
+      "count": 24,
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:plate_armor_ajr"
+      }
+    },
+    {
+      "count": 8,
+      "ingredient": {
+        "tag": "forge:cast_plates/saturnite"
+      },
+      "legacy_ore": "plateCastSaturnite"
+    },
+    {
+      "count": 8,
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:motor_desh"
+      }
+    },
+    {
+      "count": 16,
+      "ingredient": {
+        "tag": "forge:plates/kevlar"
+      }
+    }
+  ],
+  "internal_name": "precass.rpalegs",
+  "output_fluids": [],
+  "output_items": [
+    {
+      "item": "hbm_ntm_rebirth:rpa_legs"
+    }
+  ],
+  "pools": [
+    "discover..rpa"
+  ],
+  "power": 25000,
+  "source_order": 9
+}

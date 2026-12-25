@@ -120,7 +120,7 @@ public class TurretHowardDamagedBlockEntity extends DamagedTurretBlockEntityBase
         Entity target = getTarget();
         if (target != null && level.random.nextInt(100) + 1 <= WeaponConfig.ciwsHitrate() * 0.5D) {
             EntityDamageUtil.attackEntityFromIgnoreIFrame(target, ModDamageSources.shrapnel(level),
-                    2.0F + level.random.nextInt(2));
+                    com.hbm.ntm.bullet.SednaDamageScaling.turretBaseDamage("turret_howard_damaged") + level.random.nextInt(6));
         }
         spawnMuzzleLargeExplodeAt(getMuzzlePos().add(rotateLegacyLocal(new Vec3(0.0D, 0.25D, 0.0D))), 1.5F, 1);
     }

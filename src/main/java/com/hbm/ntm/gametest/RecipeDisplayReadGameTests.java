@@ -19,7 +19,7 @@ public final class RecipeDisplayReadGameTests {
     public static void displayTooltipsCannotMutateWorkbenchRecipeStacks(GameTestHelper helper) {
         var access = helper.getLevel().registryAccess();
         for (String path : List.of("armor/fau_plate", "watz/watz_pellet_mep", "parts/pellet_rtg",
-                "tools/pipette", "parts/ams_lens", "satellite/sat_designator", "tools/turret_chip",
+                "tools/pipette", "armor/ncrpa_plate", "satellite/sat_designator", "tools/turret_chip",
                 "armor/dieselsuit_plate", "armor_modules/neutrino_lens", "tools/elec_pickaxe")) {
             var recipe = helper.getLevel().getRecipeManager().byKey(new ResourceLocation(HbmNtm.MOD_ID, path)).orElseThrow();
             var expected = recipe.getResultItem(access).copy();

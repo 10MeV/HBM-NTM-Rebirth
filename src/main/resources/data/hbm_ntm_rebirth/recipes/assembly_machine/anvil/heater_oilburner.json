@@ -1,0 +1,43 @@
+{
+  "type": "hbm_ntm_rebirth:assembly_machine",
+  "internal_name": "ass.anvil.heater_oilburner",
+  "duration": 200,
+  "power": 100,
+  "input_items": [
+    {
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:tank_steel"
+      },
+      "count": 4
+    },
+    {
+      "ingredient": {
+        "tag": "forge:pipes/steel"
+      },
+      "count": 3,
+      "legacy_ore": "pipeSteel"
+    },
+    {
+      "ingredient": {
+        "tag": "forge:ingots/titanium"
+      },
+      "count": 12,
+      "legacy_ore": "ingotTitanium"
+    },
+    {
+      "ingredient": {
+        "tag": "forge:ingots/copper"
+      },
+      "count": 8,
+      "legacy_ore": "ingotCopper"
+    }
+  ],
+  "input_fluids": [],
+  "output_items": [
+    {
+      "item": "hbm_ntm_rebirth:heater_oilburner"
+    }
+  ],
+  "output_fluids": [],
+  "pools": []
+}

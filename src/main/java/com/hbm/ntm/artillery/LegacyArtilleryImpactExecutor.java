@@ -27,16 +27,17 @@ import com.hbm.ntm.explosion.vnt.standard.PlayerProcessorStandard;
 import com.hbm.ntm.fluid.FluidType;
 import com.hbm.ntm.fluid.HbmFluids;
 import com.hbm.ntm.particle.ParticleUtil;
-import com.hbm.ntm.player.HbmLivingProperties;
 import com.hbm.ntm.pollution.PollutionManager;
 import com.hbm.ntm.pollution.PollutionType;
 import com.hbm.ntm.registry.ModBlocks;
+import com.hbm.ntm.registry.ModEffects;
 import com.hbm.ntm.sound.LegacySoundPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
@@ -191,7 +192,13 @@ public final class LegacyArtilleryImpactExecutor {
         for (Entity entity : level.getEntities(source, bounds, Entity::isAlive)) {
             entity.setSecondsOnFire(effect.entityFireSeconds());
             if (entity instanceof LivingEntity living) {
-                HbmLivingProperties.ensurePhosphorus(living, effect.phosphorusTicks());
+                // ItemAmmoArty and ItemAmmoHIMARS apply the non-curable phosphorus potion,
+                // whose tick keeps vanilla fire lit. The separate temperature counter is a
+                // different weapon mechanic (5 HP/40 ticks), not this artillery effect.
+                MobEffectInstance phosphorus = new MobEffectInstance(ModEffects.PHOSPHORUS.get(),
+                        effect.phosphorusTicks(), 0, true, true);
+                phosphorus.setCurativeItems(new java.util.ArrayList<>());
+                living.addEffect(phosphorus);
             }
         }
 

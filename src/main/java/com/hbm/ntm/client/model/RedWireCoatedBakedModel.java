@@ -19,9 +19,12 @@ import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.client.resources.model.BlockModelRotation;
 import net.minecraft.core.Direction;
+import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.level.BlockAndTintGetter;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.client.ChunkRenderTypeSet;
 import net.minecraftforge.client.model.data.ModelData;
@@ -57,6 +60,20 @@ public class RedWireCoatedBakedModel implements BakedModel {
         this.transforms = transforms;
         this.dataProperty = dataProperty;
         this.modelId = modelId;
+    }
+
+    @Override
+    public @NotNull ModelData getModelData(@NotNull BlockAndTintGetter level, @NotNull BlockPos pos,
+            @NotNull BlockState state, @NotNull ModelData data) {
+        // CTContext reads the same world snapshot that is being tessellated. A BE
+        // ModelData cache can predate a later neighbour placement or removal.
+        RedWireCoatedCt.Data connections = RedWireCoatedCt.compute(level, pos, state);
+        int visible = 0;
+        for (Direction face : Direction.values()) {
+            if (Block.shouldRenderFace(state, level, pos, face, pos.relative(face))) visible |= 1 << face.ordinal();
+        }
+        return data.derive().with(dataProperty, new RedWireCoatedCt.Data(visible, connections.down(),
+                connections.up(), connections.north(), connections.south(), connections.west(), connections.east())).build();
     }
 
     @Override

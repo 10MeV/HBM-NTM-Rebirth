@@ -53,11 +53,18 @@ public class RTTYPagerScreen extends Screen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        RadioTooltips.beginFrame(this);
         renderBackground(graphics);
         graphics.blit(TEXTURE, leftPos, topPos, 0, 0, IMAGE_WIDTH, IMAGE_HEIGHT);
         super.render(graphics, mouseX, mouseY, partialTick);
         LegacyGuiElements.drawCenteredLabel(graphics, font, title, leftPos + IMAGE_WIDTH / 2, topPos + 6,
                 IMAGE_WIDTH - 12, 0x404040);
+        if (channelField.isMouseOver(mouseX, mouseY)) {
+            RadioTooltips.show(graphics, font, mouseX, mouseY, RadioTooltips.text("channel.receive", 10),
+                    Component.literal(channelField.getValue()), RadioTooltips.text("save.required"));
+        } else if (LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, SAVE_X, SAVE_Y, SAVE_SIZE, SAVE_SIZE)) {
+            RadioTooltips.show(graphics, font, mouseX, mouseY, RadioTooltips.text("pager.save"));
+        }
     }
 
     @Override

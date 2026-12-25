@@ -75,7 +75,7 @@ import java.util.List;
 public class AssemblyMachineBlockEntity extends BlockEntity implements MenuProvider, HbmEnergyReceiver,
         HbmEnergyPortInspectable,
         MachineFluidTransceiver, ProductionMachineHost, LegacyProxyInventory, LegacyLookOverlayProvider,
-        RORValueProvider, RORInteractive {
+        RORValueProvider, RORInteractive, com.hbm.ntm.api.tile.LegacyUpgradeInfoProvider {
     private static final String TAG_INVENTORY = "Inventory";
     private static final String TAG_DID_PROCESS = "DidProcess";
     private static final String TAG_ENERGY = "Energy";
@@ -152,10 +152,10 @@ public class AssemblyMachineBlockEntity extends BlockEntity implements MenuProvi
     private final List<HbmFluidTank> allTankList = List.of(inputTank, outputTank);
     private final HbmFluidPortSubscriptionTracker fluidPortSubscriptions = new HbmFluidPortSubscriptionTracker();
     /** Full inventory capability for menu/internal callers (side == null only). */
-    private final LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> items);
+    private LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> items);
     /** Legacy ISidedInventory input/output mapping for external automation. */
-    private final LazyOptional<IItemHandler> externalItemHandler = LazyOptional.of(AssemblyAccessibleItemHandler::new);
-    private final LazyOptional<IEnergyStorage> energyHandler = LazyOptional.of(() -> new ForgeEnergyAdapter(energy, true, false));
+    private LazyOptional<IItemHandler> externalItemHandler = com.hbm.ntm.util.MachineItemCapability.create(AssemblyAccessibleItemHandler::new);
+    private LazyOptional<IEnergyStorage> energyHandler = com.hbm.ntm.util.MachineCapabilityLease.create(live -> new ForgeEnergyAdapter(energy, true, false, live));
     private final MachineFluidCapability fluidHandler = MachineFluidCapability.recipe(
             inputTankList, outputTankList, this::onFluidContentsChanged, this::isLoaded);
     private final AssemblerArm[] arms = new AssemblerArm[] { new AssemblerArm(1L), new AssemblerArm(2L) };
@@ -626,6 +626,9 @@ public class AssemblyMachineBlockEntity extends BlockEntity implements MenuProvi
     @Override
     public void reviveCaps() {
         super.reviveCaps();
+        internalItemHandler = LazyOptional.of(() -> items);
+        externalItemHandler = com.hbm.ntm.util.MachineItemCapability.create(AssemblyAccessibleItemHandler::new);
+        energyHandler = com.hbm.ntm.util.MachineCapabilityLease.create(live -> new ForgeEnergyAdapter(energy, true, false, live));
         fluidHandler.revive();
     }
 
@@ -981,5 +984,10 @@ public class AssemblyMachineBlockEntity extends BlockEntity implements MenuProvi
             EXTEND_STRIKER,
             RETRACT_STRIKER
         }
+    }
+
+    @Override
+    public java.util.Map<UpgradeType, Integer> getValidUpgrades() {
+        return VALID_UPGRADES;
     }
 }

@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "G": {
+      "tag": "forge:bottles/glass"
+    },
+    "F": {
+      "tag": "forge:feathers"
+    },
+    "E": {
+      "tag": "forge:ender_pearls"
+    },
+    "S": {
+      "tag": "forge:ingots/starmetal"
+    },
+    "P": {
+      "item": "minecraft:phantom_membrane"
+    }
+  },
+  "pattern": [
+    "FEF",
+    "SGS",
+    "FPF"
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:bottled_cloud"
+  },
+  "show_notification": true
+}

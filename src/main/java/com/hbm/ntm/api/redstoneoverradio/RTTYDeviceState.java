@@ -9,6 +9,7 @@ import com.hbm.ntm.util.BufferUtil;
 public class RTTYDeviceState {
     public static final String SELF_DESTRUCT_SIGNAL = "selfdestruct";
     public static final int MAX_CHANNEL_LENGTH = 15;
+    public static final int MAX_MAPPING_LENGTH = 32;
 
     private static final String TAG_POLLING = "p";
     private static final String TAG_CUSTOM_MAP = "m";
@@ -78,7 +79,7 @@ public class RTTYDeviceState {
 
     public void setMapping(int index, String value) {
         if (index >= 0 && index < mapping.length) {
-            mapping[index] = clean(value);
+            mapping[index] = cleanMapping(value);
         }
     }
 
@@ -110,7 +111,7 @@ public class RTTYDeviceState {
 
     public RedstoneReceiveResult receiveRedstoneSignal(RTTYSystem.RTTYChannel rttyChannel, long gameTime) {
         if (!RTTYSignalMapper.shouldReceive(rttyChannel, lastUpdate, polling)) {
-            return RedstoneReceiveResult.none();
+            return polling ? new RedstoneReceiveResult(true, false, 0, "") : RedstoneReceiveResult.none();
         }
 
         String signal = rttyChannel.signalString();
@@ -184,7 +185,7 @@ public class RTTYDeviceState {
         for (int i = 0; i < mapping.length; i++) {
             String key = TAG_MAPPING_PREFIX + i;
             if (tag.contains(key, Tag.TAG_STRING)) {
-                String value = clean(tag.getString(key));
+                String value = cleanMapping(tag.getString(key));
                 changed |= !mapping[i].equals(value);
                 mapping[i] = value;
             }
@@ -208,7 +209,7 @@ public class RTTYDeviceState {
         customMap = buffer.readBoolean();
         channel = clean(BufferUtil.readString(buffer));
         for (int index = 0; index < mapping.length; index++) {
-            mapping[index] = clean(BufferUtil.readString(buffer));
+            mapping[index] = cleanMapping(BufferUtil.readString(buffer));
         }
     }
 
@@ -226,8 +227,12 @@ public class RTTYDeviceState {
 
     protected void loadMapping(CompoundTag tag) {
         for (int i = 0; i < mapping.length; i++) {
-            mapping[i] = clean(tag.getString(TAG_MAPPING_PREFIX + i));
+            mapping[i] = cleanMapping(tag.getString(TAG_MAPPING_PREFIX + i));
         }
+    }
+
+    private static String cleanMapping(String value) {
+        return value == null ? "" : value.substring(0, Math.min(value.length(), MAX_MAPPING_LENGTH));
     }
 
     protected static String clean(String value) {

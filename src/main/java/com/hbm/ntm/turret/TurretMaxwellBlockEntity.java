@@ -9,7 +9,6 @@ import com.hbm.ntm.recipe.LegacyMachineUpgradeManager;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.registry.ModItems;
 import com.hbm.ntm.sound.LegacySoundPlayer;
-import com.hbm.ntm.util.HbmMathUtil;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -184,7 +183,8 @@ public class TurretMaxwellBlockEntity extends TurretBlockEntityBase implements L
         if (target == null) {
             return;
         }
-        float damage = (overdriveLevel * 10.0F + speedLevel + 1.0F) * 0.25F;
+        float damage = com.hbm.ntm.bullet.SednaDamageScaling.turretBaseDamage("turret_maxwell")
+                + speedLevel * 0.25F + overdriveLevel * 2.5F;
         EntityDamageUtil.attackEntityFromIgnoreIFrame(target, ModDamageSources.source(level, ModDamageSources.MICROWAVE), damage);
         if (afterburnLevel > 0) {
             target.setSecondsOnFire(afterburnLevel * 3);
@@ -235,12 +235,16 @@ public class TurretMaxwellBlockEntity extends TurretBlockEntityBase implements L
 
     @Override
     public void provideInfo(UpgradeType type, int level, List<Component> info, boolean extendedInfo) {
+        if (!canProvideInfo(type, level, extendedInfo)) {
+            return;
+        }
         info.add(Component.literal(">>> ")
                 .append(Component.translatable("block.hbm_ntm_rebirth.turret_maxwell"))
                 .append(" <<<")
                 .withStyle(ChatFormatting.YELLOW));
         switch (type) {
-            case SPEED -> info.add(Component.translatable("text.hbm_ntm_rebirth.566229115064", (level * 25))
+            case SPEED -> info.add(Component.translatableWithFallback("upgrade.damage", "Damage %s",
+                            "+" + (level * 0.25F) + "/t")
                     .withStyle(ChatFormatting.GREEN));
             case POWER -> info.add(Component.translatableWithFallback(KEY_CONSUMPTION, "Consumption %s",
                     "-" + (level * 3) + "%").withStyle(ChatFormatting.GREEN));
@@ -248,8 +252,11 @@ public class TurretMaxwellBlockEntity extends TurretBlockEntityBase implements L
                     "+" + (level * 3) + "m").withStyle(ChatFormatting.GREEN));
             case AFTERBURN -> info.add(Component.translatable("text.hbm_ntm_rebirth.7e6c5f17ea34", level * 3)
                     .withStyle(ChatFormatting.GREEN));
-            case OVERDRIVE -> info.add(Component.translatable("text.hbm_ntm_rebirth.f91711645937")
-                    .withStyle(HbmMathUtil.getBlink() ? ChatFormatting.RED : ChatFormatting.DARK_GRAY));
+            case OVERDRIVE -> info.add(Component.translatableWithFallback("upgrade.damage", "Damage %s",
+                            "+" + (level * 2.5F) + "/t").withStyle(ChatFormatting.GREEN));
+            case SCREM -> info.add(Component.translatable("subtitles.hbm_ntm_rebirth.block.screm"));
+            default -> {
+            }
         }
     }
 
@@ -265,6 +272,7 @@ public class TurretMaxwellBlockEntity extends TurretBlockEntityBase implements L
         upgrades.put(UpgradeType.EFFECT, 27);
         upgrades.put(UpgradeType.AFTERBURN, 27);
         upgrades.put(UpgradeType.OVERDRIVE, 27);
+        upgrades.put(UpgradeType.SCREM, 1);
         return Map.copyOf(upgrades);
     }
 }

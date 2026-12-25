@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "P",
+    "P",
+    "S"
+  ],
+  "key": {
+    "P": {
+      "tag": "forge:welded_plates/copper"
+    },
+    "S": {
+      "tag": "forge:ingots/any_rubber"
+    }
+  },
+  "result": {
+    "count": 2,
+    "item": "hbm_ntm_rebirth:pipe_anchor_pneumatic"
+  },
+  "show_notification": true
+}

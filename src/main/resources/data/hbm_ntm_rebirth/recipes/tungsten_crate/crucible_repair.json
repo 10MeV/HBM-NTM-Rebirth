@@ -1,8 +1,0 @@
-{
-  "type": "hbm_ntm_rebirth:tungsten_crate",
-  "source_order": 1,
-  "minimum_energy": 10000001,
-  "minimum_damage": 1,
-  "input": { "ingredient": { "item": "hbm_ntm_rebirth:crucible" } },
-  "output": { "item": "hbm_ntm_rebirth:crucible" }
-}

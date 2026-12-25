@@ -1268,6 +1268,52 @@ public abstract class HbmFluidBlockEntity extends BlockEntity implements HbmFlui
     }
 
     @Override
+    public void writeClientTileBinaryData(FriendlyByteBuf data) {
+        // Preserve each machine's legacy runtime/animation payload, but give live
+        // tanks final authority. Several legacy serializers intentionally retain
+        // pre-conversion or pre-output samples, which must not overwrite the
+        // current tanks delivered by vanilla block updates and chunk snapshots.
+        writeClientTileBinaryData(data, null);
+    }
+
+    /** A queued tick keeps its animation sample while tanks are sampled at tick end. */
+    public final void writeClientTileBinaryData(FriendlyByteBuf data, @Nullable byte[] runtimePayload) {
+        int lengthIndex = data.writerIndex();
+        data.writeInt(0);
+        int payloadStart = data.writerIndex();
+        if (runtimePayload == null) {
+            serializeLegacyBufPacket(data);
+        } else {
+            data.writeBytes(runtimePayload);
+        }
+        data.setInt(lengthIndex, data.writerIndex() - payloadStart);
+        data.writeVarInt(tanks.size());
+        for (HbmFluidTank tank : tanks) {
+            com.hbm.ntm.fluid.LegacyFluidTankPacket.write(data, tank);
+        }
+    }
+
+    @Override
+    public void handleClientTileBinaryData(net.minecraft.resources.ResourceLocation channel, FriendlyByteBuf data) {
+        if (!getClientTileBinarySyncChannel().equals(channel)) {
+            return;
+        }
+        int length = data.readInt();
+        if (length < 0 || length > data.readableBytes()) {
+            throw new IllegalArgumentException("Invalid fluid machine runtime payload length: " + length);
+        }
+        FriendlyByteBuf runtime = new FriendlyByteBuf(data.readSlice(length));
+        deserializeLegacyBufPacket(runtime);
+        int count = data.readVarInt();
+        if (count != tanks.size()) {
+            throw new IllegalArgumentException("Fluid machine tank count mismatch: " + count);
+        }
+        for (HbmFluidTank tank : tanks) {
+            com.hbm.ntm.fluid.LegacyFluidTankPacket.read(data, tank);
+        }
+    }
+
+    @Override
     public void serializeLegacyBufPacket(FriendlyByteBuf data) {
         data.writeNbt(getClientSyncTag());
     }

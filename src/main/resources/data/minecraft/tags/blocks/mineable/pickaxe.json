@@ -54,7 +54,6 @@
     "hbm_ntm_rebirth:block_coke",
     "hbm_ntm_rebirth:block_coltan",
     "hbm_ntm_rebirth:block_combine_steel",
-    "hbm_ntm_rebirth:block_copper",
     "hbm_ntm_rebirth:block_corium",
     "hbm_ntm_rebirth:block_corium_cobble",
     "hbm_ntm_rebirth:block_desh",
@@ -574,7 +573,7 @@
     "hbm_ntm_rebirth:pile_device",
     "hbm_ntm_rebirth:pink_barrel",
     "hbm_ntm_rebirth:pipe_anchor",
-    "hbm_ntm_rebirth:piston_inserter",
+    "hbm_ntm_rebirth:pipe_anchor_pneumatic",
     "hbm_ntm_rebirth:platemetal",
     "hbm_ntm_rebirth:pneumatic_storage_access",
     "hbm_ntm_rebirth:pneumatic_storage_clutter",
@@ -807,11 +806,14 @@
     "hbm_ntm_rebirth:dyson_receiver",
     "hbm_ntm_rebirth:dyson_converter_he",
     "hbm_ntm_rebirth:dyson_converter_tu",
+    "hbm_ntm_rebirth:machine_black_hole_compressor",
     "hbm_ntm_rebirth:euv_lithography",
     "hbm_ntm_rebirth:silicon_crystal_grower",
     "hbm_ntm_rebirth:wafer_saw",
     "hbm_ntm_rebirth:wafer_dicer",
-    "hbm_ntm_rebirth:ultrapure_water_machine"
+    "hbm_ntm_rebirth:ultrapure_water_machine",
+    "hbm_ntm_rebirth:network_separator",
+    "hbm_ntm_rebirth:flow_control_pump"
   ],
   "remove": [
     "hbm_ntm_rebirth:rail_wood"

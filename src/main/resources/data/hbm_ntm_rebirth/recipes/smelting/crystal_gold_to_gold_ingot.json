@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:smelting",
+  "category": "misc",
+  "cookingtime": 200,
+  "experience": 2.0,
+  "ingredient": {
+    "item": "hbm_ntm_rebirth:crystal_gold"
+  },
+  "result": {
+    "item": "minecraft:gold_ingot",
+    "count": 2
+  }
+}

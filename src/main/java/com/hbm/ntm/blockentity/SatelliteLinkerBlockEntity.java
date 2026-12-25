@@ -52,10 +52,10 @@ public class SatelliteLinkerBlockEntity extends BlockEntity implements MenuProvi
             setChanged();
         }
     };
-    private final LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> items);
-    private final LazyOptional<IItemHandler> topItems = LazyOptional.of(() -> new ExtractionOnlySideHandler(SLOT_SOURCE));
-    private final LazyOptional<IItemHandler> bottomItems = LazyOptional.of(() -> new ExtractionOnlySideHandler(SLOT_TARGET));
-    private final LazyOptional<IItemHandler> sideItems = LazyOptional.of(() -> new ExtractionOnlySideHandler(SLOT_RANDOMIZE));
+    private LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> items);
+    private LazyOptional<IItemHandler> topItems = com.hbm.ntm.util.MachineItemCapability.create(() -> new ExtractionOnlySideHandler(SLOT_SOURCE));
+    private LazyOptional<IItemHandler> bottomItems = com.hbm.ntm.util.MachineItemCapability.create(() -> new ExtractionOnlySideHandler(SLOT_TARGET));
+    private LazyOptional<IItemHandler> sideItems = com.hbm.ntm.util.MachineItemCapability.create(() -> new ExtractionOnlySideHandler(SLOT_RANDOMIZE));
     private String customName;
 
     public SatelliteLinkerBlockEntity(BlockPos pos, BlockState state) {
@@ -151,6 +151,15 @@ public class SatelliteLinkerBlockEntity extends BlockEntity implements MenuProvi
             HbmInventoryMenuHelper.loadLegacyOrForgeItems(tag, items);
         }
         customName = tag.getString(TAG_CUSTOM_NAME);
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        itemHandler = LazyOptional.of(() -> items);
+        topItems = com.hbm.ntm.util.MachineItemCapability.create(() -> new ExtractionOnlySideHandler(SLOT_SOURCE));
+        bottomItems = com.hbm.ntm.util.MachineItemCapability.create(() -> new ExtractionOnlySideHandler(SLOT_TARGET));
+        sideItems = com.hbm.ntm.util.MachineItemCapability.create(() -> new ExtractionOnlySideHandler(SLOT_RANDOMIZE));
     }
 
     @Override

@@ -19,6 +19,11 @@ public class PneumaticNode extends HbmNetworkNode {
         super(positions, connections);
     }
 
+    /** Anchor links can be appended without tearing down the live storage caches. */
+    public void setAnchorConnections(Set<NodeConnection> points) {
+        replaceConnectionPoints(points);
+    }
+
     public PneumaticNetwork getPneumaticNet() {
         return getNet() instanceof PneumaticNetwork pneumaticNetwork ? pneumaticNetwork : null;
     }

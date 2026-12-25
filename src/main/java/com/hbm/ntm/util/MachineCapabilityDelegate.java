@@ -44,7 +44,7 @@ public final class MachineCapabilityDelegate implements ICapabilityProvider, Hbm
         this.energyHandler = energyHandler;
         this.itemHandler = itemHandler;
         this.fluidCapability = fluidCapability;
-        this.itemCapability = itemHandler == null ? LazyOptional.empty() : LazyOptional.of(() -> itemHandler);
+        this.itemCapability = itemHandler == null ? LazyOptional.empty() : MachineItemCapability.create(() -> itemHandler);
     }
 
     private final LazyOptional<IItemHandler> itemCapability;

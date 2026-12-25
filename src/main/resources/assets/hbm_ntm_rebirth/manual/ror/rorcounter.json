@@ -11,11 +11,11 @@
     ]
   ],
   "title": {
-    "en_us": "Redstone-over-Radio Transmitter",
+    "en_us": "Redstone-over-Radio Item Counter",
     "zh_cn": "无线红石物品计数器"
   },
   "content": {
-    "en_us": "Advanced [[redstone over radio|Redstone over Radio]] transmitting device, can broadcast to up to three frequencies at once. When connected to an inventory (e.g. a chest), it will count items that match the specified filters, and output the resulting values as a radio signals.",
-    "zh_cn": "高级的[[无线红石信号|Redstone over Radio]]发射装置，最多可同时向三个频率广播。当连接至 箱子等容器时，其会统计符合特定过滤器的物品数量，并将结果数值作为无线 红石信号输出。"
+    "en_us": "The item counter counts items matching a filter in an inventory and broadcasts the count over [[redstone over radio|Redstone over Radio]]. Attach it to a container such as a chest, place a sample item in a filter slot, enter a channel for that row and click the floppy disk to save. You can count up to three kinds of items at once, each on its own channel.<br><br>For example, send the coal count on coal. Open the [[AUTOCAL|AUTOCAL Automatic Calculator]] Library and drag coal from Inputs onto the canvas. Connect a Test node and set it to less than 64. The green + branch can now send a warning whenever less than a stack of coal remains.<br><br>Changing the channel or filter sends a fresh count even if the quantity stays the same. Polling sends the count continuously. To see the count directly, tune a [[numeric display|Redstone-over-Radio Numeric Display]] to the same channel.",
+    "zh_cn": "物品计数器可以统计容器内符合过滤条件的物品数量，并通过[[无线红石系统|Redstone over Radio]]发出计数结果。把它装在箱子等容器上，放入用作过滤器的物品，为这一行填入频道名，点击软盘保存。最多可以同时统计三种物品，每种各用一个频道。<br><br>例如，把煤的数量发往 coal 频道，再打开 [[AUTOCAL|AUTOCAL Automatic Calculator]] 的频道库，将 coal 从“输入频道”拖到画布上。接一个“判断”节点，将条件设为小于 64，就能在煤不足一组时沿绿色加号所接的线路发出提醒。<br><br>更换频道或过滤条件后，即使数量不变，计数器也会重新发送计数。启用轮询后则会持续发送。若只想查看数量，把[[数字显示器|Redstone-over-Radio Numeric Display]]调到同一频道即可。"
   }
 }

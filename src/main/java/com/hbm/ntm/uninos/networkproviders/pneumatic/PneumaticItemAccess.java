@@ -1,7 +1,8 @@
 package com.hbm.ntm.uninos.networkproviders.pneumatic;
 
-import net.minecraft.core.BlockPos;
 import com.hbm.ntm.uninos.HbmNodeNet;
+import java.util.Objects;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraftforge.items.IItemHandler;
 import org.jetbrains.annotations.Nullable;
@@ -26,6 +27,10 @@ public record PneumaticItemAccess(IItemHandler handler, @Nullable BlockPos pos, 
 
     public PneumaticItemAccess {
         itemHardCap = Math.max(1, itemHardCap);
+    }
+
+    public boolean isSameInventory(PneumaticItemAccess other) {
+        return other != null && (owner != null && owner == other.owner || Objects.equals(handler, other.handler));
     }
 
     /** Carries legacy NodeNet.isBadLink across the cached capability boundary. */

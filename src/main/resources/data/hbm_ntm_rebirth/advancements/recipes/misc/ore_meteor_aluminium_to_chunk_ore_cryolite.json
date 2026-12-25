@@ -1,0 +1,34 @@
+{
+  "parent": "minecraft:recipes/root",
+  "rewards": {
+    "recipes": [
+      "hbm_ntm_rebirth:smelting/ore_meteor_aluminium_to_chunk_ore_cryolite"
+    ]
+  },
+  "criteria": {
+    "has_ore_meteor_aluminium_to_chunk_ore_cryolite": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "hbm_ntm_rebirth:ore_meteor_aluminium"
+            ]
+          }
+        ]
+      }
+    },
+    "has_the_recipe": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": {
+        "recipe": "hbm_ntm_rebirth:smelting/ore_meteor_aluminium_to_chunk_ore_cryolite"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_ore_meteor_aluminium_to_chunk_ore_cryolite",
+      "has_the_recipe"
+    ]
+  ]
+}

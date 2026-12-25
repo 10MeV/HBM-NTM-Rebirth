@@ -7,6 +7,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.world.level.Level;
 
 import java.util.Arrays;
+import java.util.Locale;
 import com.hbm.ntm.util.BufferUtil;
 import net.minecraft.network.FriendlyByteBuf;
 
@@ -17,20 +18,20 @@ public class RTTYAutocalState {
     private static final String TAG_ON = "isOn";
     private static final String TAG_IGNORE_ERROR = "ignoreError";
     private static final String TAG_AUTO_REBOOT = "autoReboot";
-    private static final String TAG_CURRENT = "current";
-    private static final String TAG_CLOCK_SPEED = "clockSpeed";
-    private static final String TAG_BUFFER = "buffer";
+    private static final String TAG_SUSPENDED = "suspended";
     private static final String TAG_SCRIPT = "script";
-    private static final String TAG_VARIABLES = "variables";
     private static final String TAG_HISTORY = "history";
 
     private final RTTYScriptParser parser;
-    private final RTTYScriptParser.ParseContext context;
+    private RTTYScriptParser.ParseContext context;
     private final String[] history = {"", "", "", "", "", ""};
     private String[] script = new String[0];
+    private AutocalGraph graph;
+    private int graphClock;
     private boolean on;
     private boolean ignoreError;
     private boolean autoReboot;
+    private boolean suspended;
 
     public RTTYAutocalState() {
         this(new RTTYMses1Parser());
@@ -47,6 +48,19 @@ public class RTTYAutocalState {
 
     public void setOn(boolean on) {
         this.on = on;
+    }
+
+    public boolean isSuspended() {
+        return suspended;
+    }
+
+    public void suspend(String reason) {
+        suspended = true;
+        pushMsg(reason);
+    }
+
+    public void resume() {
+        suspended = false;
     }
 
     public boolean ignoreError() {
@@ -83,6 +97,12 @@ public class RTTYAutocalState {
 
     public void setMaxClockSpeed(int maxClockSpeed) {
         context.setMaxClockSpeed(maxClockSpeed);
+        if (graph != null && graphClock != context.maxClockSpeed()) {
+            graphClock = context.maxClockSpeed();
+            // The server limit can change between saving the world and restarting it.
+            script[0] = "clockspeed " + context.maxClockSpeed();
+            if (context.current() > 0) context.setClockSpeed(context.maxClockSpeed());
+        }
     }
 
     public void tick(Level level) {
@@ -91,6 +111,10 @@ public class RTTYAutocalState {
             on = true;
         }
         if (!on) {
+            suspended = false;
+            return;
+        }
+        if (suspended) {
             return;
         }
         int emergencyBrake = 100;
@@ -119,18 +143,11 @@ public class RTTYAutocalState {
                 if (result == RTTYScriptParser.StatementReturn.SHUTDOWN) {
                     stop("text.hbm_ntm_rebirth.2b22800402e3");
                 }
-                if (!ignoreError) {
-                    if (result == RTTYScriptParser.StatementReturn.UNRECOGNIZED_COMMAND) {
-                        stop("text.hbm_ntm_rebirth.fdc3f7e73aa5");
-                    }
-                    if (result == RTTYScriptParser.StatementReturn.PARAMETER_ERROR) {
-                        stop("text.hbm_ntm_rebirth.a888fd600c3b");
-                    }
-                    if (result == RTTYScriptParser.StatementReturn.UNDEFINED) {
-                        stop("text.hbm_ntm_rebirth.43230f237f97");
-                    }
-                    if (result == RTTYScriptParser.StatementReturn.STACK_EXCEEDED) {
-                        stop("text.hbm_ntm_rebirth.4b3f49c0b335");
+                if (result.error) {
+                    if (ignoreError) {
+                        context.variables().putString("last_error", result.name().toLowerCase(Locale.US));
+                    } else {
+                        stop(errorMessage(result));
                     }
                 }
                 if (result == RTTYScriptParser.StatementReturn.SKIP) {
@@ -155,10 +172,49 @@ public class RTTYAutocalState {
         pushMsg(reason);
     }
 
+    private static String errorMessage(RTTYScriptParser.StatementReturn result) {
+        return switch (result) {
+            case UNRECOGNIZED_COMMAND -> "text.hbm_ntm_rebirth.fdc3f7e73aa5";
+            case UNDEFINED -> "text.hbm_ntm_rebirth.43230f237f97";
+            case STACK_EXCEEDED -> "text.hbm_ntm_rebirth.4b3f49c0b335";
+            default -> "autocal.error." + result.name().toLowerCase(Locale.US);
+        };
+    }
+
+    /** Internal HBM RoR controls; these are independent of computer mod integrations. */
+    public void runRORFunction(String name) {
+        switch (name) {
+            case "FUN:enable" -> on = true;
+            case "FUN:disable" -> {
+                if (on) stop("autocal.ror_shutdown");
+            }
+            case "FUN:suspend" -> {
+                if (!suspended) suspend("autocal.suspended");
+            }
+            case "FUN:resume" -> resume();
+            default -> { }
+        }
+    }
+
+    public AutocalGraph graph() {
+        return graph;
+    }
+
     public boolean applyControl(CompoundTag data) {
+        if (data.contains(AutocalGraph.KEY)) {
+            if (data.size() != 1) return false;
+            AutocalGraph program = AutocalGraph.read(data.getCompound(AutocalGraph.KEY));
+            if (program == null) return false;
+            uploadScript(program.compile(context.maxClockSpeed()));
+            graph = program;
+            graphClock = context.maxClockSpeed();
+            return true;
+        }
         boolean changed = false;
         if (data.contains("on")) {
-            if (on) {
+            if (suspended) {
+                resume();
+            } else if (on) {
                 stop("text.hbm_ntm_rebirth.06d82f7dc0b8");
             } else {
                 on = true;
@@ -181,6 +237,8 @@ public class RTTYAutocalState {
     }
 
     public void uploadScript(String payload) {
+        graph = null;
+        suspended = false;
         context.jumps().clear();
         script = (payload == null ? "" : payload).split("\n");
         for (int i = 0; i < script.length; i++) {
@@ -193,19 +251,28 @@ public class RTTYAutocalState {
     }
 
     public void save(CompoundTag tag) {
+        saveProgramAndFlags(tag);
+        context.saveRuntime(tag);
+    }
+
+    private void saveProgramAndFlags(CompoundTag tag) {
         tag.putBoolean(TAG_ON, on);
         tag.putBoolean(TAG_IGNORE_ERROR, ignoreError);
         tag.putBoolean(TAG_AUTO_REBOOT, autoReboot);
+        tag.putBoolean(TAG_SUSPENDED, suspended);
         ListTag lineList = new ListTag();
         for (String line : script) {
             lineList.add(StringTag.valueOf(line));
         }
         tag.put(TAG_SCRIPT, lineList);
-        context.saveRuntime(tag);
+        if (graph != null) tag.put(AutocalGraph.KEY, graph.save());
+        else tag.remove(AutocalGraph.KEY);
     }
 
     public void saveClient(CompoundTag tag) {
-        save(tag);
+        // The GUI needs the source text, flags and history, never the server's
+        // entire stack or variable table. Runtime updates use the binary packet.
+        saveProgramAndFlags(tag);
         ListTag historyList = new ListTag();
         for (String line : history) {
             historyList.add(StringTag.valueOf(line == null ? "" : line));
@@ -214,21 +281,30 @@ public class RTTYAutocalState {
     }
 
     public void load(CompoundTag tag) {
+        context = new RTTYScriptParser.ParseContext(context.level());
+        loadProgramAndFlags(tag);
+        context.loadRuntime(tag);
+    }
+
+    private void loadProgramAndFlags(CompoundTag tag) {
         on = tag.getBoolean(TAG_ON);
         ignoreError = tag.getBoolean(TAG_IGNORE_ERROR);
         autoReboot = tag.getBoolean(TAG_AUTO_REBOOT);
+        suspended = tag.getBoolean(TAG_SUSPENDED);
         context.jumps().clear();
+        graphClock = 0;
+        graph = AutocalGraph.read(tag.getCompound(AutocalGraph.KEY));
         ListTag lineList = tag.getList(TAG_SCRIPT, Tag.TAG_STRING);
+        if (graph != null && lineList.isEmpty()) graph = null;
         script = new String[lineList.size()];
         for (int i = 0; i < script.length; i++) {
             script[i] = lineList.getString(i);
             parser.generateJumpPoints(context, script[i], i);
         }
-        context.loadRuntime(tag);
     }
 
     public void loadClient(CompoundTag tag) {
-        load(tag);
+        loadProgramAndFlags(tag);
         ListTag historyList = tag.getList(TAG_HISTORY, Tag.TAG_STRING);
         for (int i = 0; i < history.length; i++) {
             history[i] = i < historyList.size() ? historyList.getString(i) : "";
@@ -240,6 +316,7 @@ public class RTTYAutocalState {
         buffer.writeBoolean(on);
         buffer.writeBoolean(ignoreError);
         buffer.writeBoolean(autoReboot);
+        buffer.writeBoolean(suspended);
         for (String line : history) {
             BufferUtil.writeString(buffer, line);
         }
@@ -250,6 +327,7 @@ public class RTTYAutocalState {
         on = buffer.readBoolean();
         ignoreError = buffer.readBoolean();
         autoReboot = buffer.readBoolean();
+        suspended = buffer.readBoolean();
         for (int index = 0; index < history.length; index++) {
             history[index] = BufferUtil.readString(buffer);
         }

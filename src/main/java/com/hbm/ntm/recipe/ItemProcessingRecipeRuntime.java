@@ -12,11 +12,26 @@ public final class ItemProcessingRecipeRuntime {
             Comparator.comparingInt(ItemProcessingRecipe::sourceOrder)
                     .thenComparing(recipe -> recipe.getId().toString());
 
+    private static final Comparator<ItemProcessingRecipe> MATCH_ORDER =
+            Comparator.comparingInt(ItemProcessingRecipeRuntime::matchPriority).thenComparing(ORDER);
+    private static final RecipeSnapshot<java.util.Map<ItemProcessingRecipe.Machine, List<ItemProcessingRecipe>>> RECIPES =
+            new RecipeSnapshot<>(manager -> new java.util.concurrent.ConcurrentHashMap<>());
+    private static final java.util.Map<ItemProcessingRecipe.Machine, StackRecipeCache<List<ItemProcessingRecipe>>> MATCHES =
+            new java.util.EnumMap<>(ItemProcessingRecipe.Machine.class);
+
+    static {
+        for (var machine : ItemProcessingRecipe.Machine.values()) {
+            // Capacity, fluid and random output belong to the current operation, not the input lookup.
+            MATCHES.put(machine, new StackRecipeCache<>(machine::type, (level, stack) -> recipes(level, machine).stream()
+                    .filter(recipe -> recipe.getClass() != ItemProcessingRecipe.class || recipe.matches(stack))
+                    .sorted(MATCH_ORDER).toList()));
+        }
+    }
+
     public static List<ItemProcessingRecipe> recipes(Level level, ItemProcessingRecipe.Machine machine) {
-        return level.getRecipeManager().getAllRecipesFor(machine.type()).stream()
-                .filter(recipe -> recipe.machine() == machine)
-                .sorted(ORDER)
-                .toList();
+        var manager = level.getRecipeManager();
+        return RECIPES.get(manager).computeIfAbsent(machine, key -> manager.getAllRecipesFor(key.type()).stream()
+                .filter(recipe -> recipe.machine() == key).sorted(ORDER).toList());
     }
 
     @Nullable
@@ -24,11 +39,10 @@ public final class ItemProcessingRecipeRuntime {
         if (stack.isEmpty()) {
             return null;
         }
-        return recipes(level, machine).stream()
-                .filter(recipe -> recipe.matches(stack))
-                .sorted(matchOrder(stack))
-                .findFirst()
-                .orElse(null);
+        for (var recipe : MATCHES.get(machine).get(level, stack)) {
+            if (recipe.getClass() == ItemProcessingRecipe.class || recipe.matches(stack)) return recipe;
+        }
+        return null;
     }
 
     @Nullable
@@ -37,11 +51,10 @@ public final class ItemProcessingRecipeRuntime {
         if (stack.isEmpty()) {
             return null;
         }
-        return recipes(level, machine).stream()
-                .filter(recipe -> recipe.matches(stack, fluidType))
-                .sorted(matchOrder(stack))
-                .findFirst()
-                .orElse(null);
+        for (var recipe : MATCHES.get(machine).get(level, stack)) {
+            if (matchesFluid(recipe, stack, fluidType)) return recipe;
+        }
+        return null;
     }
 
     /** Match a batch that fits the production slot or the amount supplied by a miner. */
@@ -49,15 +62,21 @@ public final class ItemProcessingRecipeRuntime {
     public static ItemProcessingRecipe findForSlot(Level level, ItemProcessingRecipe.Machine machine,
             ItemStack stack, @Nullable FluidType fluidType, int capacity) {
         if (stack.isEmpty()) return null;
-        // matchOrder already includes source order and ID. Avoid sorting the full
-        // recipe list for every mined drop and keep datapack replacements live.
-        return level.getRecipeManager().getAllRecipesFor(machine.type()).stream()
-                .filter(recipe -> recipe.machine() == machine)
-                .filter(recipe -> recipe.input().count() <= capacity)
-                .filter(recipe -> fluidType == null ? recipe.matches(stack)
-                        : recipe.fluidInput().isPresent() && recipe.matches(stack, fluidType))
-                .min(matchOrder(stack))
-                .orElse(null);
+        for (var recipe : MATCHES.get(machine).get(level, stack)) {
+            if (recipe.input().count() > capacity) continue;
+            if (fluidType == null) {
+                if (recipe.getClass() == ItemProcessingRecipe.class || recipe.matches(stack)) return recipe;
+            } else if (recipe.fluidInput().isPresent() && matchesFluid(recipe, stack, fluidType)) {
+                return recipe;
+            }
+        }
+        return null;
+    }
+
+    private static boolean matchesFluid(ItemProcessingRecipe recipe, ItemStack input, FluidType fluid) {
+        // The base item predicate already passed. Extensions own their combined predicate.
+        if (recipe.getClass() != ItemProcessingRecipe.class) return recipe.matches(input, fluid);
+        return recipe.fluidInput().isEmpty() || recipe.fluidInput().get().type() == fluid;
     }
 
     public static int inputAmount(Level level, ItemProcessingRecipe.Machine machine, ItemStack stack) {
@@ -65,12 +84,7 @@ public final class ItemProcessingRecipeRuntime {
         return recipe == null ? 0 : Math.max(1, recipe.input().count());
     }
 
-    private static Comparator<ItemProcessingRecipe> matchOrder(ItemStack stack) {
-        return Comparator.comparingInt((ItemProcessingRecipe recipe) -> matchPriority(recipe, stack))
-                .thenComparing(ORDER);
-    }
-
-    private static int matchPriority(ItemProcessingRecipe recipe, ItemStack stack) {
+    private static int matchPriority(ItemProcessingRecipe recipe) {
         HbmIngredient input = recipe.input();
         if (input.legacyWildcard()) {
             return 2;

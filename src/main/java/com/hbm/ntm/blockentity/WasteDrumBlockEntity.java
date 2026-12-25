@@ -54,7 +54,7 @@ public class WasteDrumBlockEntity extends BlockEntity implements MenuProvider {
             return stack.getItem() instanceof RBMKFuelRodItem || FuelPoolRecipes.isInput(level, stack);
         }
     };
-    private final LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> new AccessibleItemHandler());
+    private LazyOptional<IItemHandler> itemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new AccessibleItemHandler());
 
     public WasteDrumBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.WASTE_DRUM.get(), pos, state);
@@ -183,6 +183,12 @@ public class WasteDrumBlockEntity extends BlockEntity implements MenuProvider {
         if (tag != null && !tag.isEmpty()) {
             load(tag);
         }
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        itemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new AccessibleItemHandler());
     }
 
     @Override

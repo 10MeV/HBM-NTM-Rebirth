@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "hbm_ntm_rebirth:block/machine_black_hole_compressor"
+    }
+  }
+}

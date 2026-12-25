@@ -3,12 +3,15 @@ package com.hbm.ntm.recipe;
 import com.google.gson.JsonObject;
 import com.hbm.ntm.item.ItemPressStamp;
 import com.hbm.ntm.registry.ModBlocks;
+import java.util.Comparator;
+import java.util.List;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.GsonHelper;
 import net.minecraft.world.Container;
+import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.Recipe;
@@ -19,6 +22,30 @@ import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
 
 public class PressRecipe implements Recipe<Container> {
+    private static final RecipeSnapshot<List<PressRecipe>> ORDERED = RecipeSnapshot.ordered(
+            () -> ModRecipes.PRESS.type().get(),
+            Comparator.comparingInt(PressRecipe::sourceOrder).thenComparing(recipe -> recipe.getId().toString()));
+    private static final StackRecipeCache<List<PressRecipe>> MATCHES = new StackRecipeCache<>(() -> ModRecipes.PRESS.type().get(),
+            (level, input) -> ORDERED.get(level.getRecipeManager()).stream()
+                    .filter(recipe -> recipe.getClass() != PressRecipe.class || recipe.input.test(input, true)).toList());
+
+    @Nullable
+    public static PressRecipe find(Level level, ItemStack input, ItemStack stampStack,
+            java.util.function.Predicate<PressRecipe> fits) {
+        SimpleContainer grid = null;
+        for (PressRecipe recipe : MATCHES.get(level, input)) {
+            if (recipe.getClass() == PressRecipe.class) {
+                if (!(stampStack.getItem() instanceof ItemPressStamp stamp) || recipe.stampType != stamp.getStampType()) continue;
+            } else {
+                // Extensions can match arbitrary stamp/input pairs or depend on world state.
+                if (grid == null) grid = new SimpleContainer(input.copy(), stampStack.copy());
+                if (!recipe.matches(grid, level)) continue;
+            }
+            if (fits.test(recipe)) return recipe;
+        }
+        return null;
+    }
+
     private final ResourceLocation id;
     private final HbmIngredient input;
     private final ItemPressStamp.StampType stampType;

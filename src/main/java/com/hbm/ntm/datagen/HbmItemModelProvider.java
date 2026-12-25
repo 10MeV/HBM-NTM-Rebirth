@@ -56,6 +56,7 @@ public class HbmItemModelProvider extends ItemModelProvider {
         ModItems.HIDDEN_RECIPE_ITEMS.forEach(item -> itemModel(item.get()));
         ModItems.MOB_SPAWN_EGGS.forEach(item -> spawnEggModel(item.get()));
         itemModel(ModItems.CONVEYOR_WAND.get());
+        itemModel(ModItems.BALEFIRE_AND_STEEL.get());
         itemModel(ModItems.MEMORY.get());
         fluidDuctVariantItemModels();
 
@@ -480,10 +481,6 @@ public class HbmItemModelProvider extends ItemModelProvider {
             generatedItem(path, partGenericTexture(path));
             return;
         }
-        if (path.startsWith("item_expensive_")) {
-            generatedItem(path, "item_expensive." + path.substring("item_expensive_".length()));
-            return;
-        }
         if (path.startsWith("ore_byproduct_")) {
             generatedItem(path, "byproduct");
             return;
@@ -661,9 +658,9 @@ public class HbmItemModelProvider extends ItemModelProvider {
                     .parent(new ModelFile.UncheckedModelFile(modLoc("block/" + path)));
             return;
         }
-        if (path.equals("pipe_anchor")) {
+        if (path.equals("pipe_anchor") || path.equals("pipe_anchor_pneumatic")) {
             getBuilder(path)
-                    .parent(new ModelFile.UncheckedModelFile(modLoc("block/network/pipe_anchor")));
+                    .parent(new ModelFile.UncheckedModelFile(modLoc("block/network/" + path)));
             return;
         }
         if (path.equals("crucible") || path.equals("boltgun") || path.equals("detonator_laser") || path.equals("gun_pa_melee")

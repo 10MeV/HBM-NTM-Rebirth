@@ -39,6 +39,14 @@ public interface IRORInteractive extends IRORInfo, com.hbm.ntm.api.redstoneoverr
         return parseInt(value, Integer.MIN_VALUE, Integer.MAX_VALUE);
     }
 
+    static boolean parseBool(String value) {
+        try {
+            return com.hbm.ntm.api.redstoneoverradio.RORInteractive.parseBool(value);
+        } catch (com.hbm.ntm.api.redstoneoverradio.RORFunctionException exception) {
+            throw new RORFunctionException(exception.getMessage());
+        }
+    }
+
     static int parseInt(String value, int min, int max) {
         int result;
         try {
@@ -54,5 +62,13 @@ public interface IRORInteractive extends IRORInfo, com.hbm.ntm.api.redstoneoverr
             throw new RORFunctionException(EX_FORMAT);
         }
         return result;
+    }
+
+    static long parseLong(String value) {
+        return com.hbm.ntm.api.redstoneoverradio.RORInteractive.parseLong(value);
+    }
+
+    static long parseLong(String value, long min, long max) {
+        return com.hbm.ntm.api.redstoneoverradio.RORInteractive.parseLong(value, min, max);
     }
 }

@@ -20,7 +20,12 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraftforge.items.SlotItemHandler;
 
-public class CraneLogisticsMenu extends AbstractContainerMenu {
+public class CraneLogisticsMenu extends AbstractContainerMenu implements com.hbm.ntm.api.tile.LegacyUpgradeInfoMenu {
+    @Override
+    public com.hbm.ntm.api.tile.LegacyUpgradeInfoProvider getUpgradeInfoProvider() {
+        return blockEntity;
+    }
+
     private final CraneLogisticsBlockEntity blockEntity;
     private final int machineSlots;
     private final int firstPatternSlot;

@@ -80,7 +80,10 @@ public class MassStorageBlockEntity extends BlockEntity
             setChangedAndUpdate();
         }
     };
-    private final LazyOptional<IItemHandler> itemCapability = LazyOptional.of(() -> new IItemHandler() {
+    private LazyOptional<IItemHandler> itemCapability = com.hbm.ntm.util.MachineItemCapability.create(this::createExternalItemHandler);
+
+    private IItemHandler createExternalItemHandler() {
+        return new IItemHandler() {
         @Override
         public int getSlots() {
             return 2;
@@ -116,7 +119,8 @@ public class MassStorageBlockEntity extends BlockEntity
             return !locked && !isRemoved() && slot == 0 && !stack.isEmpty()
                     && (type.isEmpty() || HbmItemStackUtil.areStacksCompatible(type, stack));
         }
-    });
+    };
+    }
 
     private final RORDispatcher ror = RORDispatcher.builder()
             .value("type", () -> typeStack().isEmpty() ? "None" : typeStack().getHoverName().getString())
@@ -746,6 +750,12 @@ public class MassStorageBlockEntity extends BlockEntity
             return itemCapability.cast();
         }
         return super.getCapability(cap, side);
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        itemCapability = com.hbm.ntm.util.MachineItemCapability.create(this::createExternalItemHandler);
     }
 
     @Override

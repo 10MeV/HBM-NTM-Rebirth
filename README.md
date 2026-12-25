@@ -48,6 +48,9 @@ launcher.
 
 Build outputs are written to `build/libs`.
 
+For release size, animation fidelity and GPU memory checks, see the
+[lossless model and animation guide (中文)](docs/model-animation-lossless.md).
+
 ## Project Layout
 
 - `src/main/java` - modern Forge 1.20.1 Java source.

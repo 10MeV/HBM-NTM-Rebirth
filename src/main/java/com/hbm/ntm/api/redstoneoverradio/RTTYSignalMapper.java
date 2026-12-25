@@ -38,7 +38,7 @@ public final class RTTYSignalMapper {
     }
 
     public static boolean isStalePollingSignal(RTTYSystem.RTTYChannel channel, long lastUpdate, boolean polling) {
-        return channel != null && polling && channel.timeStamp() < lastUpdate - 2;
+        return channel != null && polling && channel.timeStamp() < lastUpdate - 1;
     }
 
     public static String mappingValue(String[] mapping, int index) {

@@ -586,7 +586,7 @@ public final class RBMKPanelPlanner {
             return null;
         }
         try {
-            return Long.parseLong(signal.value());
+            return RORInteractive.parseLong(signal.value());
         } catch (RuntimeException ignored) {
             return 0L;
         }
@@ -597,7 +597,7 @@ public final class RBMKPanelPlanner {
             return null;
         }
         try {
-            return Integer.parseInt(signal.value());
+            return RORInteractive.parseInt(signal.value());
         } catch (RuntimeException ignored) {
             return 0;
         }

@@ -3,10 +3,14 @@ package com.hbm.ntm.gametest;
 import com.hbm.ntm.HbmNtm;
 import com.hbm.ntm.blockentity.DroneCrateBlockEntity;
 import com.hbm.ntm.blockentity.DroneLogisticsBlockEntity;
+import com.hbm.ntm.blockentity.FluidPipeBlockEntity;
+import com.hbm.ntm.blockentity.FluidTankBlockEntity;
 import com.hbm.ntm.drone.DroneFilter;
 import com.hbm.ntm.entity.item.DeliveryDroneEntity;
 import com.hbm.ntm.entity.item.RequestDroneEntity;
+import com.hbm.ntm.fluid.HbmFluids;
 import com.hbm.ntm.item.DroneItem;
+import com.hbm.ntm.item.FluidIdentifierItem;
 import com.hbm.ntm.registry.ModBlocks;
 import com.hbm.ntm.registry.ModEntityTypes;
 import com.hbm.ntm.registry.ModItems;
@@ -28,9 +32,6 @@ import net.minecraftforge.gametest.PrefixGameTestTemplate;
  */
 @PrefixGameTestTemplate(false)
 public final class DroneLogisticsGameTests {
-    // Keep long-lived host fixtures above the empty-template top barrier and
-    // other batches' ground-level machinery.
-    private static final int DISPATCH_FIXTURE_Y = 124;
     private DroneLogisticsGameTests() {
     }
 
@@ -136,21 +137,61 @@ public final class DroneLogisticsGameTests {
     // GameTest packs templates into 15x15 cells; the request-network fixture itself
     // uses an isolated forced lane so its legacy discovery budget is deterministic.
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "drone_logistics", batch = "droneDockDispatch", timeoutTicks = 400)
-    public static void dockDispatchesAcrossRequestWaypointAndRecoversDrone(GameTestHelper helper) {
+    public static void dockDispatchesAcrossRequestWaypointAndRecoversDrone(GameTestHelper helper) throws ReflectiveOperationException {
         ServerLevel level = helper.getLevel();
         // RequestNetwork discovers only five new local nodes per announcement.  Its
         // source contract must not be changed to compensate for unrelated tests
         // publishing nodes in the packed GameTest cells, so use an isolated chunk lane.
-        BlockPos fixtureBase = helper.absolutePos(new BlockPos(0, DISPATCH_FIXTURE_Y, 280_000));
+        // The template may start at -60. A relative height of 124 still cuts
+        // through terrain and falling gravel can occupy a station's LOS point.
+        BlockPos fixtureBase = helper.absolutePos(new BlockPos(0, 0, 280_000))
+                .atY(level.getMaxBuildHeight() - 24);
         // The route remains the same three stations linked only through the waypoint.
         BlockPos dockPos = fixtureBase.offset(2, 0, 2);
         BlockPos providerPos = fixtureBase.offset(7, 0, 2);
         BlockPos requesterPos = fixtureBase.offset(12, 0, 2);
         BlockPos waypointPos = fixtureBase.offset(7, 0, 6);
-        setFixtureChunkForced(level, dockPos, true);
-        setFixtureChunkForced(level, providerPos, true);
-        setFixtureChunkForced(level, requesterPos, true);
-        setFixtureChunkForced(level, waypointPos, true);
+        var fixturePositions = java.util.List.of(dockPos, providerPos, requesterPos, waypointPos);
+        var priorForced = new java.util.HashMap<Long, Boolean>();
+        for (var pos : fixturePositions) {
+            long chunk = new net.minecraft.world.level.ChunkPos(pos).toLong();
+            priorForced.putIfAbsent(chunk, level.getForcedChunks().contains(chunk));
+        }
+        // GameTestServer does not restore ordinary server forced-chunk tickets from
+        // the persisted flag. Reacquire even when a prior failed run saved true.
+        for (long chunk : priorForced.keySet()) {
+            var chunkPos = new net.minecraft.world.level.ChunkPos(chunk);
+            level.setChunkForced(chunkPos.x, chunkPos.z, false);
+            level.setChunkForced(chunkPos.x, chunkPos.z, true);
+        }
+        var fixtureCleaned = new boolean[1];
+        Runnable cleanup = () -> {
+            if (fixtureCleaned[0]) return;
+            fixtureCleaned[0] = true;
+            try {
+                for (var pos : fixturePositions) {
+                    var host = level.getBlockEntity(pos);
+                    if (host instanceof DroneLogisticsBlockEntity machine)
+                        for (int slot = 0; slot < machine.items().getSlots(); slot++) machine.items().setStackInSlot(slot, ItemStack.EMPTY);
+                    level.removeBlock(pos, false);
+                    level.removeBlock(pos.below(), false);
+                }
+            } finally {
+                for (var entry : priorForced.entrySet()) {
+                    var chunkPos = new net.minecraft.world.level.ChunkPos(entry.getKey());
+                    level.setChunkForced(chunkPos.x, chunkPos.z, entry.getValue());
+                }
+            }
+        };
+        // Test-only listener guarantees ticket restoration on assertion failure or
+        // timeout too; the helper does not expose its GameTestInfo publicly.
+        var infoField = GameTestHelper.class.getDeclaredField("testInfo");
+        infoField.setAccessible(true);
+        ((net.minecraft.gametest.framework.GameTestInfo) infoField.get(helper)).addListener(new net.minecraft.gametest.framework.GameTestListener() {
+            @Override public void testStructureLoaded(net.minecraft.gametest.framework.GameTestInfo info) { }
+            @Override public void testPassed(net.minecraft.gametest.framework.GameTestInfo info) { cleanup.run(); }
+            @Override public void testFailed(net.minecraft.gametest.framework.GameTestInfo info) { cleanup.run(); }
+        });
         clearDispatchFixtureAir(level, fixtureBase);
         level.setBlock(dockPos.below(), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
         level.setBlock(providerPos.below(), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
@@ -186,6 +227,9 @@ public final class DroneLogisticsGameTests {
                 // already-converged route one tick before the dock consumes a drone.
                 .thenIdle(99)
                 .thenExecute(() -> {
+                    for (var pos : fixturePositions)
+                        require(helper, level.shouldTickBlocksAt(new net.minecraft.world.level.ChunkPos(pos).toLong()),
+                                "request-network fixture has an actual block-ticking ticket: " + pos);
                     require(helper, hasFixtureHosts(level, dockPos, providerPos, requesterPos, waypointPos),
                             "request-network fixture host was cleared before its third announcement; "
                                     + dispatchDiagnostics(level, dockPos, providerPos, requesterPos, waypointPos));
@@ -227,10 +271,7 @@ public final class DroneLogisticsGameTests {
                                     requesterPos.offset(2, 8, 8))).isEmpty(), "no dispatched drone remained in flight");
                 })
                 .thenExecute(() -> {
-                    for (BlockPos pos : java.util.List.of(dockPos, providerPos, requesterPos, waypointPos)) {
-                        level.removeBlock(pos, false);
-                        setFixtureChunkForced(level, pos, false);
-                    }
+                    cleanup.run();
                 })
                 .thenSucceed();
     }
@@ -263,6 +304,69 @@ public final class DroneLogisticsGameTests {
                 require(helper, source.items().getStackInSlot(slot).isEmpty() && drone.getCargo(slot).isEmpty(), "cargo was transferred exactly once");
             }
             require(helper, drone.appearance() == 0, "all-slot unload cleared the payload appearance");
+        }).thenSucceed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "energy_workspace", batch = "droneFluidRoute", timeoutTicks = 230)
+    public static void droneCrateNaturalDuctFlightAndUnloadingConserveFluid(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var a = helper.absolutePos(new BlockPos(4, 4, 8));
+        var b = a.east(8);
+        for (var p : java.util.List.of(a, b)) {
+            level.setBlock(p, ModBlocks.DRONE_CRATE.get().defaultBlockState(), Block.UPDATE_ALL);
+            var crate = (DroneCrateBlockEntity) level.getBlockEntity(p);
+            var card = new ItemStack(ModItems.FLUID_IDENTIFIER_MULTI.get());
+            FluidIdentifierItem.setType(card, HbmFluids.WATER, true);
+            crate.items().setStackInSlot(DroneCrateBlockEntity.FLUID_IDENTIFIER_SLOT, card);
+            level.setBlock(p.north(), ModBlocks.FLUID_DUCT_NEO.get().defaultBlockState(), Block.UPDATE_ALL);
+            ((FluidPipeBlockEntity) level.getBlockEntity(p.north())).setFluidType(HbmFluids.WATER);
+            level.setBlock(p.north(2), ModBlocks.BARREL_STEEL.get().defaultBlockState(), Block.UPDATE_ALL);
+            ((FluidTankBlockEntity) level.getBlockEntity(p.north(2))).setIdentifiedType(HbmFluids.WATER);
+        }
+        var source = (FluidTankBlockEntity) level.getBlockEntity(a.north(2));
+        var sink = (FluidTankBlockEntity) level.getBlockEntity(b.north(2));
+        source.setMode(FluidTankBlockEntity.MODE_OUTPUT);
+        sink.setMode(FluidTankBlockEntity.MODE_INPUT);
+        var loading = (DroneCrateBlockEntity) level.getBlockEntity(a);
+        var unloading = (DroneCrateBlockEntity) level.getBlockEntity(b);
+        loading.handleLegacyButton(null, 0, DroneCrateBlockEntity.CONTROL_TOGGLE_TYPE);
+        loading.handleLegacyButton(null, 0, DroneCrateBlockEntity.CONTROL_TOGGLE_MODE);
+        unloading.handleLegacyButton(null, 0, DroneCrateBlockEntity.CONTROL_TOGGLE_TYPE);
+        loading.setNextDroneTarget(unloading.dronePoint());
+        unloading.setNextDroneTarget(loading.dronePoint());
+        int shipment = 731;
+        source.getTank().setFill(shipment);
+        var drone = new DeliveryDroneEntity(ModEntityTypes.DELIVERY_DRONE.get(), level);
+        drone.setExpress(true);
+        drone.moveTo(atDronePoint(loading.dronePoint()));
+        // No manual network or machine ticks. The two isolated circuits are bridged only by this drone.
+        helper.startSequence().thenWaitUntil(() -> {
+            require(helper, !loading.itemType() && loading.tank().getFill() == shipment && source.getTank().getFill() == 0,
+                    "the fluid loading crate fills through its own duct before the drone departs");
+            require(helper, unloading.tank().getFill() == 0 && sink.getTank().getFill() == 0
+                            && loading.getFluidNet() != null && unloading.getFluidNet() != null
+                            && loading.getFluidNet() != unloading.getFluidNet()
+                            && loading.getFluidNet().isSubscribed(loading) && unloading.getFluidNet().isProvider(unloading),
+                    "separate sending and receiving networks include the initially empty provider");
+        }).thenExecute(() -> {
+            require(helper, level.addFreshEntity(drone), "spawn the actual delivery drone");
+        }).thenWaitUntil(() -> {
+            require(helper, drone.appearance() == 2 && drone.fluid().getAmount() == shipment
+                            && loading.tank().isEmpty() && unloading.tank().isEmpty() && sink.getTank().isEmpty(),
+                    "a single full load leaves the sending crate");
+        }).thenWaitUntil(() -> {
+            require(helper, sink.getTank().getFill() == shipment && unloading.tank().isEmpty() && drone.fluid().isEmpty()
+                            && drone.appearance() == 0, "the receiving crate feeds the remote barrel through its duct");
+        }).thenIdle(25).thenExecute(() -> {
+            require(helper, source.getTank().isEmpty() && loading.tank().isEmpty() && drone.fluid().isEmpty()
+                            && unloading.tank().isEmpty() && sink.getTank().getFill() == shipment,
+                    "no additional transfer or retry can duplicate the liquid");
+            drone.discard();
+            for (var pos : java.util.List.of(a, b)) {
+                ((DroneCrateBlockEntity) level.getBlockEntity(pos)).items()
+                        .setStackInSlot(DroneCrateBlockEntity.FLUID_IDENTIFIER_SLOT, ItemStack.EMPTY);
+                for (int i = 0; i <= 2; i++) level.removeBlock(pos.north(i), false);
+            }
         }).thenSucceed();
     }
 
@@ -387,10 +491,6 @@ public final class DroneLogisticsGameTests {
 
     private static net.minecraft.world.phys.Vec3 atDronePoint(BlockPos point) {
         return new net.minecraft.world.phys.Vec3(point.getX() + 0.5D, point.getY(), point.getZ() + 0.5D);
-    }
-
-    private static void setFixtureChunkForced(ServerLevel level, BlockPos pos, boolean forced) {
-        level.setChunkForced(pos.getX() >> 4, pos.getZ() >> 4, forced);
     }
 
     /** Generated terrain must not become an unintentional obstruction for legacy bidirectional LOS. */

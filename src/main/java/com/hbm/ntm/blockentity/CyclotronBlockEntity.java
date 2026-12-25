@@ -118,10 +118,10 @@ public class CyclotronBlockEntity extends HbmFluidNetworkBlockEntity implements 
     };
     // Null-sided access is the complete internal/menu inventory.  Every actual
     // block face continues through the legacy-shaped external delegates below.
-    private final LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> items);
-    private final LazyOptional<IItemHandler> itemHandler = LazyOptional.of(CoreItemHandler::new);
-    private final LazyOptional<IEnergyStorage> energyHandler =
-            LazyOptional.of(() -> new ForgeEnergyAdapter(energy, true, false));
+    private LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> items);
+    private LazyOptional<IItemHandler> itemHandler = com.hbm.ntm.util.MachineItemCapability.create(CoreItemHandler::new);
+    private LazyOptional<IEnergyStorage> energyHandler =
+            com.hbm.ntm.util.MachineCapabilityLease.create(live -> new ForgeEnergyAdapter(energy, true, false, live));
     private final MachineCapabilityDelegate[] proxyDelegates = new MachineCapabilityDelegate[3];
     private final MachineFluidCapability proxyFluidHandler;
 
@@ -630,7 +630,13 @@ public class CyclotronBlockEntity extends HbmFluidNetworkBlockEntity implements 
     @Override
     public void reviveCaps() {
         super.reviveCaps();
+        internalItemHandler = LazyOptional.of(() -> items);
+        itemHandler = com.hbm.ntm.util.MachineItemCapability.create(CoreItemHandler::new);
+        energyHandler = com.hbm.ntm.util.MachineCapabilityLease.create(live -> new ForgeEnergyAdapter(energy, true, false, live));
         proxyFluidHandler.revive();
+        for (int lane = 0; lane < proxyDelegates.length; lane++) {
+            proxyDelegates[lane] = new MachineCapabilityDelegate(this, this, energyHandler, new LaneItemHandler(lane), proxyFluidHandler);
+        }
     }
 
     @Override

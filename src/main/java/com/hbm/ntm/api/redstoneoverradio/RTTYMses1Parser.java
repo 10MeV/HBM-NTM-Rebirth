@@ -1,391 +1,411 @@
 package com.hbm.ntm.api.redstoneoverradio;
 
-import com.hbm.ntm.util.HbmCalculator;
-
 import java.util.Locale;
 import java.util.regex.Pattern;
+import com.hbm.ntm.util.HbmCalculator;
 
+/** MS-ES1 with the source-backed First Extended Instruction Set (v1.1). */
 public class RTTYMses1Parser implements RTTYScriptParser {
     @Override
-    public StatementReturn eval(ParseContext context, String line) {
+    public StatementReturn eval(ParseContext ctx, String line) {
+        line = RORChinese.instruction(line);
         String lower = line.toLowerCase(Locale.US);
-        if (line.isEmpty() || lower.startsWith("dest ") || lower.startsWith("# ")) {
-            return StatementReturn.SKIP;
-        }
-        if (lower.equals("nop")) {
+
+        // sets the splitter char
+        if(lower.startsWith("splitter ")) {
+            if(line.length() <= 9) return StatementReturn.PARAMETER_MISSING;
+            String splitter = substitute(ctx, line.substring(9), false);
+            ctx.setSplitString(splitter);
             return StatementReturn.OK;
         }
-        if (lower.startsWith("clockspeed ")) {
-            if (line.length() <= 11) {
-                return StatementReturn.PARAMETER_ERROR;
-            }
+
+        // grabs a fragment based on index
+        if(lower.startsWith("split ")) {
+            if(line.length() <= 6) return StatementReturn.PARAMETER_MISSING;
+            try {
+                String statement = substitute(ctx, line.substring(6), true);
+                int index = Integer.parseInt(statement);
+                if(index < 1) return StatementReturn.PARAMETER_OOB;
+                String[] frags = ctx.buffer().split(Pattern.quote(ctx.splitString()));
+                if(index > frags.length) return StatementReturn.PARAMETER_OOB;
+                ctx.setBuffer(frags[index - 1]);
+                return StatementReturn.OK;
+            } catch(Throwable ex) { return StatementReturn.PARAMETER_PARSE_ERROR; }
+        }
+
+        // counts the amount of fragments in this string
+        if(lower.equals("splitcount")) {
+            if(ctx.buffer().isEmpty()) return StatementReturn.BUFFER_EMPTY;
+            String[] frags = ctx.buffer().split(Pattern.quote(ctx.splitString()));
+            ctx.setBuffer(frags.length + "");
+            return StatementReturn.OK;
+        }
+
+        // pushes the buffer to stack
+        if(lower.equals("push")) {
+            if(ctx.buffer().isEmpty()) return StatementReturn.BUFFER_EMPTY;
+            boolean succ = ctx.push(ctx.buffer());
+            return succ ? StatementReturn.OK : StatementReturn.STACK_EXCEEDED;
+        }
+
+        // pushes the supplied value (or variable) to stack
+        if(lower.startsWith("push ")) {
+            if(line.length() <= 5) return StatementReturn.PARAMETER_MISSING;
+            boolean succ = ctx.push(substitute(ctx, line.substring(5), false));
+            return succ ? StatementReturn.OK : StatementReturn.STACK_EXCEEDED;
+        }
+
+        // removes the most recent element from stack and writes it to the buffer
+        if(lower.equals("pop")) {
+            String val = ctx.pop();
+            if(val == null) return StatementReturn.UNDEFINED;
+            ctx.setBuffer(val);
+            return StatementReturn.OK;
+        }
+
+        // writes the most recent element to the buffer
+        if(lower.equals("peek")) {
+            String val = ctx.peek();
+            if(val == null) return StatementReturn.UNDEFINED;
+            ctx.setBuffer(val);
+            return StatementReturn.OK;
+        }
+
+        // figures out buffer string's length
+        if(lower.equals("length")) {
+            ctx.setBuffer("" + ctx.buffer().length());
+            return StatementReturn.OK;
+        }
+
+        // grabs the first x characters from the buffer and writes them back to the buffer
+        if(lower.startsWith("first ")) {
+            if(line.length() <= 6) return StatementReturn.PARAMETER_MISSING;
+            try {
+                int length = Integer.parseInt(substitute(ctx, line.substring(6), true));
+                int max = ctx.buffer().length();
+                if(length > max) length = max;
+                ctx.setBuffer(ctx.buffer().substring(0, length));
+                return StatementReturn.OK;
+            } catch(Exception x) { return StatementReturn.PARAMETER_PARSE_ERROR; }
+        }
+
+        // grabs the last x characters from the buffer and writes them back to the buffer
+        if(lower.startsWith("last ")) {
+            if(line.length() <= 5) return StatementReturn.PARAMETER_MISSING;
+            try {
+                int length = Integer.parseInt(substitute(ctx, line.substring(5), true));
+                int max = ctx.buffer().length();
+                if(length > max) length = max;
+                ctx.setBuffer(ctx.buffer().substring(max - length, max));
+                return StatementReturn.OK;
+            } catch(Exception x) { return StatementReturn.PARAMETER_PARSE_ERROR; }
+        }
+
+        // listens to an RoR signal using the supplied channel name and saves it to the buffer
+        if(lower.startsWith("poll ")) {
+            if(line.length() <= 5) return StatementReturn.PARAMETER_MISSING;
+            RTTYSystem.RTTYChannel chan = RTTYSystem.listen(ctx.level(), substitute(ctx, line.substring(5), false));
+            if(chan != null && chan.timeStamp() >= ctx.level().getGameTime() - 1) ctx.setBuffer(chan.signalString());
+            return StatementReturn.OK;
+        }
+
+        // writes the total world time to the buffer
+        if(lower.equals("worldtime")) {
+            ctx.setBuffer("" + ctx.level().getGameTime());
+            return StatementReturn.OK;
+        }
+
+        // jump point destination or comment, skip
+        if(line.isEmpty() || lower.startsWith("dest ") || lower.startsWith("# ")) {
+            return StatementReturn.SKIP;
+        }
+
+        // no operation, still eats up a clock cycle
+        if(lower.equals("nop")) {
+            return StatementReturn.OK;
+        }
+
+        // sets the desired clock speed, then skips the operation
+        if(lower.startsWith("clockspeed ")) {
+            if(line.length() <= 11) return StatementReturn.PARAMETER_MISSING;
             try {
                 int speed = Integer.parseInt(line.substring(11));
-                if (speed < 1 || speed > context.maxClockSpeed()) {
-                    return StatementReturn.PARAMETER_ERROR;
-                }
-                context.setClockSpeed(speed);
-            } catch (Throwable ex) {
-                return StatementReturn.PARAMETER_ERROR;
-            }
+                if(speed < 1 || speed > ctx.maxClockSpeed()) return StatementReturn.PARAMETER_OOB;
+                ctx.setClockSpeed(speed);
+            } catch(Throwable ex) { return StatementReturn.PARAMETER_PARSE_ERROR; }
             return StatementReturn.SKIP;
         }
-        if (lower.startsWith("jmp ")) {
-            if (line.length() <= 4) {
-                return StatementReturn.PARAMETER_ERROR;
-            }
-            String jumpKey = substitute(context, line.substring(4), false);
-            if (context.jumps().containsKey(jumpKey)) {
-                context.setCurrent(context.jumps().get(jumpKey));
+
+        // sets the script index to the jump point
+        if(lower.startsWith("jmp ")) {
+            if(line.length() <= 4) return StatementReturn.PARAMETER_MISSING;
+            String jmpKey = substitute(ctx, line.substring(4), false);
+            if(ctx.jumps().containsKey(jmpKey)) {
+                ctx.setCurrent(ctx.jumps().get(jmpKey));
                 return StatementReturn.OK;
             }
-            return StatementReturn.PARAMETER_ERROR;
+            return StatementReturn.NO_DESTINATION;
         }
-        if (lower.startsWith("jmpif ")) {
-            if (line.length() <= 6) {
-                return StatementReturn.PARAMETER_ERROR;
-            }
-            if (!context.buffer().equals("true")) {
+
+        // sets the script index to the jump point, if the buffer is the string 'true'
+        if(lower.startsWith("jmpif ")) {
+            if(line.length() <= 6) return StatementReturn.PARAMETER_MISSING;
+            if(!ctx.buffer().equals("true")) return StatementReturn.OK;
+            String jmpKey = substitute(ctx, line.substring(6), false);
+            if(ctx.jumps().containsKey(jmpKey)) {
+                ctx.setCurrent(ctx.jumps().get(jmpKey));
                 return StatementReturn.OK;
             }
-            String jumpKey = substitute(context, line.substring(6), false);
-            if (context.jumps().containsKey(jumpKey)) {
-                context.setCurrent(context.jumps().get(jumpKey));
-                return StatementReturn.OK;
-            }
-            return StatementReturn.PARAMETER_ERROR;
+            return StatementReturn.NO_DESTINATION;
         }
-        if (lower.startsWith("jmpnot ")) {
-            if (line.length() <= 7) {
-                return StatementReturn.PARAMETER_ERROR;
-            }
-            if (context.buffer().equals("true")) {
+
+        // sets the script index to the jump point, if the buffer is the NOT 'true'
+        if(lower.startsWith("jmpnot ")) {
+            if(line.length() <= 7) return StatementReturn.PARAMETER_MISSING;
+            if(ctx.buffer().equals("true")) return StatementReturn.OK;
+            String jmpKey = substitute(ctx, line.substring(7), false);
+            if(ctx.jumps().containsKey(jmpKey)) {
+                ctx.setCurrent(ctx.jumps().get(jmpKey));
                 return StatementReturn.OK;
             }
-            String jumpKey = substitute(context, line.substring(7), false);
-            if (context.jumps().containsKey(jumpKey)) {
-                context.setCurrent(context.jumps().get(jumpKey));
-                return StatementReturn.OK;
-            }
-            return StatementReturn.PARAMETER_ERROR;
+            return StatementReturn.NO_DESTINATION;
         }
-        if (lower.equals("endtick")) {
+
+        // ends the tick regardless of remaining clock cycles
+        if(lower.equals("endtick")) {
             return StatementReturn.END_TICK;
         }
-        if (lower.equals("shutdown")) {
+
+        // requests unit to shut down
+        if(lower.equals("shutdown")) {
             return StatementReturn.SHUTDOWN;
         }
-        if (lower.startsWith("splitter ")) {
-            if (line.length() <= 9) {
-                return StatementReturn.PARAMETER_ERROR;
-            }
-            context.setSplitString(substitute(context, line.substring(9), false));
+
+        // loads the requested variable into the buffer
+        if(lower.startsWith("load ")) {
+            if(line.length() <= 5) return StatementReturn.PARAMETER_MISSING;
+            ctx.setBuffer(ctx.variables().getString(line.substring(5)));
             return StatementReturn.OK;
         }
-        if (lower.startsWith("split ")) {
-            if (line.length() <= 6) {
-                return StatementReturn.PARAMETER_ERROR;
-            }
+
+        // saves the buffer with the specified name
+        if(lower.startsWith("save ")) {
+            if(line.length() <= 5) return StatementReturn.PARAMETER_MISSING;
+            if(ctx.buffer().isEmpty()) return StatementReturn.BUFFER_EMPTY;
+            ctx.variables().putString(line.substring(5), ctx.buffer());
+            return StatementReturn.OK;
+        }
+
+        // stores the specified value in the buffer
+        if(lower.startsWith("buffer ")) {
+            if(line.length() <= 7) return StatementReturn.PARAMETER_MISSING;
+            ctx.setBuffer(line.substring(7));
+            return StatementReturn.OK;
+        }
+
+        // runs the calculation, allows string substitution, saves result to buffer
+        if(lower.startsWith("eval ")) {
+            if(line.length() <= 5) return StatementReturn.PARAMETER_MISSING;
+            String statement = substitute(ctx, line.substring(5), true);
             try {
-                int index = Integer.parseInt(substitute(context, line.substring(6), true));
-                if (index < 1) {
-                    return StatementReturn.PARAMETER_ERROR;
-                }
-                String[] fragments = context.buffer().split(Pattern.quote(context.splitString()));
-                if (index > fragments.length) {
-                    return StatementReturn.PARAMETER_ERROR;
-                }
-                context.setBuffer(fragments[index - 1]);
-                return StatementReturn.OK;
-            } catch (Throwable ex) {
-                return StatementReturn.PARAMETER_ERROR;
-            }
-        }
-        if (lower.equals("splitcount")) {
-            if (context.buffer().isEmpty()) {
-                return StatementReturn.PARAMETER_ERROR;
-            }
-            context.setBuffer(Integer.toString(context.buffer().split(Pattern.quote(context.splitString())).length));
+                double result = HbmCalculator.evaluateExpression(statement);
+                ctx.setBuffer("" + result);
+            } catch(Throwable ex) { return StatementReturn.ARITHMETIC_EXCEPTION; }
             return StatementReturn.OK;
         }
-        if (lower.equals("push")) {
-            if (context.buffer().isEmpty()) {
-                return StatementReturn.PARAMETER_ERROR;
-            }
-            return context.push(context.buffer()) ? StatementReturn.OK : StatementReturn.STACK_EXCEEDED;
-        }
-        if (lower.startsWith("push ")) {
-            if (line.length() <= 5) {
-                return StatementReturn.PARAMETER_ERROR;
-            }
-            return context.push(substitute(context, line.substring(5), false))
-                    ? StatementReturn.OK
-                    : StatementReturn.STACK_EXCEEDED;
-        }
-        if (lower.equals("pop")) {
-            String value = context.pop();
-            if (value == null) {
-                return StatementReturn.UNDEFINED;
-            }
-            context.setBuffer(value);
+
+        // runs the calculation from the buffer, allows string substitution, saves result to buffer
+        if(lower.equals("eval")) {
+            if(ctx.buffer().isEmpty()) return StatementReturn.BUFFER_EMPTY;
+            String statement = substitute(ctx, ctx.buffer(), true);
+            try {
+                double result = HbmCalculator.evaluateExpression(statement);
+                ctx.setBuffer("" + result);
+            } catch(Throwable ex) { return StatementReturn.ARITHMETIC_EXCEPTION; }
             return StatementReturn.OK;
         }
-        if (lower.equals("peek")) {
-            String value = context.peek();
-            if (value == null) {
-                return StatementReturn.UNDEFINED;
-            }
-            context.setBuffer(value);
+
+        // runs the calculation, allows string substitution, rounds, saves result to buffer,
+        if(lower.startsWith("evalr ")) {
+            if(line.length() <= 6) return StatementReturn.PARAMETER_MISSING;
+            String statement = substitute(ctx, line.substring(6), true);
+            try {
+                double result = HbmCalculator.evaluateExpression(statement);
+                ctx.setBuffer("" + (int) Math.round(result));
+            } catch(Throwable ex) { return StatementReturn.ARITHMETIC_EXCEPTION; }
             return StatementReturn.OK;
         }
-        if (lower.equals("length")) {
-            context.setBuffer(Integer.toString(context.buffer().length()));
+
+        // runs the calculation from the buffer, allows string substitution, saves rounded result to buffer
+        if(lower.equals("evalr")) {
+            if(ctx.buffer().isEmpty()) return StatementReturn.BUFFER_EMPTY;
+            String statement = substitute(ctx, ctx.buffer(), true);
+            try {
+                double result = HbmCalculator.evaluateExpression(statement);
+                ctx.setBuffer("" + (int) Math.round(result));
+            } catch(Throwable ex) { return StatementReturn.ARITHMETIC_EXCEPTION; }
             return StatementReturn.OK;
         }
-        if (lower.startsWith("first ")) {
-            return substring(context, line, 6, true);
-        }
-        if (lower.startsWith("last ")) {
-            return substring(context, line, 5, false);
-        }
-        if (lower.startsWith("load ")) {
-            if (line.length() <= 5) {
-                return StatementReturn.PARAMETER_ERROR;
-            }
-            context.setBuffer(context.variables().getString(line.substring(5)));
+
+        // rounds the buffer down to the nearest integer
+        if(lower.equals("rounddown") || lower.equals("floor")) {
+            if(ctx.buffer().isEmpty()) return StatementReturn.BUFFER_EMPTY;
+            try {
+                double d = Double.parseDouble(ctx.buffer());
+                ctx.setBuffer("" + (int) Math.floor(d));
+            } catch(Exception ex) { return StatementReturn.ARITHMETIC_EXCEPTION; }
             return StatementReturn.OK;
         }
-        if (lower.startsWith("save ")) {
-            if (line.length() <= 5 || context.buffer().isEmpty()) {
-                return StatementReturn.PARAMETER_ERROR;
-            }
-            context.variables().putString(line.substring(5), context.buffer());
+
+        // rounds the buffer up to the nearest integer
+        if(lower.equals("roundup") || lower.equals("ceil")) {
+            if(ctx.buffer().isEmpty()) return StatementReturn.BUFFER_EMPTY;
+            try {
+                double d = Double.parseDouble(ctx.buffer());
+                ctx.setBuffer("" + (int) Math.ceil(d));
+            } catch(Exception ex) { return StatementReturn.ARITHMETIC_EXCEPTION; }
             return StatementReturn.OK;
         }
-        if (lower.startsWith("buffer ")) {
-            if (line.length() <= 7) {
-                return StatementReturn.PARAMETER_ERROR;
-            }
-            context.setBuffer(line.substring(7));
+
+        // rounds the buffer to the nearest integer (.5 cutoff rule)
+        if(lower.equals("round") || lower.equals("nearest")) {
+            if(ctx.buffer().isEmpty()) return StatementReturn.BUFFER_EMPTY;
+            try {
+                double d = Double.parseDouble(ctx.buffer());
+                ctx.setBuffer("" + (int) Math.round(d));
+            } catch(Exception ex) { return StatementReturn.ARITHMETIC_EXCEPTION; }
             return StatementReturn.OK;
         }
-        if (lower.startsWith("eval ")) {
-            if (line.length() <= 5) {
-                return StatementReturn.PARAMETER_ERROR;
-            }
-            return evaluateToBuffer(context, substitute(context, line.substring(5), true), false);
-        }
-        if (lower.startsWith("evalr ")) {
-            if (line.length() <= 6) {
-                return StatementReturn.PARAMETER_ERROR;
-            }
-            return evaluateToBuffer(context, substitute(context, line.substring(6), true), true);
-        }
-        if (lower.equals("eval")) {
-            if (context.buffer().isEmpty()) {
-                return StatementReturn.PARAMETER_ERROR;
-            }
-            return evaluateToBuffer(context, substitute(context, context.buffer(), true), false);
-        }
-        if (lower.equals("evalr")) {
-            if (context.buffer().isEmpty()) {
-                return StatementReturn.PARAMETER_ERROR;
-            }
-            return evaluateToBuffer(context, substitute(context, context.buffer(), true), true);
-        }
-        if (lower.equals("rounddown") || lower.equals("floor")) {
-            return roundBuffer(context, RoundMode.FLOOR);
-        }
-        if (lower.equals("roundup") || lower.equals("ceil")) {
-            return roundBuffer(context, RoundMode.CEIL);
-        }
-        if (lower.equals("round") || lower.equals("nearest")) {
-            return roundBuffer(context, RoundMode.NEAREST);
-        }
-        if (lower.startsWith("concat ")) {
-            if (line.length() <= 7 || context.buffer().isEmpty()) {
-                return StatementReturn.PARAMETER_ERROR;
-            }
-            context.setBuffer(substitute(context, line.substring(7), false));
+
+        // concatenate, same as buffer but evaluates $var$ substitutions
+        if(lower.startsWith("concat ")) {
+            if(line.length() <= 7) return StatementReturn.PARAMETER_MISSING;
+            if(ctx.buffer().isEmpty()) return StatementReturn.BUFFER_EMPTY;
+            String concat = substitute(ctx, line.substring(7), false);
+            ctx.setBuffer(concat);
             return StatementReturn.OK;
         }
-        if (lower.startsWith("eq ")) {
-            if (line.length() <= 3 || context.buffer().isEmpty()) {
-                return StatementReturn.PARAMETER_ERROR;
-            }
-            context.setBuffer(context.buffer().equals(substitute(context, line.substring(3), false)) ? "true" : "false");
+
+        // compares the buffer with a value, allows substitutions
+        if(lower.startsWith("eq ")) {
+            if(line.length() <= 3) return StatementReturn.PARAMETER_MISSING;
+            if(ctx.buffer().isEmpty()) return StatementReturn.BUFFER_EMPTY;
+            ctx.setBuffer(ctx.buffer().equals(substitute(ctx, line.substring(3), false)) ? "true" : "false");
             return StatementReturn.OK;
         }
-        if (lower.startsWith("gtb ")) {
-            return compareBuffer(context, line, 3, Comparison.GREATER_THAN_BUFFER);
-        }
-        if (lower.startsWith("ltb ")) {
-            return compareBuffer(context, line, 3, Comparison.LOWER_THAN_BUFFER);
-        }
-        if (lower.startsWith("geb ")) {
-            return compareBuffer(context, line, 3, Comparison.GREATER_EQUAL_BUFFER);
-        }
-        if (lower.startsWith("leb ")) {
-            return compareBuffer(context, line, 3, Comparison.LOWER_EQUAL_BUFFER);
-        }
-        if (lower.startsWith("send ")) {
-            if (line.length() <= 5 || context.buffer().isEmpty()) {
-                return StatementReturn.PARAMETER_ERROR;
-            }
-            RTTYSystem.broadcast(context.level(), substitute(context, line.substring(5), false), context.buffer());
+
+        // greater than buffer
+        if(lower.startsWith("gtb ")) {
+            if(line.length() <= 4) return StatementReturn.PARAMETER_MISSING;
+            if(ctx.buffer().isEmpty()) return StatementReturn.BUFFER_EMPTY;
+            try {
+                double buffer = Double.parseDouble(ctx.buffer());
+                double val =  Double.parseDouble(substitute(ctx, line.substring(4), false));
+                ctx.setBuffer(val > buffer ? "true" : "false");
+            } catch(Exception ex) { return StatementReturn.ARITHMETIC_EXCEPTION; }
             return StatementReturn.OK;
         }
-        if (lower.startsWith("listen ")) {
-            if (line.length() <= 7) {
-                return StatementReturn.PARAMETER_ERROR;
-            }
-            RTTYSystem.RTTYChannel channel = RTTYSystem.listen(context.level(), substitute(context, line.substring(7), false));
-            if (channel != null) {
-                context.setBuffer(channel.signalString());
-            }
+
+        // lower than buffer
+        if(lower.startsWith("ltb ")) {
+            if(line.length() <= 4) return StatementReturn.PARAMETER_MISSING;
+            if(ctx.buffer().isEmpty()) return StatementReturn.BUFFER_EMPTY;
+            try {
+                double buffer = Double.parseDouble(ctx.buffer());
+                double val =  Double.parseDouble(substitute(ctx, line.substring(4), false));
+                ctx.setBuffer(val < buffer ? "true" : "false");
+            } catch(Exception ex) { return StatementReturn.ARITHMETIC_EXCEPTION; }
             return StatementReturn.OK;
         }
-        if (lower.startsWith("poll ")) {
-            if (line.length() <= 5 || context.level() == null) {
-                return StatementReturn.PARAMETER_ERROR;
-            }
-            RTTYSystem.RTTYChannel channel = RTTYSystem.listen(context.level(), substitute(context, line.substring(5), false));
-            if (channel != null && channel.timeStamp() >= context.level().getGameTime() - 1L) {
-                context.setBuffer(channel.signalString());
-            }
+
+        // greater than or equal buffer
+        if(lower.startsWith("geb ")) {
+            if(line.length() <= 4) return StatementReturn.PARAMETER_MISSING;
+            if(ctx.buffer().isEmpty()) return StatementReturn.BUFFER_EMPTY;
+            try {
+                double buffer = Double.parseDouble(ctx.buffer());
+                double val =  Double.parseDouble(substitute(ctx, line.substring(4), false));
+                ctx.setBuffer(val >= buffer ? "true" : "false");
+            } catch(Exception ex) { return StatementReturn.ARITHMETIC_EXCEPTION; }
             return StatementReturn.OK;
         }
-        if (lower.equals("worldtime")) {
-            if (context.level() == null) {
-                return StatementReturn.PARAMETER_ERROR;
-            }
-            context.setBuffer(Long.toString(context.level().getGameTime()));
+
+        // lower than or equal buffer
+        if(lower.startsWith("leb ")) {
+            if(line.length() <= 4) return StatementReturn.PARAMETER_MISSING;
+            if(ctx.buffer().isEmpty()) return StatementReturn.BUFFER_EMPTY;
+            try {
+                double buffer = Double.parseDouble(ctx.buffer());
+                double val =  Double.parseDouble(substitute(ctx, line.substring(4), false));
+                ctx.setBuffer(val <= buffer ? "true" : "false");
+            } catch(Exception ex) { return StatementReturn.ARITHMETIC_EXCEPTION; }
             return StatementReturn.OK;
         }
+
+        // sends an RoR signal using the buffer's contents as the message over the supplied channel
+        if(lower.startsWith("send ")) {
+            if(line.length() <= 5) return StatementReturn.PARAMETER_MISSING;
+            if(ctx.buffer().isEmpty()) return StatementReturn.BUFFER_EMPTY;
+            RTTYSystem.broadcast(ctx.level(), substitute(ctx, line.substring(5), false), ctx.buffer());
+            return StatementReturn.OK;
+        }
+
+        // listens to an RoR signal using the supplied channel name and saves it to the buffer
+        if(lower.startsWith("listen ")) {
+            if(line.length() <= 7) return StatementReturn.PARAMETER_MISSING;
+            RTTYSystem.RTTYChannel chan = RTTYSystem.listen(ctx.level(), substitute(ctx, line.substring(7), false));
+            if(chan != null) ctx.setBuffer(chan.signalString());
+            return StatementReturn.OK;
+        }
+
         return StatementReturn.UNRECOGNIZED_COMMAND;
     }
 
-    public String substitute(ParseContext context, String statement, boolean forceNumber) {
-        if (!statement.contains("$")) {
-            return statement;
-        }
-        StringBuilder joined = new StringBuilder();
-        StringBuilder variableName = new StringBuilder();
-        boolean readingVariable = false;
-        for (char character : statement.toCharArray()) {
-            if (character == '$') {
-                if (!readingVariable) {
-                    readingVariable = true;
+    public String substitute(ParseContext ctx, String statement, boolean forceNumber) {
+        if(!statement.contains("$")) return statement;
+
+        StringBuilder joined = new StringBuilder("");
+        StringBuilder var = new StringBuilder("");
+        boolean readingVar = false;
+
+        for(char c : statement.toCharArray()) {
+
+            if(c == '$') {
+                if(!readingVar) {
+                    readingVar = true;
                 } else {
-                    if ("buffer".contentEquals(variableName)) {
-                        String variable = context.buffer();
-                        if (forceNumber && variable.isEmpty()) {
-                            variable = "0";
-                        }
+                    String varName = var.toString();
+                    if("buffer".equals(varName)) {
+                        String variable = ctx.buffer();
+                        if(forceNumber && variable.isEmpty()) variable = "0";
                         joined.append(variable);
+                        var.delete(0, var.length());
+                        readingVar = false;
                     } else {
-                        String variable = context.variables().getString(variableName.toString());
-                        if (forceNumber && variable.isEmpty()) {
-                            variable = "0";
-                        }
+                        String variable = ctx.variables().getString(varName);
+                        if(forceNumber && variable.isEmpty()) variable = "0";
                         joined.append(variable);
+                        var.delete(0, var.length());
+                        readingVar = false;
                     }
-                    variableName.delete(0, variableName.length());
-                    readingVariable = false;
                 }
-            } else if (readingVariable) {
-                variableName.append(character);
             } else {
-                joined.append(character);
+                if(readingVar) {
+                    var.append(c);
+                } else {
+                    joined.append(c);
+                }
             }
         }
+
         return joined.toString();
     }
 
     @Override
-    public void generateJumpPoints(ParseContext context, String line, int index) {
-        if (line.startsWith("dest ") && line.length() > 5) {
-            context.jumps().put(line.substring(5), index);
+    public void generateJumpPoints(ParseContext ctx, String line, int index) {
+        line = RORChinese.instruction(line);
+        if(line.startsWith("dest ") && line.length() > 5) {
+            ctx.jumps().put(line.substring(5), index);
         }
-    }
-
-    private StatementReturn evaluateToBuffer(ParseContext context, String statement, boolean round) {
-        try {
-            double result = HbmCalculator.evaluateExpression(statement);
-            context.setBuffer(round ? Integer.toString((int) Math.round(result)) : Double.toString(result));
-            return StatementReturn.OK;
-        } catch (Throwable ex) {
-            return StatementReturn.PARAMETER_ERROR;
-        }
-    }
-
-    private StatementReturn roundBuffer(ParseContext context, RoundMode mode) {
-        if (context.buffer().isEmpty()) {
-            return StatementReturn.PARAMETER_ERROR;
-        }
-        try {
-            double value = Double.parseDouble(context.buffer());
-            int rounded = switch (mode) {
-                case FLOOR -> (int) Math.floor(value);
-                case CEIL -> (int) Math.ceil(value);
-                case NEAREST -> (int) Math.round(value);
-            };
-            context.setBuffer(Integer.toString(rounded));
-            return StatementReturn.OK;
-        } catch (Exception ex) {
-            return StatementReturn.PARAMETER_ERROR;
-        }
-    }
-
-    private StatementReturn compareBuffer(ParseContext context, String line, int offset, Comparison comparison) {
-        if (line.length() <= offset || context.buffer().isEmpty()) {
-            return StatementReturn.PARAMETER_ERROR;
-        }
-        try {
-            double buffer = Double.parseDouble(context.buffer());
-            double value = Double.parseDouble(substitute(context, line.substring(offset), false));
-            boolean result = switch (comparison) {
-                case GREATER_THAN_BUFFER -> value > buffer;
-                case LOWER_THAN_BUFFER -> value < buffer;
-                case GREATER_EQUAL_BUFFER -> value >= buffer;
-                case LOWER_EQUAL_BUFFER -> value <= buffer;
-            };
-            context.setBuffer(result ? "true" : "false");
-            return StatementReturn.OK;
-        } catch (Exception ex) {
-            return StatementReturn.PARAMETER_ERROR;
-        }
-    }
-
-    private StatementReturn substring(ParseContext context, String line, int offset, boolean first) {
-        if (line.length() <= offset) {
-            return StatementReturn.PARAMETER_ERROR;
-        }
-        try {
-            int length = Integer.parseInt(substitute(context, line.substring(offset), true));
-            int max = context.buffer().length();
-            if (length > max) {
-                length = max;
-            }
-            context.setBuffer(first
-                    ? context.buffer().substring(0, length)
-                    : context.buffer().substring(max - length, max));
-            return StatementReturn.OK;
-        } catch (Exception ex) {
-            return StatementReturn.PARAMETER_ERROR;
-        }
-    }
-
-    private enum RoundMode {
-        FLOOR,
-        CEIL,
-        NEAREST
-    }
-
-    private enum Comparison {
-        GREATER_THAN_BUFFER,
-        LOWER_THAN_BUFFER,
-        GREATER_EQUAL_BUFFER,
-        LOWER_EQUAL_BUFFER
     }
 }

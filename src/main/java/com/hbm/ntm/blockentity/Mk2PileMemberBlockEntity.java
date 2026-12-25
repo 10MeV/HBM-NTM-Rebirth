@@ -10,8 +10,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraftforge.client.model.data.ModelData;
-import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
 
@@ -63,9 +61,15 @@ public final class Mk2PileMemberBlockEntity extends BlockEntity implements Legac
     }
 
     @Override
-    public @NotNull ModelData getModelData() {
-        return ModelData.builder().with(Mk2PileConnectedTextureData.CONNECTION_MASK,
-                Mk2PileConnectedTextureData.connectionMask(level, worldPosition)).build();
+    public void onLoad() {
+        super.onLoad();
+        if (level != null) Mk2PileStructureBlock.refreshConnectedTextureNeighborhood(level, worldPosition);
+    }
+
+    @Override
+    public void setRemoved() {
+        if (level != null) Mk2PileStructureBlock.refreshConnectedTextureNeighborhood(level, worldPosition);
+        super.setRemoved();
     }
 
     @Override

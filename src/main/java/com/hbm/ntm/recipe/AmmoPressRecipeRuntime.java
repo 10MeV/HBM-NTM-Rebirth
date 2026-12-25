@@ -11,10 +11,11 @@ public final class AmmoPressRecipeRuntime {
             .thenComparing(recipe -> recipe.getId().toString());
 
     public static List<AmmoPressRecipe> recipes(Level level) {
-        return level.getRecipeManager().getAllRecipesFor(ModRecipes.AMMO_PRESS.type().get()).stream()
-                .sorted(ORDER)
-                .toList();
+        return ORDERED_AMMO_PRESS.get(level.getRecipeManager());
     }
+
+    private static final RecipeSnapshot<List<AmmoPressRecipe>> ORDERED_AMMO_PRESS = RecipeSnapshot.ordered(
+            () -> ModRecipes.AMMO_PRESS.type().get(), ORDER);
 
     private AmmoPressRecipeRuntime() {
     }

@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    " G ",
+    "SMS",
+    " G "
+  ],
+  "key": {
+    "G": {
+      "tag": "forge:ingots/graphite"
+    },
+    "S": {
+      "tag": "forge:shells/steel"
+    },
+    "M": {
+      "item": "hbm_ntm_rebirth:motor"
+    }
+  },
+  "result": {
+    "item": "hbm_ntm_rebirth:flow_control_pump"
+  }
+}

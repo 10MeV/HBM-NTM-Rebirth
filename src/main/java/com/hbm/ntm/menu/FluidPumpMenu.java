@@ -25,8 +25,14 @@ public class FluidPumpMenu extends AbstractContainerMenu {
     }
 
     public FluidPumpMenu(int containerId, Inventory inventory, FluidPumpBlockEntity blockEntity) {
-        super(ModMenuTypes.FLUID_PUMP.get(), containerId);
+        super(blockEntity instanceof com.hbm.ntm.blockentity.FlowControlPumpBlockEntity
+                ? ModMenuTypes.FLOW_CONTROL_PUMP.get() : ModMenuTypes.FLUID_PUMP.get(), containerId);
         this.blockEntity = blockEntity;
+        bufferSize = blockEntity.getBufferSize();
+        pressure = blockEntity.getPressure();
+        priorityOrdinal = blockEntity.getPriority().ordinal();
+        fill = blockEntity.getTank().getFill();
+        redstoneBlocked = blockEntity.isRedstoneBlocked();
         HbmMenuDataSlots.addInt(this::addDataSlot, blockEntity::getBufferSize, value -> bufferSize = value);
         HbmMenuDataSlots.addInt(this::addDataSlot, blockEntity::getPressure, value -> pressure = value);
         HbmMenuDataSlots.addInt(this::addDataSlot, () -> blockEntity.getPriority().ordinal(),

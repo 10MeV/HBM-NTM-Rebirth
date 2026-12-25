@@ -1,0 +1,45 @@
+{
+  "type": "hbm_ntm_rebirth:assembly_machine",
+  "internal_name": "ass.anvil.machine_thresher",
+  "duration": 200,
+  "power": 100,
+  "input_items": [
+    {
+      "ingredient": {
+        "tag": "forge:plates/steel"
+      },
+      "count": 8,
+      "legacy_ore": "plateSteel"
+    },
+    {
+      "ingredient": {
+        "tag": "forge:ingots/iron"
+      },
+      "count": 12,
+      "legacy_ore": "ingotIron"
+    },
+    {
+      "ingredient": {
+        "tag": "forge:ingots/copper"
+      },
+      "count": 2,
+      "legacy_ore": "ingotCopper"
+    },
+    {
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:circuit_vacuum_tube"
+      },
+      "count": 1,
+      "legacy_id": "hbm:circuit",
+      "legacy_meta": 0
+    }
+  ],
+  "input_fluids": [],
+  "output_items": [
+    {
+      "item": "hbm_ntm_rebirth:machine_thresher"
+    }
+  ],
+  "output_fluids": [],
+  "pools": []
+}

@@ -33,6 +33,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class HazardRegistry {
     private static final Map<TagKey<Item>, TagRule> TAG_HAZARDS = new HashMap<>();
     private static long nextTagOrder;
+    private static Set<Item> immediateDrops = Set.of();
     // The integrated server and client share the item registry. Only cache membership,
     // never a stack, a resolved level, container contents or the result of a transformer.
     private static volatile Map<Item, TagMatches> tagMatches = new ConcurrentHashMap<>();
@@ -60,6 +61,12 @@ public final class HazardRegistry {
         registerLegacyTagBlacklists();
         registerLegacyExplosiveComponentHazards();
 
+        // ItemDrop checks landing every tick. Avoid resolving all hazards for every grounded item.
+        immediateDrops = Set.of(ModItems.PELLET_ANTIMATTER.get(), ModItems.legacyItem("electron_degenerate_matter").get());
+        for (Item item : immediateDrops) {
+            register(item, HazardType.ANTIMATTER_DROP, 20.0F);
+        }
+
         registerRadioactiveParts();
         registerRadioactiveBlocks();
         registerExistingLegacyResourceHazards();
@@ -85,6 +92,10 @@ public final class HazardRegistry {
         // its own player-only 1/60 tick dose and supplies the tooltip.
         register(ModBlocks.NUKE_FSTBMB.get().asItem(), HazardType.DIGAMMA, 0.01F);
         registerBlockByName("lamp_demon", HazardType.RADIATION, 100_000.0F);
+    }
+
+    public static boolean requiresImmediateDropCheck(ItemStack stack) {
+        return immediateDrops.contains(stack.getItem());
     }
 
     public static void registerTransformer(HazardTransformer transformer) {

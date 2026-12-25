@@ -166,7 +166,6 @@ public class HbmBlockLootProvider extends BlockLootSubProvider {
         dropSelf(ModBlocks.PEDESTAL.get());
         add(ModBlocks.RED_CABLE_BOX.get(),
                 legacyStateVariantDrop(ModBlocks.RED_CABLE_BOX.get(), RedCableBoxBlock.SIZE, 5));
-        dropSelf(ModBlocks.PISTON_INSERTER.get());
         add(ModBlocks.FLUID_DUCT_NEO.get(),
                 legacyStateVariantDrop(ModBlocks.FLUID_DUCT_NEO.get(), FluidPipeBlock.LEGACY_STYLE,
                         HbmFluidDuctVariants.standardVisibleStyles()));

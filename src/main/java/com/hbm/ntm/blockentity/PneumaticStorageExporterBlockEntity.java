@@ -1,52 +1,40 @@
 package com.hbm.ntm.blockentity;
 
-import com.hbm.ntm.api.ntl.PneumaticConnector;
-import com.hbm.ntm.api.common.CopiableSettings;
 import com.hbm.ntm.api.redstoneoverradio.RORInteractive;
 import com.hbm.ntm.api.redstoneoverradio.RTTYSystem;
 import com.hbm.ntm.menu.PneumaticStorageExporterMenu;
 import com.hbm.ntm.network.HbmTileSyncable;
 import com.hbm.ntm.network.HbmGuiControlSecurity;
 import com.hbm.ntm.registry.ModBlockEntities;
-import com.hbm.ntm.uninos.networkproviders.pneumatic.PneumaticNetwork;
-import com.hbm.ntm.uninos.networkproviders.pneumatic.PneumaticNode;
-import com.hbm.ntm.uninos.networkproviders.pneumatic.PneumaticNodespace;
 import com.hbm.ntm.uninos.networkproviders.pneumatic.PneumaticStackCache;
-import com.hbm.ntm.uninos.networkproviders.pneumatic.PneumaticUtil;
 import com.hbm.ntm.util.HbmItemStackUtil;
 import com.hbm.ntm.util.LegacyPatternMatcher;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.common.capabilities.Capability;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.common.util.LazyOptional;
 import net.minecraftforge.items.IItemHandler;
 import net.minecraftforge.items.ItemStackHandler;
+import net.minecraftforge.items.wrapper.RangedWrapper;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.Set;
-import java.util.List;
-
 /** 1.7.10 TileEntityPneumoStorageExporter. OpenComputers remains deliberately unported. */
-public class PneumaticStorageExporterBlockEntity extends BlockEntity implements MenuProvider, PneumaticConnector, HbmTileSyncable, RORInteractive, CopiableSettings {
+public class PneumaticStorageExporterBlockEntity extends PneumaticCacheBlockEntity implements HbmTileSyncable, RORInteractive, PneumaticFilterSettings {
     public static final int FILTER_SLOT_COUNT = 9;
     public static final int SLOT_COUNT = 18;
     public static final int SLOT_DELAY = 10;
@@ -74,21 +62,15 @@ public class PneumaticStorageExporterBlockEntity extends BlockEntity implements 
         @Override protected void onContentsChanged(int slot) { setChanged(); }
         @Override public boolean isItemValid(int slot, @NotNull ItemStack stack) { return false; }
     };
-    private final LazyOptional<IItemHandler> allItems = LazyOptional.of(() -> items);
-    private final LazyOptional<IItemHandler> outputItems = LazyOptional.of(() -> new OutputHandler());
-    private PneumaticNode node;
-    private PneumaticStackCache cache;
+    private LazyOptional<IItemHandler> allItems = LazyOptional.of(() -> items);
+    private LazyOptional<IItemHandler> outputItems = LazyOptional.of(() -> new OutputHandler());
 
     public PneumaticStorageExporterBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.PNEUMATIC_STORAGE_EXPORTER.get(), pos, state);
         java.util.Arrays.fill(rorFilters, ItemStack.EMPTY);
     }
     public static void serverTick(Level level, BlockPos pos, BlockState state, PneumaticStorageExporterBlockEntity exporter) {
-        if (level.isClientSide) return;
-        exporter.refreshNetwork();
-        if (exporter.cache == null || exporter.cache.hasExpired()) exporter.cache = new PneumaticStackCache(pos);
-        PneumaticNetwork network = exporter.getPneumaticNet();
-        if (network != null) network.addStackCache(exporter.cache);
+        if (!exporter.refreshCache()) return;
         for (int i = 0; i < FILTER_SLOT_COUNT; i++) if (exporter.slotDelay[i] > 0) exporter.slotDelay[i]--;
         boolean redstone = level.hasNeighborSignal(pos);
         if (exporter.continuousRequest) exporter.doRequest(false);
@@ -140,7 +122,7 @@ public class PneumaticStorageExporterBlockEntity extends BlockEntity implements 
     private long availability(ItemStack filter) {
         if (cache == null || cache.hasExpired() || filter.isEmpty()) return 0L;
         ItemStack prototype = HbmItemStackUtil.copyItemAndLegacyMetadata(filter);
-        PneumaticStackCache.CacheSlot entry = cache.getCacheSlots().get(PneumaticStackCache.StackIdentity.of(prototype));
+        PneumaticStackCache.CacheSlot entry = cache.getSlotFromStack(prototype);
         return entry == null ? 0L : entry.getStackSize();
     }
     private static boolean sameNoTag(ItemStack first, ItemStack second) {
@@ -152,43 +134,18 @@ public class PneumaticStorageExporterBlockEntity extends BlockEntity implements 
     public int getRequestMode() { return requestMode; }
     public ItemStack getRorFilter(int slot) { return slot >= 0 && slot < FILTER_SLOT_COUNT ? rorFilters[slot].copy() : ItemStack.EMPTY; }
     public int[] getSlotDelay() { return slotDelay.clone(); }
-    public PneumaticStackCache getCache() { return cache; }
-    public PneumaticNetwork getPneumaticNet() { return node == null ? null : node.getPneumaticNet(); }
 
-    @Override public CompoundTag getSettings(Level level, BlockPos pos) {
-        CompoundTag tag = new CompoundTag();
-        ListTag copied = new ListTag();
-        for (int slot = 0; slot < FILTER_SLOT_COUNT; slot++) {
-            ItemStack filter = items.getStackInSlot(slot);
-            if (filter.isEmpty()) continue;
-            CompoundTag entry = filter.save(new CompoundTag());
-            entry.putByte("slot", (byte) slot);
-            copied.add(entry);
-        }
-        tag.put("items", copied);
-        return tag;
+    @Override
+    public CompoundTag getSettings(Level level, BlockPos pos) {
+        // Only the front nine slots hold templates. Neither outputs nor RoR state travel with the tool.
+        return PneumaticFilterSettings.copy(new RangedWrapper(items, 0, FILTER_SLOT_COUNT));
     }
 
-    @Override public void pasteSettings(CompoundTag tag, int index, Level level, Player player, BlockPos pos) {
-        if (tag == null) return;
-        ListTag copied = tag.getList("items", Tag.TAG_COMPOUND);
-        // IControlReceiverFilter's source contract copies sparse manual filters,
-        // including their requested count. It does not copy RoR controls or stock.
-        if (index >= copied.size()) return;
-        for (int entry = 0; entry < Math.min(copied.size(), FILTER_SLOT_COUNT); entry++) {
-            CompoundTag filterTag = copied.getCompound(entry);
-            int slot = filterTag.getByte("slot");
-            ItemStack filter = ItemStack.of(filterTag);
-            if (slot >= 0 && slot < FILTER_SLOT_COUNT && !filter.isEmpty()) items.setStackInSlot(slot, filter);
-        }
-        setChanged();
+    @Override
+    public void pasteSettings(CompoundTag tag, int index, Level level, Player player, BlockPos pos) {
+        PneumaticFilterSettings.paste(tag, index, FILTER_SLOT_COUNT, items::setStackInSlot);
     }
 
-    @Override public List<Component> infoForDisplay(Level level, BlockPos pos) {
-        return List.of(Component.translatable("copytool.filter"));
-    }
-
-    @Override public boolean canConnectPneumatic(Direction side) { return side != null; }
     @Override public Component getDisplayName() { return Component.translatable("container.pneumoStorageExporter"); }
     @Nullable @Override public AbstractContainerMenu createMenu(int id, Inventory inventory, Player player) { return new PneumaticStorageExporterMenu(id, inventory, this); }
     public static CompoundTag controlTag(int control) { CompoundTag tag = new CompoundTag(); tag.putInt(TAG_CONTROL, control); return tag; }
@@ -287,8 +244,7 @@ public class PneumaticStorageExporterBlockEntity extends BlockEntity implements 
             return null;
         }
         if ((PREFIX_FUNCTION + "setcontinuous").equals(name) && params.length == 1) {
-            if ("on".equals(params[0])) continuousRequest = true;
-            if ("off".equals(params[0])) continuousRequest = false;
+            continuousRequest = RORInteractive.parseBool(params[0]);
             setChanged();
             syncToTracking();
             return null;
@@ -311,25 +267,28 @@ public class PneumaticStorageExporterBlockEntity extends BlockEntity implements 
         return null;
     }
     @Override public <T> @NotNull LazyOptional<T> getCapability(@NotNull Capability<T> cap, @Nullable Direction side) { if (cap == ForgeCapabilities.ITEM_HANDLER) return (side == null ? allItems : outputItems).cast(); return super.getCapability(cap, side); }
-    @Override public void invalidateCaps() { super.invalidateCaps(); allItems.invalidate(); outputItems.invalidate(); }
-    @Override public void setRemoved() { removeNetwork(); super.setRemoved(); }
-    @Override public void onChunkUnloaded() { removeNetwork(); super.onChunkUnloaded(); }
-    private void refreshNetwork() {
-        if (level == null || level.isClientSide) return;
-        Set<Direction> connections = PneumaticUtil.allConnections();
-        if (node != null && !node.isExpired() && !node.getConnections().equals(connections)) removeNetwork();
-        if (node == null || node.isExpired()) {
-            if (cache != null) cache.dissolveCache();
-            node = PneumaticNodespace.getNode(level, worldPosition);
-            if (node == null || node.isExpired()) node = PneumaticNodespace.createNode(level, new PneumaticNode(worldPosition, connections));
-        }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        allItems = LazyOptional.of(() -> items);
+        outputItems = LazyOptional.of(() -> new OutputHandler());
     }
-    private void removeNetwork() { if (level != null && !level.isClientSide) PneumaticNodespace.destroyNode(level, worldPosition); node = null; if (cache != null) { cache.dissolveCache(); cache = null; } }
+
+    @Override public void invalidateCaps() { super.invalidateCaps(); allItems.invalidate(); outputItems.invalidate(); }
+
     private final class OutputHandler implements IItemHandler {
+        // Capture this capability's lifetime. A revived host publishes a new view.
+        private final LazyOptional<IItemHandler> lifetime = outputItems;
+
+        private boolean canAccess(int slot) {
+            return lifetime.isPresent() && isCacheHostLoaded() && slot >= 0 && slot < FILTER_SLOT_COUNT;
+        }
+
         @Override public int getSlots() { return FILTER_SLOT_COUNT; }
-        @Override public ItemStack getStackInSlot(int slot) { return slot >= 0 && slot < FILTER_SLOT_COUNT ? items.getStackInSlot(slot + FILTER_SLOT_COUNT) : ItemStack.EMPTY; }
+        @Override public ItemStack getStackInSlot(int slot) { return canAccess(slot) ? items.getStackInSlot(slot + FILTER_SLOT_COUNT) : ItemStack.EMPTY; }
         @Override public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) { return stack; }
-        @Override public ItemStack extractItem(int slot, int amount, boolean simulate) { return !isRemoved() && slot >= 0 && slot < FILTER_SLOT_COUNT ? items.extractItem(slot + FILTER_SLOT_COUNT, amount, simulate) : ItemStack.EMPTY; }
+        @Override public ItemStack extractItem(int slot, int amount, boolean simulate) { return canAccess(slot) ? items.extractItem(slot + FILTER_SLOT_COUNT, amount, simulate) : ItemStack.EMPTY; }
         @Override public int getSlotLimit(int slot) { return slot >= 0 && slot < FILTER_SLOT_COUNT ? 64 : 0; }
         @Override public boolean isItemValid(int slot, ItemStack stack) { return false; }
     }

@@ -34,6 +34,10 @@ public final class HazardTooltipUtil {
 
     public static void addHazardTypeInformation(ItemStack stack, List<Component> tooltip,
                                                 HazardType type, float level) {
+        if (type == HazardType.ANTIMATTER_DROP) {
+            tooltip.add(Component.translatable(traitKey(type)).withStyle(ChatFormatting.RED));
+            return;
+        }
         if (type == HazardType.CLEANROOM_SENSITIVE) {
             tooltip.add(Component.translatable("tooltip.hbm_ntm_rebirth.cleanroom_sensitive.inventory")
                     .withStyle(ChatFormatting.GOLD));
@@ -120,6 +124,7 @@ public final class HazardTooltipUtil {
             case COAL -> "trait.coal";
             case HYDROACTIVE -> "trait.hydro";
             case EXPLOSIVE -> "trait.explosive";
+            case ANTIMATTER_DROP -> "item.hbm_ntm_rebirth.trait.drop";
             case CLEANROOM_SENSITIVE -> "trait.hbm_ntm_rebirth.cleanroom_sensitive";
         };
     }

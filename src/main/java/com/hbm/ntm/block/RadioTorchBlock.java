@@ -106,7 +106,7 @@ public abstract class RadioTorchBlock extends BaseEntityBlock {
         return support.isFaceSturdy(level, supportPos, attachedSide)
                 || support.hasAnalogOutputSignal()
                 || support.isSignalSource()
-                || support.isRedstoneConductor(level, supportPos);
+                || support.isSolidRender(level, supportPos);
     }
 
     protected boolean hasAttachedRorValueProvider(LevelReader level, BlockPos pos, Direction facing) {

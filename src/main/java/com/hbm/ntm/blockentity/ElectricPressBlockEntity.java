@@ -9,13 +9,11 @@ import com.hbm.ntm.item.ItemMachineUpgrade.UpgradeType;
 import com.hbm.ntm.item.ItemPressStamp;
 import com.hbm.ntm.menu.ElectricPressMenu;
 import com.hbm.ntm.recipe.LegacyMachineUpgradeManager;
-import com.hbm.ntm.recipe.ModRecipes;
 import com.hbm.ntm.recipe.PressRecipe;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.sound.LegacySoundPlayer;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
 import com.hbm.ntm.util.LegacyPatternMatcher;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
@@ -26,7 +24,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.util.Mth;
 import net.minecraft.world.MenuProvider;
-import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -92,8 +89,8 @@ public class ElectricPressBlockEntity extends HbmEnergyBlockEntity
             return isItemValid(slot, stack) ? super.insertItem(slot, stack, simulate) : stack;
         }
     };
-    private final LazyOptional<IItemHandler> internalItems = LazyOptional.of(() -> items);
-    private final LazyOptional<IItemHandler> automationItems = LazyOptional.of(AccessibleItemHandler::new);
+    private LazyOptional<IItemHandler> internalItems = LazyOptional.of(() -> items);
+    private LazyOptional<IItemHandler> automationItems = com.hbm.ntm.util.MachineItemCapability.create(AccessibleItemHandler::new);
 
     private int press;
     private double renderPress;
@@ -267,8 +264,14 @@ public class ElectricPressBlockEntity extends HbmEnergyBlockEntity
 
     @Override
     public void provideInfo(UpgradeType type, int level, List<Component> info, boolean extendedInfo) {
-        if (type == UpgradeType.SPEED) {
-            info.add(Component.translatableWithFallback(KEY_DELAY, "Delay %s", "-" + (50 * level / 3) + "%"));
+        if (canProvideInfo(type, level, extendedInfo) && type == UpgradeType.SPEED) {
+            int speed = level + 1;
+            int down = (int) (45 * (1.0D + speed / 4.0D));
+            int up = (int) (20 * (1.0D + speed / 4.0D));
+            int cycleTicks = (MAX_PRESS + down - 1) / down + (MAX_PRESS + up - 1) / up + 2 * (6 - speed);
+            info.add(Component.literal(">>> ").append(Component.translatable(getBlockState().getBlock().getDescriptionId()))
+                    .append(" <<<"));
+            info.add(Component.translatableWithFallback(KEY_DELAY, "Delay %s", cycleTicks + "t"));
         }
     }
 
@@ -358,6 +361,13 @@ public class ElectricPressBlockEntity extends HbmEnergyBlockEntity
     }
 
     @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        internalItems = LazyOptional.of(() -> items);
+        automationItems = com.hbm.ntm.util.MachineItemCapability.create(AccessibleItemHandler::new);
+    }
+
+    @Override
     public void invalidateCaps() {
         super.invalidateCaps();
         internalItems.invalidate();
@@ -373,15 +383,8 @@ public class ElectricPressBlockEntity extends HbmEnergyBlockEntity
     }
 
     private PressRecipe findMatchingPressRecipe(Level level) {
-        SimpleContainer container = new SimpleContainer(items.getStackInSlot(SLOT_INPUT),
-                items.getStackInSlot(SLOT_STAMP));
-        return level.getRecipeManager().getAllRecipesFor(ModRecipes.PRESS.type().get()).stream()
-                .sorted(Comparator.comparingInt(PressRecipe::sourceOrder)
-                        .thenComparing(recipe -> recipe.getId().toString()))
-                .filter(recipe -> recipe.matches(container, level))
-                .filter(this::canFitOutput)
-                .findFirst()
-                .orElse(null);
+        return PressRecipe.find(level, items.getStackInSlot(SLOT_INPUT), items.getStackInSlot(SLOT_STAMP),
+                this::canFitOutput);
     }
 
     private boolean canFitOutput(PressRecipe recipe) {

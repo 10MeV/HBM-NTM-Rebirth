@@ -50,6 +50,7 @@ public final class HbmDevelopmentEvents {
             java.util.Set<String> registered = new java.util.HashSet<>();
             for (Class<?> suite : java.util.List.of(EnergyMk2GameTests.class, ConveyorGameTests.class,
                     com.hbm.ntm.gametest.ArmorFallGameTests.class,
+                    com.hbm.ntm.gametest.JetpackLandingGameTests.class,
                     com.hbm.ntm.gametest.RadiationHudGameTests.class,
                     com.hbm.ntm.gametest.RecipeSyncGameTests.class,
                     com.hbm.ntm.gametest.IngredientMatchingGameTests.class,
@@ -62,6 +63,7 @@ public final class HbmDevelopmentEvents {
                     com.hbm.ntm.gametest.ForgeFluidPassiveGameTests.class,
                     com.hbm.ntm.gametest.CraneCompletionGameTests.class,
                     com.hbm.ntm.gametest.ConveyorConsumerCompletionGameTests.class,
+                    com.hbm.ntm.gametest.PneumaticPipeAnchorGameTests.class,
                     com.hbm.ntm.gametest.PneumaticStorageCompletionGameTests.class,
                     com.hbm.ntm.gametest.PneumaticLibraryCompletionGameTests.class,
                     com.hbm.ntm.gametest.PneumaticMetadataCompletionGameTests.class,
@@ -83,6 +85,10 @@ public final class HbmDevelopmentEvents {
                     LegacySurfacePlantGameTests.class, RuntimeLifecycleGameTests.class,
                     com.hbm.ntm.gametest.TurbofanGameTests.class, RBMKConsoleGameTests.class,
                     RBMKNeutronGameTests.class, RBMKFluidGameTests.class, ICFGameTests.class, com.hbm.ntm.gametest.PollutionGameTests.class,
+                    com.hbm.ntm.gametest.AutocalGameTests.class,
+                    com.hbm.ntm.gametest.NetworkControlGameTests.class,
+                    com.hbm.ntm.gametest.PanelRadioGameTests.class,
+                    com.hbm.ntm.gametest.RadioTorchControlGameTests.class,
                     com.hbm.ntm.gametest.ParityRepairGameTests.class,
                     com.hbm.ntm.gametest.NuclearProductionIoGameTests.class,
                     com.hbm.ntm.gametest.SteamPowerIoGameTests.class,
@@ -94,6 +100,7 @@ public final class HbmDevelopmentEvents {
                     com.hbm.ntm.gametest.MachineUpgradeCoverageGameTests.class,
                     com.hbm.ntm.gametest.CleanroomGameTests.class,
                     com.hbm.ntm.gametest.DysonGameTests.class,
+                    com.hbm.ntm.gametest.BlackHoleCompressorGameTests.class,
                     com.hbm.ntm.gametest.EuvLithographyGameTests.class,
                     com.hbm.ntm.gametest.SemiconductorMachineGameTests.class,
                     com.hbm.ntm.gametest.SemiconductorSlotGameTests.class,
@@ -190,6 +197,7 @@ public final class HbmDevelopmentEvents {
 
         EnergyMk2GameTests.register(event);
         event.register(com.hbm.ntm.gametest.ArmorFallGameTests.class);
+        event.register(com.hbm.ntm.gametest.JetpackLandingGameTests.class);
         event.register(com.hbm.ntm.gametest.RadiationHudGameTests.class);
         event.register(com.hbm.ntm.gametest.RecipeSyncGameTests.class);
         event.register(com.hbm.ntm.gametest.IngredientMatchingGameTests.class);
@@ -203,11 +211,13 @@ public final class HbmDevelopmentEvents {
         event.register(com.hbm.ntm.gametest.NuclearConversionGameTests.class);
         event.register(com.hbm.ntm.gametest.CraneCompletionGameTests.class);
         event.register(com.hbm.ntm.gametest.ConveyorConsumerCompletionGameTests.class);
+        event.register(com.hbm.ntm.gametest.PneumaticPipeAnchorGameTests.class);
         event.register(com.hbm.ntm.gametest.PneumaticStorageCompletionGameTests.class);
         event.register(com.hbm.ntm.gametest.PneumaticLibraryCompletionGameTests.class);
         event.register(com.hbm.ntm.gametest.PneumaticMetadataCompletionGameTests.class);
         event.register(com.hbm.ntm.gametest.CleanroomGameTests.class);
         event.register(com.hbm.ntm.gametest.DysonGameTests.class);
+        event.register(com.hbm.ntm.gametest.BlackHoleCompressorGameTests.class);
         event.register(com.hbm.ntm.gametest.SemiconductorMachineGameTests.class);
         event.register(com.hbm.ntm.gametest.SemiconductorSlotGameTests.class);
         event.register(com.hbm.ntm.gametest.SemiconductorTransferGameTests.class);
@@ -253,6 +263,10 @@ public final class HbmDevelopmentEvents {
         RBMKNeutronGameTests.register(event);
         ICFGameTests.register(event);
         event.register(com.hbm.ntm.gametest.PollutionGameTests.class);
+        event.register(com.hbm.ntm.gametest.AutocalGameTests.class);
+        event.register(com.hbm.ntm.gametest.NetworkControlGameTests.class);
+        event.register(com.hbm.ntm.gametest.PanelRadioGameTests.class);
+        event.register(com.hbm.ntm.gametest.RadioTorchControlGameTests.class);
         event.register(com.hbm.ntm.gametest.ParityRepairGameTests.class);
         event.register(com.hbm.ntm.gametest.SteamPowerIoGameTests.class);
         event.register(com.hbm.ntm.gametest.NuclearProductionIoGameTests.class);

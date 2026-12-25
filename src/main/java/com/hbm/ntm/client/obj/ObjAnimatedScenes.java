@@ -15,11 +15,17 @@ public final class ObjAnimatedScenes {
     public static final ResourceLocation EUV = new ResourceLocation(HbmNtm.MOD_ID,
             "models/machines/euv_lithography.scene.json");
     public static final ResourceLocation M2 = new ResourceLocation(HbmNtm.MOD_ID, "models/weapons/m2_200.scene.json");
+    public static final ResourceLocation BLACK_HOLE_COMPRESSOR_STATIC = new ResourceLocation(HbmNtm.MOD_ID,
+            "models/machines/black_hole_compressor_static.scene.json");
+    public static final ResourceLocation BLACK_HOLE_COMPRESSOR_WORK = new ResourceLocation(HbmNtm.MOD_ID,
+            "models/machines/black_hole_compressor_work.scene.json");
     private static final Set<ResourceLocation> SCENES;
     static {
         Set<ResourceLocation> scenes = new LinkedHashSet<>();
         scenes.add(EUV);
         scenes.add(M2);
+        scenes.add(BLACK_HOLE_COMPRESSOR_STATIC);
+        scenes.add(BLACK_HOLE_COMPRESSOR_WORK);
         for (var kind : com.hbm.ntm.block.SemiconductorMachineKind.values()) scenes.add(kind.scene());
         SCENES = Set.copyOf(scenes);
     }

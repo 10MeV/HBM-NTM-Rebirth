@@ -149,6 +149,9 @@ public class MiningLaserMenu extends AbstractContainerMenu implements LegacyUpgr
 
     @Override
     public void provideInfo(UpgradeType type, int level, List<Component> info, boolean extendedInfo) {
+        if (!canProvideInfo(type, level, extendedInfo)) {
+            return;
+        }
         info.add(Component.literal(">>> ")
                 .append(Component.translatable("block.hbm_ntm_rebirth.machine_mining_laser"))
                 .append(" <<<")
@@ -166,7 +169,10 @@ public class MiningLaserMenu extends AbstractContainerMenu implements LegacyUpgr
                     "+" + (2 * level) + "m").withStyle(ChatFormatting.GREEN));
             case FORTUNE -> info.add(Component.translatableWithFallback(KEY_FORTUNE, "Fortune %s",
                     "+" + level).withStyle(ChatFormatting.GREEN));
-            case OVERDRIVE -> info.add(Component.translatable("text.hbm_ntm_rebirth.f91711645937").withStyle(ChatFormatting.RED));
+            case OVERDRIVE -> {
+                info.add(Component.translatable(KEY_SPEED, "x" + (level + 1)).withStyle(ChatFormatting.GREEN));
+                info.add(Component.translatable(KEY_CONSUMPTION, "x" + (level + 1)).withStyle(ChatFormatting.RED));
+            }
             default -> {
                 String key = SPECIAL_UPGRADES.get(type);
                 if (key != null) info.add(Component.translatable(type == UpgradeType.SCREM

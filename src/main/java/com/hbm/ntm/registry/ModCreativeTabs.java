@@ -84,6 +84,7 @@ public final class ModCreativeTabs {
                     .icon(() -> ModBlocks.MACHINE_PRESS.get().asItem().getDefaultInstance())
                     .displayItems((parameters, output) -> {
                         CreativeModeTab.Output dedupedOutput = deduplicating(output);
+                          dedupedOutput.accept(ModBlocks.BLACK_HOLE_COMPRESSOR.get());
                           dedupedOutput.accept(ModBlocks.EUV_LITHOGRAPHY.get());
                           java.util.List.of(ModBlocks.SILICON_CRYSTAL_GROWER, ModBlocks.WAFER_SAW,
                                   ModBlocks.WAFER_DICER, ModBlocks.ULTRAPURE_WATER_MACHINE)
@@ -216,6 +217,8 @@ public final class ModCreativeTabs {
             ModItems.MOB_SPAWN_EGGS.forEach(item -> event.accept(item.get()));
         } else if (event.getTabKey().equals(CreativeModeTabs.COMBAT)) {
             ModItems.VANILLA_COMBAT_ITEMS.forEach(item -> acceptItem(event, item));
+        } else if (event.getTabKey().equals(CreativeModeTabs.TOOLS_AND_UTILITIES)) {
+            acceptItem(event, ModItems.BALEFIRE_AND_STEEL);
         }
     }
 

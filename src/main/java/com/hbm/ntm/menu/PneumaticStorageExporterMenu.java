@@ -7,13 +7,12 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.DataSlot;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
-public class PneumaticStorageExporterMenu extends AbstractContainerMenu {
+public class PneumaticStorageExporterMenu extends PneumaticFilterMenu {
     private final PneumaticStorageExporterBlockEntity blockEntity;
     private boolean continuous;
     private boolean rorConfigured;
@@ -36,7 +35,7 @@ public class PneumaticStorageExporterMenu extends AbstractContainerMenu {
         return HbmInventoryMenuHelper.stillValidBlockEntity(player, blockEntity,
                 HbmInventoryMenuHelper.legacyMenuUseDistanceSqr(blockEntity));
     }
-    @Override public ItemStack quickMoveStack(Player player, int index) { if (index < 0 || index >= 18) return ItemStack.EMPTY; return HbmInventoryMenuHelper.moveMachineStack(slots, this::moveItemStackTo, index, 18, 18, 54, 0, 0); }
+    @Override public ItemStack quickMoveStack(Player player, int index) { if (index < PneumaticStorageExporterBlockEntity.FILTER_SLOT_COUNT || index >= 18) return ItemStack.EMPTY; return HbmInventoryMenuHelper.moveMachineStack(slots, this::moveItemStackTo, index, 18, 18, 54, 0, 0); }
     @Override public void clicked(int slotId, int button, ClickType clickType, Player player) {
         if (slotId >= 0 && slotId < PneumaticStorageExporterBlockEntity.FILTER_SLOT_COUNT) {
             slots.get(slotId).set(getCarried());

@@ -92,7 +92,7 @@ public class WoodBurnerBlockEntity extends HbmEnergyAndFluidBlockEntity
             return isItemValid(slot, stack) ? super.insertItem(slot, stack, simulate) : stack;
         }
     };
-    private final LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> new AccessibleItemHandler());
+    private LazyOptional<IItemHandler> itemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new AccessibleItemHandler());
 
     private int burnTime;
     private int maxBurnTime;
@@ -471,6 +471,12 @@ public class WoodBurnerBlockEntity extends HbmEnergyAndFluidBlockEntity
         if (tag.contains("t_type") || tag.contains("t")) {
             tank.readFromNbt(tag, "t");
         }
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        itemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new AccessibleItemHandler());
     }
 
     @Override

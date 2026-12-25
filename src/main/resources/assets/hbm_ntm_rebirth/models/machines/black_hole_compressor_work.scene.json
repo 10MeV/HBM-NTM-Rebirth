@@ -1,0 +1,1924 @@
+{
+  "format": 1,
+  "source_sha256": "64e91f3b32dfd9a66b5f118701a659610e850e515e5c9b41d41a85751cb8fdd3",
+  "fps": 30.0,
+  "frame_start": 1,
+  "frame_end": 96,
+  "duration_ms": 3200,
+  "model": "hbm_ntm_rebirth:models/machines/black_hole_compressor_work.obj",
+  "animation": "hbm_ntm_rebirth:models/machines/black_hole_compressor_work.animation.json",
+  "materials": {
+    "hbm_machine_atlas": {
+      "frames": [
+        [
+          0,
+          {
+            "texture": "hbm_ntm_rebirth:textures/models/machines/black_hole_compressor/5ed782b968e2f13333aad8c5.png",
+            "emissive": false,
+            "translucent": false
+          }
+        ]
+      ]
+    },
+    "hbm_field_indicators": {
+      "frames": [
+        [
+          0,
+          {
+            "texture": "hbm_ntm_rebirth:textures/models/machines/black_hole_compressor/5ed782b968e2f13333aad8c5.png",
+            "emissive": true,
+            "translucent": false
+          }
+        ]
+      ]
+    },
+    "hbm_power_bus": {
+      "frames": [
+        [
+          0,
+          {
+            "texture": "hbm_ntm_rebirth:textures/models/machines/black_hole_compressor/5ed782b968e2f13333aad8c5.png",
+            "emissive": true,
+            "translucent": false
+          }
+        ]
+      ]
+    },
+    "hbm_scope": {
+      "frames": [
+        [
+          0,
+          {
+            "texture": "hbm_ntm_rebirth:textures/models/machines/black_hole_compressor/7e7836f6a1ddb6f4ccce24ce.png",
+            "emissive": true,
+            "translucent": false
+          }
+        ],
+        [
+          533,
+          {
+            "texture": "hbm_ntm_rebirth:textures/models/machines/black_hole_compressor/e6bb1ae493c98858e1e85826.png",
+            "emissive": true,
+            "translucent": false
+          }
+        ],
+        [
+          1067,
+          {
+            "texture": "hbm_ntm_rebirth:textures/models/machines/black_hole_compressor/b25c7a07a2b150e74dcf1862.png",
+            "emissive": true,
+            "translucent": false
+          }
+        ],
+        [
+          1600,
+          {
+            "texture": "hbm_ntm_rebirth:textures/models/machines/black_hole_compressor/fa6772615c4a58255bc7167e.png",
+            "emissive": true,
+            "translucent": false
+          }
+        ],
+        [
+          2133,
+          {
+            "texture": "hbm_ntm_rebirth:textures/models/machines/black_hole_compressor/a262deb12d9d6d8d32c7e9ff.png",
+            "emissive": true,
+            "translucent": false
+          }
+        ],
+        [
+          2667,
+          {
+            "texture": "hbm_ntm_rebirth:textures/models/machines/black_hole_compressor/5622eb86424ef276b3df1ba0.png",
+            "emissive": true,
+            "translucent": false
+          }
+        ]
+      ]
+    },
+    "hbm_arc_welder_ports": {
+      "frames": [
+        [
+          0,
+          {
+            "texture": "hbm_ntm_rebirth:textures/models/machines/black_hole_compressor/f8693c7f11a618bc8106cf81.png",
+            "emissive": false,
+            "translucent": false
+          }
+        ]
+      ]
+    }
+  },
+  "parts": [
+    {
+      "name": "part_000",
+      "bus": null,
+      "material": "hbm_machine_atlas",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "000 Port W2",
+        "001 Connector canopy",
+        "002 Flange stud plate",
+        "003 Port W1",
+        "004 Connector canopy",
+        "005 Flange stud plate",
+        "006 Port E2",
+        "007 Connector canopy",
+        "008 Flange stud plate",
+        "009 Port E1",
+        "010 Connector canopy",
+        "011 Flange stud plate",
+        "012 Lower skin",
+        "013 Octagon bed",
+        "014 Apron",
+        "015 Service riser",
+        "016 Bus disconnect",
+        "017 Manifold frame",
+        "018 Feed bus",
+        "019 Anchor skid",
+        "020 Anchor block",
+        "021 Seating",
+        "022 Bolt rail",
+        "023 Safety tab",
+        "024 Pin",
+        "025 Pin",
+        "026 Bolt rail",
+        "027 Safety tab",
+        "028 Pin",
+        "029 Pin",
+        "030 Anchor skid",
+        "031 Anchor block",
+        "032 Seating",
+        "033 Bolt rail",
+        "034 Safety tab",
+        "035 Pin",
+        "036 Pin",
+        "037 Bolt rail",
+        "038 Safety tab",
+        "039 Pin",
+        "058 Service riser",
+        "059 Bus disconnect",
+        "060 Manifold frame",
+        "061 Feed bus",
+        "062 Anchor skid",
+        "063 Anchor block",
+        "064 Seating",
+        "065 Bolt rail",
+        "066 Safety tab",
+        "067 Pin",
+        "068 Pin",
+        "069 Bolt rail",
+        "070 Safety tab",
+        "071 Pin",
+        "072 Pin",
+        "073 Anchor skid",
+        "074 Anchor block",
+        "075 Seating",
+        "076 Bolt rail",
+        "077 Safety tab",
+        "078 Pin",
+        "079 Pin",
+        "080 Bolt rail",
+        "081 Safety tab",
+        "083 Pin",
+        "041 Heat exchanger",
+        "042 Adapter seat",
+        "043 Crimp ring",
+        "044 Coupling line",
+        "045 Pipe gland",
+        "046 Socket",
+        "047 Header crossover",
+        "048 Arc pin",
+        "049 Adapter seat",
+        "050 Crimp ring",
+        "051 Coupling line",
+        "052 Pipe gland",
+        "053 Socket",
+        "054 Header crossover",
+        "055 Arc pin",
+        "056 Shunt",
+        "057 Load bars",
+        "084 Heat exchanger",
+        "085 Adapter seat",
+        "086 Crimp ring",
+        "087 Coupling line",
+        "088 Pipe gland",
+        "089 Socket",
+        "090 Header crossover",
+        "091 Arc pin",
+        "092 Adapter seat",
+        "093 Crimp ring",
+        "094 Coupling line",
+        "095 Pipe gland",
+        "096 Socket",
+        "097 Header crossover",
+        "098 Arc pin",
+        "099 Shunt",
+        "100 Load bars",
+        "101 Main bearing",
+        "102 Radial slide",
+        "103 Safety key",
+        "106 Guide block",
+        "107 Index bolt",
+        "108 Radial slide",
+        "109 Safety key",
+        "112 Guide block",
+        "113 Index bolt",
+        "114 Radial slide",
+        "115 Safety key",
+        "118 Guide block",
+        "119 Index bolt",
+        "120 Radial slide",
+        "121 Safety key",
+        "124 Guide block",
+        "125 Index bolt",
+        "126 Radial slide",
+        "127 Safety key",
+        "130 Guide block",
+        "131 Index bolt",
+        "132 Radial slide",
+        "133 Safety key",
+        "136 Guide block",
+        "137 Index bolt",
+        "138 Radial slide",
+        "139 Safety key",
+        "142 Guide block",
+        "143 Index bolt",
+        "144 Radial slide",
+        "145 Safety key",
+        "148 Guide block",
+        "149 Index bolt",
+        "150 Continuous ring",
+        "151 Concentrator",
+        "152 Crown shoe",
+        "153 Bucking coil",
+        "157 Lock guard",
+        "158 Display band",
+        "160 Heat exchanger",
+        "161 Jaw",
+        "162 Clamping nut",
+        "163 Jaw",
+        "164 Clamping nut",
+        "165 Ring interlock",
+        "168 Teeth",
+        "169 Crown shoe",
+        "170 Bucking coil",
+        "174 Channel",
+        "177 Teeth",
+        "178 Crown shoe",
+        "179 Bucking coil",
+        "183 Lock guard",
+        "184 Display band",
+        "186 Heat exchanger",
+        "187 Jaw",
+        "188 Clamping nut",
+        "189 Jaw",
+        "190 Clamping nut",
+        "191 Ring interlock",
+        "194 Teeth",
+        "195 Crown shoe",
+        "196 Bucking coil",
+        "200 Channel",
+        "203 Teeth",
+        "204 Crown shoe",
+        "205 Bucking coil",
+        "209 Lock guard",
+        "210 Display band",
+        "212 Heat exchanger",
+        "213 Jaw",
+        "214 Clamping nut",
+        "215 Jaw",
+        "216 Clamping nut",
+        "217 Ring interlock",
+        "220 Teeth",
+        "221 Crown shoe",
+        "222 Bucking coil",
+        "226 Channel",
+        "229 Teeth",
+        "230 Crown shoe",
+        "231 Bucking coil",
+        "235 Lock guard",
+        "236 Display band",
+        "238 Heat exchanger",
+        "239 Jaw",
+        "240 Clamping nut",
+        "241 Jaw",
+        "242 Clamping nut",
+        "243 Ring interlock",
+        "246 Teeth",
+        "247 Crown shoe",
+        "248 Bucking coil",
+        "252 Channel",
+        "255 Teeth",
+        "256 Foot",
+        "257 Bearing frame",
+        "258 Diagonal support",
+        "259 Bridge",
+        "260 Cap",
+        "261 Locking plate",
+        "262 Bridge bolt",
+        "263 Fork",
+        "264 Bearing cover",
+        "265 Drain valve",
+        "266 Bush",
+        "267 Retaining nut",
+        "268 Key",
+        "269 Key slot",
+        "270 Lift rod",
+        "271 Hydraulic jacket",
+        "272 Nut ring",
+        "273 Nut ring",
+        "274 Nut ring",
+        "275 Pivot",
+        "276 Socket head",
+        "277 Guide rail",
+        "278 Feed return",
+        "279 Pipe union",
+        "280 Socket seat",
+        "281 Bridge bolt",
+        "282 Fork",
+        "283 Bearing cover",
+        "284 Drain valve",
+        "285 Bush",
+        "286 Retaining nut",
+        "287 Key",
+        "288 Key slot",
+        "289 Lift rod",
+        "290 Hydraulic jacket",
+        "291 Nut ring",
+        "292 Nut ring",
+        "293 Nut ring",
+        "294 Pivot",
+        "295 Socket head",
+        "296 Guide rail",
+        "297 Feed return",
+        "298 Pipe union",
+        "299 Socket seat",
+        "300 Stator bed",
+        "301 Copper winding",
+        "302 Coil strap",
+        "303 Coil strap",
+        "304 Coil strap",
+        "305 Coil strap",
+        "306 Coil strap",
+        "307 Coil strap",
+        "308 Coil strap",
+        "309 Rail",
+        "310 Rail lip",
+        "311 Rail",
+        "312 Rail lip",
+        "313 Header plate",
+        "314 Heel plate",
+        "315 Backplate",
+        "316 Shoulder",
+        "317 Thermal vent",
+        "318 Lift eye",
+        "319 Lift slot",
+        "320 Hydraulic barrel",
+        "323 Compression clamp",
+        "324 Compression clamp",
+        "325 Runner",
+        "326 Draw pin",
+        "328 Runner",
+        "329 Draw pin",
+        "331 Foot",
+        "332 Bearing frame",
+        "333 Diagonal support",
+        "334 Bridge",
+        "335 Cap",
+        "336 Locking plate",
+        "337 Bridge bolt",
+        "338 Fork",
+        "339 Bearing cover",
+        "340 Drain valve",
+        "341 Bush",
+        "342 Retaining nut",
+        "343 Key",
+        "344 Key slot",
+        "345 Lift rod",
+        "346 Hydraulic jacket",
+        "347 Nut ring",
+        "348 Nut ring",
+        "349 Nut ring",
+        "350 Pivot",
+        "351 Socket head",
+        "352 Guide rail",
+        "353 Feed return",
+        "354 Pipe union",
+        "355 Socket seat",
+        "356 Bridge bolt",
+        "357 Fork",
+        "358 Bearing cover",
+        "359 Drain valve",
+        "360 Bush",
+        "361 Retaining nut",
+        "362 Key",
+        "363 Key slot",
+        "364 Lift rod",
+        "365 Hydraulic jacket",
+        "366 Nut ring",
+        "367 Nut ring",
+        "368 Nut ring",
+        "369 Pivot",
+        "370 Socket head",
+        "371 Guide rail",
+        "372 Feed return",
+        "373 Pipe union",
+        "374 Socket seat",
+        "375 Stator bed",
+        "376 Copper winding",
+        "377 Coil strap",
+        "378 Coil strap",
+        "379 Coil strap",
+        "380 Coil strap",
+        "381 Coil strap",
+        "382 Coil strap",
+        "383 Coil strap",
+        "384 Rail",
+        "385 Rail lip",
+        "386 Rail",
+        "387 Rail lip",
+        "388 Header plate",
+        "389 Heel plate",
+        "390 Backplate",
+        "391 Shoulder",
+        "392 Thermal vent",
+        "393 Lift eye",
+        "394 Lift slot",
+        "395 Hydraulic barrel",
+        "398 Compression clamp",
+        "399 Compression clamp",
+        "400 Runner",
+        "401 Draw pin",
+        "403 Runner",
+        "404 Draw pin",
+        "406 Foot",
+        "407 Bearing frame",
+        "408 Diagonal support",
+        "409 Bridge",
+        "410 Cap",
+        "411 Locking plate",
+        "412 Bridge bolt",
+        "413 Fork",
+        "414 Bearing cover",
+        "415 Drain valve",
+        "416 Bush",
+        "417 Retaining nut",
+        "418 Key",
+        "419 Key slot",
+        "420 Lift rod",
+        "421 Hydraulic jacket",
+        "422 Nut ring",
+        "423 Nut ring",
+        "424 Nut ring",
+        "425 Pivot",
+        "426 Socket head",
+        "427 Guide rail",
+        "428 Feed return",
+        "429 Pipe union",
+        "430 Socket seat",
+        "431 Bridge bolt",
+        "432 Fork",
+        "433 Bearing cover",
+        "434 Drain valve",
+        "435 Bush",
+        "436 Retaining nut",
+        "437 Key",
+        "438 Key slot",
+        "439 Lift rod",
+        "440 Hydraulic jacket",
+        "441 Nut ring",
+        "442 Nut ring",
+        "443 Nut ring",
+        "444 Pivot",
+        "445 Socket head",
+        "446 Guide rail",
+        "447 Feed return",
+        "448 Pipe union",
+        "449 Socket seat",
+        "450 Stator bed",
+        "451 Copper winding",
+        "452 Coil strap",
+        "453 Coil strap",
+        "454 Coil strap",
+        "455 Coil strap",
+        "456 Coil strap",
+        "457 Coil strap",
+        "458 Coil strap",
+        "459 Rail",
+        "460 Rail lip",
+        "461 Rail",
+        "462 Rail lip",
+        "463 Header plate",
+        "464 Heel plate",
+        "465 Backplate",
+        "466 Shoulder",
+        "467 Thermal vent",
+        "468 Lift eye",
+        "469 Lift slot",
+        "470 Hydraulic barrel",
+        "473 Compression clamp",
+        "474 Compression clamp",
+        "475 Runner",
+        "476 Draw pin",
+        "478 Runner",
+        "479 Draw pin",
+        "481 Foot",
+        "482 Bearing frame",
+        "483 Diagonal support",
+        "484 Bridge",
+        "485 Cap",
+        "486 Locking plate",
+        "487 Bridge bolt",
+        "488 Fork",
+        "489 Bearing cover",
+        "490 Drain valve",
+        "491 Bush",
+        "492 Retaining nut",
+        "493 Key",
+        "494 Key slot",
+        "495 Lift rod",
+        "496 Hydraulic jacket",
+        "497 Nut ring",
+        "498 Nut ring",
+        "499 Nut ring",
+        "500 Pivot",
+        "501 Socket head",
+        "502 Guide rail",
+        "503 Feed return",
+        "504 Pipe union",
+        "505 Socket seat",
+        "506 Bridge bolt",
+        "507 Fork",
+        "508 Bearing cover",
+        "509 Drain valve",
+        "510 Bush",
+        "511 Retaining nut",
+        "512 Key",
+        "513 Key slot",
+        "514 Lift rod",
+        "515 Hydraulic jacket",
+        "516 Nut ring",
+        "517 Nut ring",
+        "518 Nut ring",
+        "519 Pivot",
+        "520 Socket head",
+        "521 Guide rail",
+        "522 Feed return",
+        "523 Pipe union",
+        "524 Socket seat",
+        "525 Stator bed",
+        "526 Copper winding",
+        "527 Coil strap",
+        "528 Coil strap",
+        "529 Coil strap",
+        "530 Coil strap",
+        "531 Coil strap",
+        "532 Coil strap",
+        "533 Coil strap",
+        "534 Rail",
+        "535 Rail lip",
+        "536 Rail",
+        "537 Rail lip",
+        "538 Header plate",
+        "539 Heel plate",
+        "540 Backplate",
+        "541 Shoulder",
+        "542 Thermal vent",
+        "543 Lift eye",
+        "544 Lift slot",
+        "545 Hydraulic barrel",
+        "548 Compression clamp",
+        "549 Compression clamp",
+        "550 Runner",
+        "551 Draw pin",
+        "553 Runner",
+        "554 Draw pin",
+        "556 Intake plinth",
+        "557 Intake",
+        "558 Mouth",
+        "559 Slot",
+        "560 Caution lip",
+        "576 Cabinet foot",
+        "577 Cabinet",
+        "578 Keypad",
+        "579 Screen brace",
+        "580 Display bezel",
+        "581 Scope",
+        "582 Bank selector",
+        "583 Switch",
+        "584 Switch",
+        "585 Switch",
+        "586 JB-2",
+        "587 Warning badge",
+        "588 Beacon base",
+        "589 Emergency lamp",
+        "590 Shield",
+        "591 Cooler",
+        "592 Radiator",
+        "593 Channel",
+        "594 Accumulator",
+        "595 Band",
+        "596 Band",
+        "597 Head",
+        "598 Bypass",
+        "599 Pipe band",
+        "600 Pipe band",
+        "601 Adapter",
+        "602 Oil level glass",
+        "603 Channel",
+        "604 Accumulator",
+        "605 Band",
+        "606 Band",
+        "607 Head",
+        "608 Bypass",
+        "609 Pipe band",
+        "610 Pipe band",
+        "611 Adapter",
+        "612 Oil level glass",
+        "613 Link"
+      ]
+    },
+    {
+      "name": "part_001",
+      "bus": null,
+      "material": "hbm_field_indicators",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "101 Main bearing",
+        "151 Concentrator",
+        "159 Pulse strip",
+        "185 Pulse strip",
+        "211 Pulse strip",
+        "237 Pulse strip"
+      ]
+    },
+    {
+      "name": "part_002",
+      "bus": "104_die_segment",
+      "material": "hbm_machine_atlas",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "104 Die segment"
+      ]
+    },
+    {
+      "name": "part_003",
+      "bus": "105_flux_inset",
+      "material": "hbm_field_indicators",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "105 Flux inset"
+      ]
+    },
+    {
+      "name": "part_004",
+      "bus": "110_die_segment",
+      "material": "hbm_machine_atlas",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "110 Die segment"
+      ]
+    },
+    {
+      "name": "part_005",
+      "bus": "111_flux_inset",
+      "material": "hbm_field_indicators",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "111 Flux inset"
+      ]
+    },
+    {
+      "name": "part_006",
+      "bus": "116_die_segment",
+      "material": "hbm_machine_atlas",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "116 Die segment"
+      ]
+    },
+    {
+      "name": "part_007",
+      "bus": "117_flux_inset",
+      "material": "hbm_field_indicators",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "117 Flux inset"
+      ]
+    },
+    {
+      "name": "part_008",
+      "bus": "122_die_segment",
+      "material": "hbm_machine_atlas",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "122 Die segment"
+      ]
+    },
+    {
+      "name": "part_009",
+      "bus": "123_flux_inset",
+      "material": "hbm_field_indicators",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "123 Flux inset"
+      ]
+    },
+    {
+      "name": "part_010",
+      "bus": "128_die_segment",
+      "material": "hbm_machine_atlas",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "128 Die segment"
+      ]
+    },
+    {
+      "name": "part_011",
+      "bus": "129_flux_inset",
+      "material": "hbm_field_indicators",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "129 Flux inset"
+      ]
+    },
+    {
+      "name": "part_012",
+      "bus": "134_die_segment",
+      "material": "hbm_machine_atlas",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "134 Die segment"
+      ]
+    },
+    {
+      "name": "part_013",
+      "bus": "135_flux_inset",
+      "material": "hbm_field_indicators",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "135 Flux inset"
+      ]
+    },
+    {
+      "name": "part_014",
+      "bus": "140_die_segment",
+      "material": "hbm_machine_atlas",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "140 Die segment"
+      ]
+    },
+    {
+      "name": "part_015",
+      "bus": "141_flux_inset",
+      "material": "hbm_field_indicators",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "141 Flux inset"
+      ]
+    },
+    {
+      "name": "part_016",
+      "bus": "146_die_segment",
+      "material": "hbm_machine_atlas",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "146 Die segment"
+      ]
+    },
+    {
+      "name": "part_017",
+      "bus": "147_flux_inset",
+      "material": "hbm_field_indicators",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "147 Flux inset"
+      ]
+    },
+    {
+      "name": "part_018",
+      "bus": "154_inner_rim",
+      "material": "hbm_machine_atlas",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "154 Inner rim"
+      ]
+    },
+    {
+      "name": "part_019",
+      "bus": "155_vane",
+      "material": "hbm_machine_atlas",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "155 Vane"
+      ]
+    },
+    {
+      "name": "part_020",
+      "bus": "156_upper_arc",
+      "material": "hbm_field_indicators",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "156 Upper arc"
+      ]
+    },
+    {
+      "name": "part_021",
+      "bus": "166_crown_lip",
+      "material": "hbm_machine_atlas",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "166 Crown lip"
+      ]
+    },
+    {
+      "name": "part_022",
+      "bus": "167_compression_throat",
+      "material": "hbm_machine_atlas",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "167 Compression throat"
+      ]
+    },
+    {
+      "name": "part_023",
+      "bus": "167_compression_throat",
+      "material": "hbm_power_bus",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "167 Compression throat"
+      ]
+    },
+    {
+      "name": "part_024",
+      "bus": "171_inner_rim",
+      "material": "hbm_machine_atlas",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "171 Inner rim"
+      ]
+    },
+    {
+      "name": "part_025",
+      "bus": "172_vane",
+      "material": "hbm_machine_atlas",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "172 Vane"
+      ]
+    },
+    {
+      "name": "part_026",
+      "bus": "173_upper_arc",
+      "material": "hbm_field_indicators",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "173 Upper arc"
+      ]
+    },
+    {
+      "name": "part_027",
+      "bus": "175_crown_lip",
+      "material": "hbm_machine_atlas",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "175 Crown lip"
+      ]
+    },
+    {
+      "name": "part_028",
+      "bus": "176_compression_throat",
+      "material": "hbm_machine_atlas",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "176 Compression throat"
+      ]
+    },
+    {
+      "name": "part_029",
+      "bus": "176_compression_throat",
+      "material": "hbm_power_bus",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "176 Compression throat"
+      ]
+    },
+    {
+      "name": "part_030",
+      "bus": "180_inner_rim",
+      "material": "hbm_machine_atlas",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "180 Inner rim"
+      ]
+    },
+    {
+      "name": "part_031",
+      "bus": "181_vane",
+      "material": "hbm_machine_atlas",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "181 Vane"
+      ]
+    },
+    {
+      "name": "part_032",
+      "bus": "182_upper_arc",
+      "material": "hbm_field_indicators",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "182 Upper arc"
+      ]
+    },
+    {
+      "name": "part_033",
+      "bus": "192_crown_lip",
+      "material": "hbm_machine_atlas",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "192 Crown lip"
+      ]
+    },
+    {
+      "name": "part_034",
+      "bus": "193_compression_throat",
+      "material": "hbm_machine_atlas",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "193 Compression throat"
+      ]
+    },
+    {
+      "name": "part_035",
+      "bus": "193_compression_throat",
+      "material": "hbm_power_bus",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "193 Compression throat"
+      ]
+    },
+    {
+      "name": "part_036",
+      "bus": "197_inner_rim",
+      "material": "hbm_machine_atlas",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "197 Inner rim"
+      ]
+    },
+    {
+      "name": "part_037",
+      "bus": "198_vane",
+      "material": "hbm_machine_atlas",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "198 Vane"
+      ]
+    },
+    {
+      "name": "part_038",
+      "bus": "199_upper_arc",
+      "material": "hbm_field_indicators",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "199 Upper arc"
+      ]
+    },
+    {
+      "name": "part_039",
+      "bus": "201_crown_lip",
+      "material": "hbm_machine_atlas",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "201 Crown lip"
+      ]
+    },
+    {
+      "name": "part_040",
+      "bus": "202_compression_throat",
+      "material": "hbm_machine_atlas",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "202 Compression throat"
+      ]
+    },
+    {
+      "name": "part_041",
+      "bus": "202_compression_throat",
+      "material": "hbm_power_bus",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "202 Compression throat"
+      ]
+    },
+    {
+      "name": "part_042",
+      "bus": "206_inner_rim",
+      "material": "hbm_machine_atlas",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "206 Inner rim"
+      ]
+    },
+    {
+      "name": "part_043",
+      "bus": "207_vane",
+      "material": "hbm_machine_atlas",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "207 Vane"
+      ]
+    },
+    {
+      "name": "part_044",
+      "bus": "208_upper_arc",
+      "material": "hbm_field_indicators",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "208 Upper arc"
+      ]
+    },
+    {
+      "name": "part_045",
+      "bus": "218_crown_lip",
+      "material": "hbm_machine_atlas",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "218 Crown lip"
+      ]
+    },
+    {
+      "name": "part_046",
+      "bus": "219_compression_throat",
+      "material": "hbm_machine_atlas",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "219 Compression throat"
+      ]
+    },
+    {
+      "name": "part_047",
+      "bus": "219_compression_throat",
+      "material": "hbm_power_bus",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "219 Compression throat"
+      ]
+    },
+    {
+      "name": "part_048",
+      "bus": "223_inner_rim",
+      "material": "hbm_machine_atlas",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "223 Inner rim"
+      ]
+    },
+    {
+      "name": "part_049",
+      "bus": "224_vane",
+      "material": "hbm_machine_atlas",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "224 Vane"
+      ]
+    },
+    {
+      "name": "part_050",
+      "bus": "225_upper_arc",
+      "material": "hbm_field_indicators",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "225 Upper arc"
+      ]
+    },
+    {
+      "name": "part_051",
+      "bus": "227_crown_lip",
+      "material": "hbm_machine_atlas",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "227 Crown lip"
+      ]
+    },
+    {
+      "name": "part_052",
+      "bus": "228_compression_throat",
+      "material": "hbm_machine_atlas",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "228 Compression throat"
+      ]
+    },
+    {
+      "name": "part_053",
+      "bus": "228_compression_throat",
+      "material": "hbm_power_bus",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "228 Compression throat"
+      ]
+    },
+    {
+      "name": "part_054",
+      "bus": "232_inner_rim",
+      "material": "hbm_machine_atlas",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "232 Inner rim"
+      ]
+    },
+    {
+      "name": "part_055",
+      "bus": "233_vane",
+      "material": "hbm_machine_atlas",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "233 Vane"
+      ]
+    },
+    {
+      "name": "part_056",
+      "bus": "234_upper_arc",
+      "material": "hbm_field_indicators",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "234 Upper arc"
+      ]
+    },
+    {
+      "name": "part_057",
+      "bus": "244_crown_lip",
+      "material": "hbm_machine_atlas",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "244 Crown lip"
+      ]
+    },
+    {
+      "name": "part_058",
+      "bus": "245_compression_throat",
+      "material": "hbm_machine_atlas",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "245 Compression throat"
+      ]
+    },
+    {
+      "name": "part_059",
+      "bus": "245_compression_throat",
+      "material": "hbm_power_bus",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "245 Compression throat"
+      ]
+    },
+    {
+      "name": "part_060",
+      "bus": "249_inner_rim",
+      "material": "hbm_machine_atlas",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "249 Inner rim"
+      ]
+    },
+    {
+      "name": "part_061",
+      "bus": "250_vane",
+      "material": "hbm_machine_atlas",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "250 Vane"
+      ]
+    },
+    {
+      "name": "part_062",
+      "bus": "251_upper_arc",
+      "material": "hbm_field_indicators",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "251 Upper arc"
+      ]
+    },
+    {
+      "name": "part_063",
+      "bus": "253_crown_lip",
+      "material": "hbm_machine_atlas",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "253 Crown lip"
+      ]
+    },
+    {
+      "name": "part_064",
+      "bus": "254_compression_throat",
+      "material": "hbm_machine_atlas",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "254 Compression throat"
+      ]
+    },
+    {
+      "name": "part_065",
+      "bus": "254_compression_throat",
+      "material": "hbm_power_bus",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "254 Compression throat"
+      ]
+    },
+    {
+      "name": "part_066",
+      "bus": "321_thrust_die",
+      "material": "hbm_machine_atlas",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "321 Thrust die"
+      ]
+    },
+    {
+      "name": "part_067",
+      "bus": "322_contact_light",
+      "material": "hbm_machine_atlas",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "322 Contact light"
+      ]
+    },
+    {
+      "name": "part_068",
+      "bus": "322_contact_light",
+      "material": "hbm_field_indicators",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "322 Contact light"
+      ]
+    },
+    {
+      "name": "part_069",
+      "bus": "327_die_key",
+      "material": "hbm_machine_atlas",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "327 Die key"
+      ]
+    },
+    {
+      "name": "part_070",
+      "bus": "330_die_key",
+      "material": "hbm_machine_atlas",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "330 Die key"
+      ]
+    },
+    {
+      "name": "part_071",
+      "bus": "396_thrust_die",
+      "material": "hbm_machine_atlas",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "396 Thrust die"
+      ]
+    },
+    {
+      "name": "part_072",
+      "bus": "397_contact_light",
+      "material": "hbm_machine_atlas",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "397 Contact light"
+      ]
+    },
+    {
+      "name": "part_073",
+      "bus": "397_contact_light",
+      "material": "hbm_field_indicators",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "397 Contact light"
+      ]
+    },
+    {
+      "name": "part_074",
+      "bus": "402_die_key",
+      "material": "hbm_machine_atlas",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "402 Die key"
+      ]
+    },
+    {
+      "name": "part_075",
+      "bus": "405_die_key",
+      "material": "hbm_machine_atlas",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "405 Die key"
+      ]
+    },
+    {
+      "name": "part_076",
+      "bus": "471_thrust_die",
+      "material": "hbm_machine_atlas",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "471 Thrust die"
+      ]
+    },
+    {
+      "name": "part_077",
+      "bus": "472_contact_light",
+      "material": "hbm_machine_atlas",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "472 Contact light"
+      ]
+    },
+    {
+      "name": "part_078",
+      "bus": "472_contact_light",
+      "material": "hbm_field_indicators",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "472 Contact light"
+      ]
+    },
+    {
+      "name": "part_079",
+      "bus": "477_die_key",
+      "material": "hbm_machine_atlas",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "477 Die key"
+      ]
+    },
+    {
+      "name": "part_080",
+      "bus": "480_die_key",
+      "material": "hbm_machine_atlas",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "480 Die key"
+      ]
+    },
+    {
+      "name": "part_081",
+      "bus": "546_thrust_die",
+      "material": "hbm_machine_atlas",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "546 Thrust die"
+      ]
+    },
+    {
+      "name": "part_082",
+      "bus": "547_contact_light",
+      "material": "hbm_machine_atlas",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "547 Contact light"
+      ]
+    },
+    {
+      "name": "part_083",
+      "bus": "547_contact_light",
+      "material": "hbm_field_indicators",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "547 Contact light"
+      ]
+    },
+    {
+      "name": "part_084",
+      "bus": "552_die_key",
+      "material": "hbm_machine_atlas",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "552 Die key"
+      ]
+    },
+    {
+      "name": "part_085",
+      "bus": "555_die_key",
+      "material": "hbm_machine_atlas",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "555 Die key"
+      ]
+    },
+    {
+      "name": "part_086",
+      "bus": null,
+      "material": "hbm_scope",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "581 Scope"
+      ]
+    },
+    {
+      "name": "part_087",
+      "bus": null,
+      "material": "hbm_power_bus",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "583 Switch",
+        "585 Switch",
+        "589 Emergency lamp"
+      ]
+    },
+    {
+      "name": "part_088",
+      "bus": null,
+      "material": "hbm_arc_welder_ports",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "RS_INPUT",
+        "RS_OUTPUT"
+      ]
+    }
+  ],
+  "ports": [],
+  "footprint": [
+    7,
+    5,
+    7
+  ],
+  "bounds": [
+    [
+      0.0,
+      0.0,
+      0.0
+    ],
+    [
+      7.0,
+      4.9453125,
+      6.962500095367432
+    ]
+  ],
+  "geometry": null,
+  "material_bake": {
+    "radial_resolution": 512,
+    "interpolation": "nearest",
+    "lighting": "Minecraft lightmap; positive source emission uses fullbright"
+  },
+  "loop_closure_frame": 97,
+  "core_cell": [
+    3,
+    0,
+    3
+  ],
+  "front": "north",
+  "black_hole_center": [
+    3.5,
+    2.6875,
+    3.5
+  ]
+}

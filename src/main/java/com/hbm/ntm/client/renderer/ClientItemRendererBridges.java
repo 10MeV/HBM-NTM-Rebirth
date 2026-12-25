@@ -7,6 +7,10 @@ public final class ClientItemRendererBridges {
     private ClientItemRendererBridges() {
     }
 
+    public static void acceptBlackHoleCompressor(Consumer<IClientItemExtensions> consumer) {
+        LegacyItemRendererBridge.accept(consumer, () -> BlackHoleCompressorItemRenderer.INSTANCE);
+    }
+
     public static void acceptEuvLithography(Consumer<IClientItemExtensions> consumer) {
         LegacyItemRendererBridge.accept(consumer, () -> EuvLithographyItemRenderer.INSTANCE);
     }
@@ -49,10 +53,6 @@ public final class ClientItemRendererBridges {
 
     public static void acceptPoleSatelliteReceiver(Consumer<IClientItemExtensions> consumer) {
         LegacyItemRendererBridge.accept(consumer, () -> PoleSatelliteReceiverItemRenderer.INSTANCE);
-    }
-
-    public static void acceptPistonInserter(Consumer<IClientItemExtensions> consumer) {
-        LegacyItemRendererBridge.accept(consumer, () -> PistonInserterItemRenderer.INSTANCE);
     }
 
     public static void acceptCranePartitioner(Consumer<IClientItemExtensions> consumer) {
@@ -105,6 +105,10 @@ public final class ClientItemRendererBridges {
 
     public static void acceptShimmerWeapon(Consumer<IClientItemExtensions> consumer) {
         LegacyWeaponItemTransforms.accept(consumer, () -> LegacyShimmerWeaponItemRenderer.INSTANCE);
+    }
+
+    public static void acceptDiamondGavel(Consumer<IClientItemExtensions> consumer) {
+        LegacyWeaponItemTransforms.accept(consumer, () -> DiamondGavelItemRenderer.INSTANCE);
     }
 
     public static void acceptSignWeapon(Consumer<IClientItemExtensions> consumer) {

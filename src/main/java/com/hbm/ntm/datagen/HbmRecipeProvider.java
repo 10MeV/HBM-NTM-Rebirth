@@ -272,9 +272,9 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .pattern("PRP")
                 .pattern("IRI")
                 .define('I', ModItems.STEEL_PLATE.get())
-                .define('R', block("block_copper"))
+                .define('R', forgeTag("storage_blocks/copper"))
                 .define('P', polymerPlate)
-                .unlockedBy("has_copper_block", has(block("block_copper")))
+                .unlockedBy("has_copper_block", has(Blocks.COPPER_BLOCK))
                 .save(consumer, id("energy/capacitor_copper"));
 
         ShapedRecipeBuilder.shaped(RecipeCategory.REDSTONE, item("battery_spark"))
@@ -397,12 +397,14 @@ public final class HbmRecipeProvider extends RecipeProvider {
         coloredConcreteRecipes(consumer);
         legacyUpgradeRecipes(consumer);
         legacyWeaponPartRecipes(consumer);
+        crucibleRechargeRecipe(consumer);
         legacyLandmineRecipes(consumer);
         legacyBombPartRecipes(consumer);
         legacyStandardMissileRecipes(consumer);
         legacyArmorTableRecipe(consumer);
         legacyArmorModuleMaterialRecipes(consumer);
         legacyArmorModuleRecipes(consumer);
+        survivalArmorModuleRecipes(consumer);
         legacyHazmatRecipes(consumer);
         legacyArmorRecipes(consumer);
         legacyArtilleryAmmoRecipes(consumer);
@@ -1689,8 +1691,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
         crystallizer(consumer, "quartz_dust_dynamite", HbmIngredient.legacyOre("dustNetherQuartz", 1),
                 new ItemStack(item("ball_dynamite"), 4), 20, HbmFluids.NITROGLYCERIN, 250, 0.0F, 403);
 
-        // Source CrystallizerRecipes: pure tag compatibility defaults. Empty
-        // input tags naturally disable these until a datapack supplies dusts.
+        // Source CrystallizerRecipes only registers these compat recipes when the dust exists.
         crystallizer(consumer, "white_phosphorus_dust", HbmIngredient.legacyOre("dustWhitePhosphorus", 1),
                 item("ingot_phosphorus"), utilityTime, HbmFluids.AROMATICS, 50, 0.0F, 405);
         crystallizer(consumer, "cinnabar_dust", HbmIngredient.legacyOre("dustCinnabar", 1),
@@ -1813,6 +1814,11 @@ public final class HbmRecipeProvider extends RecipeProvider {
             json.addProperty("productivity", productivity);
         }
         json.addProperty("source_order", sourceOrder);
+        if (name.equals("white_phosphorus_dust") || name.equals("cinnabar_dust")) {
+            JsonArray conditions = new JsonArray();
+            conditions.add(notTagEmptyCondition(LegacyOreDictionaryMappings.itemTag(input.legacyOreName())));
+            json.add("conditions", conditions);
+        }
         consumer.accept(finishedRecipe(id("crystallizer/" + name), json, ModRecipes.CRYSTALLIZER.serializer().get()));
     }
 
@@ -2475,9 +2481,6 @@ public final class HbmRecipeProvider extends RecipeProvider {
         particleAccelerator(consumer, "digamma_from_sparkticle_higgs",
                 HbmIngredient.of(item("particle_sparkticle"), 1), HbmIngredient.of(item("particle_higgs"), 1),
                 70_000, out("particle_digamma", 1), ItemStack.EMPTY, 8);
-        particleAccelerator(consumer, "degenerate_matter", HbmIngredient.of(item("item_expensive_gold_dust"), 1),
-                HbmIngredient.legacyOre("ingotSchrabidium", 1), 10_000,
-                out("item_expensive_degenerate_matter", 1), ItemStack.EMPTY, 9);
         particleAccelerator(consumer, "chicken_nugget", HbmIngredient.of(Items.CHICKEN, 1),
                 HbmIngredient.of(Items.CHICKEN, 1), 100, out("nugget", 1), out("nugget", 1), 10);
     }
@@ -2499,9 +2502,6 @@ public final class HbmRecipeProvider extends RecipeProvider {
         exposureChamber(consumer, "sparkticle_schrabidium", "particle_sparkticle",
                 // Keep the published ID; legacy SBD is Schrabidate, not Schrabidium.
                 HbmIngredient.legacyOre("ingotSchrabidate", 1), "ingot_dineutronium", 3);
-        // User-defined modern acquisition path (2026-12-13), replacing the old book recipe.
-        exposureChamber(consumer, "digamma_dineutronium", "particle_digamma",
-                HbmIngredient.legacyOre("ingotDineutronium", 1), "ingot_electronium", 4);
     }
 
     private static void exposureChamber(Consumer<FinishedRecipe> consumer, String name, String particle,
@@ -2880,6 +2880,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
     }
 
     private static void reactorPlasmaForgeRecipes(Consumer<FinishedRecipe> consumer) {
+        boxcarBookPlasmaForgeRecipes(consumer);
         GenericMachineRecipeBuilder.plasmaForge("plsm.plateeuphemium", 600, 10_000_000)
                 .plasmaForgeExtra(1_000_000)
                 .inputLegacyOre("ingotEuphemium", 4)
@@ -3084,11 +3085,11 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .sourceOrder(135)
                 .save(consumer, id("plasma_forge/schrabidium_hammer"));
 
-        // Source normal-mode FEnSU recipe. Electronium is now obtainable by exposure;
-        // the excluded special-obtainment ingot_u238m2 input stays absent.
+        // Source normal-mode FEnSU recipe. Use the black hole compressor product here.
+        // The excluded special-obtainment ingot_u238m2 input stays absent.
         GenericMachineRecipeBuilder.plasmaForge("ass.fensusan", 6_000, 50_000_000)
                 .plasmaForgeExtra(50_000_000)
-                .inputItem(item("ingot_electronium"), 64)
+                .inputItem(item("electron_degenerate_matter"), 64)
                 .inputLegacyMeta(LegacyMetaItemMappings.BATTERY_PACK, 5, 1)
                 .inputLegacyOre("plateWeldedOsmiridium", 64)
                 .inputLegacyOre("plateWeldedOsmiridium", 64)
@@ -3122,57 +3123,72 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .sourceOrder(136)
                 .save(consumer, id("plasma_forge/gerald"));
 
-        GenericMachineRecipeBuilder.plasmaForge("plsm.dfccore", 12_000, 100_000_000)
+        // DFC is legacy-only. Retain the polonium feedstock and gate bulk armor production on fusion.
+        GenericMachineRecipeBuilder.plasmaForge("plsm.yharonite", 600, 10_000_000)
+                .plasmaForgeExtra(10_000_000)
+                .inputTag(forgeTag("billets/po210"), 4)
+                .inputItem(item("powder_spark_mix"), 2)
+                .inputItem(item("particle_sparkticle"), 1)
+                .outputItem(new ItemStack(item("billet_yharonite"), 4))
+                .sourceOrder(154)
+                .save(consumer, id("plasma_forge/yharonite"));
+
+        // Match the former DFC core tier, with the compressor's ignition particle in place of the retired singularity.
+        GenericMachineRecipeBuilder.plasmaForge("plsm.blackholecompressor", 12_000, 100_000_000)
                 .plasmaForgeExtra(50_000_000)
-                .inputFluid(HbmFluids.STELLAR_FLUX, 12_000)
                 .inputLegacyOre("plateWeldedOsmiridium", 16)
                 .inputLegacyOre("wireDenseDineutronium", 16)
-                .inputLegacyMeta(LegacyMetaItemMappings.CIRCUIT, 13, 12)
-                .inputItem(item("singularity_spark"), 1)
-                .inputItem(item("powder_chlorophyte"), 64)
-                .outputItem(ModBlocks.DFC_CORE.get())
-                .sourceOrder(138)
-                .save(consumer, id("plasma_forge/dfc_core"));
+                .inputLegacyMeta(LegacyMetaItemMappings.CIRCUIT, 17, 12)
+                .inputItem(ModItems.PARTICLE_DIGAMMA.get(), 1)
+                .inputTag(forgeTag("dusts/chlorophyte"), 64)
+                .inputItem(ModBlocks.ICF_CONTROLLER.get(), 4)
+                .inputTag(forgeTag("plates/dineutronium"), 16)
+                .inputFluid(HbmFluids.STELLAR_FLUX, 12_000)
+                .outputItem(ModBlocks.BLACK_HOLE_COMPRESSOR.get())
+                .sourceOrder(155)
+                .save(consumer, id("plasma_forge/black_hole_compressor"));
+    }
 
-        GenericMachineRecipeBuilder.plasmaForge("plsm.dfcemitter", 1_200, 10_000_000)
-                .plasmaForgeExtra(50_000_000)
-                .inputFluid(HbmFluids.STELLAR_FLUX, 4_000)
-                .inputLegacyOre("plateWeldedOsmiridium", 16)
-                .inputLegacyOre("wireDenseStarmetal", 16)
-                .inputLegacyMeta(LegacyMetaItemMappings.CIRCUIT, 13, 8)
-                .outputItem(ModBlocks.DFC_EMITTER.get())
-                .sourceOrder(139)
-                .save(consumer, id("plasma_forge/dfc_emitter"));
-
-        GenericMachineRecipeBuilder.plasmaForge("plsm.dfcreceiver", 1_200, 10_000_000)
-                .plasmaForgeExtra(50_000_000)
-                .inputFluid(HbmFluids.STELLAR_FLUX, 4_000)
-                .inputLegacyOre("plateWeldedOsmiridium", 16)
-                .inputLegacyOre("plateCastStarmetal", 16)
-                .inputLegacyMeta(LegacyMetaItemMappings.CIRCUIT, 13, 8)
-                .outputItem(ModBlocks.DFC_RECEIVER.get())
-                .sourceOrder(140)
-                .save(consumer, id("plasma_forge/dfc_receiver"));
-
-        GenericMachineRecipeBuilder.plasmaForge("plsm.dfcinjector", 1_200, 10_000_000)
-                .plasmaForgeExtra(50_000_000)
-                .inputFluid(HbmFluids.STELLAR_FLUX, 4_000)
-                .inputLegacyOre("plateWeldedOsmiridium", 16)
-                .inputLegacyOre("plateCastSaturnite", 16)
-                .inputLegacyMeta(LegacyMetaItemMappings.CIRCUIT, 9, 4)
-                .outputItem(ModBlocks.DFC_INJECTOR.get())
-                .sourceOrder(141)
-                .save(consumer, id("plasma_forge/dfc_injector"));
-
-        GenericMachineRecipeBuilder.plasmaForge("plsm.dfcstabilizer", 1_200, 10_000_000)
-                .plasmaForgeExtra(50_000_000)
-                .inputFluid(HbmFluids.STELLAR_FLUX, 4_000)
-                .inputLegacyOre("plateWeldedOsmiridium", 16)
-                .inputLegacyOre("wireDenseSchrabidate", 16)
-                .inputLegacyMeta(LegacyMetaItemMappings.CIRCUIT, 13, 8)
-                .outputItem(ModBlocks.DFC_STABILIZER.get())
-                .sourceOrder(142)
-                .save(consumer, id("plasma_forge/dfc_stabilizer"));
+    private static void boxcarBookPlasmaForgeRecipes(Consumer<FinishedRecipe> consumer) {
+        // MagicRecipes source orders 1, 2, 5 and 6; machine parameters confirmed by the user on 2026-12-23.
+        // u238m2 and its sole acquisition tool remain excluded, as does the retired ingot recipe.
+        GenericMachineRecipeBuilder.plasmaForge("plsm.book.rod_of_discord", 600, 10_000_000)
+                .plasmaForgeExtra(1_000_000)
+                .inputTag(forgeTag("ender_pearls"), 1)
+                .inputTag(forgeTag("rods/blaze"), 1)
+                .inputTag(forgeTag("nuggets/euphemium"), 1)
+                .outputItem(ModItems.ROD_OF_DISCORD.get())
+                .sourceOrder(150)
+                .save(consumer, id("plasma_forge/book/rod_of_discord"));
+        GenericMachineRecipeBuilder.plasmaForge("plsm.book.balefire_and_steel", 600, 10_000_000)
+                .plasmaForgeExtra(1_000_000)
+                .inputLegacyOre("ingotSteel", 1)
+                .inputItem(item("egg_balefire_shard"), 1)
+                .outputItem(ModItems.BALEFIRE_AND_STEEL.get())
+                .sourceOrder(151)
+                .save(consumer, id("plasma_forge/book/balefire_and_steel"));
+        ItemStack leadGavel = new ItemStack(ModItems.LEAD_GAVEL.get());
+        leadGavel.setDamageValue(0);
+        GenericMachineRecipeBuilder.plasmaForge("plsm.book.diamond_gavel", 600, 10_000_000)
+                .plasmaForgeExtra(1_000_000)
+                .inputItem(block("gravel_diamond"), 1)
+                .inputItem(block("gravel_diamond"), 1)
+                .inputItem(block("gravel_diamond"), 1)
+                .inputPartialNbt(leadGavel)
+                .outputItem(ModItems.DIAMOND_GAVEL.get())
+                .sourceOrder(152)
+                .save(consumer, id("plasma_forge/book/diamond_gavel"));
+        ItemStack diamondGavel = new ItemStack(ModItems.DIAMOND_GAVEL.get());
+        diamondGavel.setDamageValue(0);
+        GenericMachineRecipeBuilder.plasmaForge("plsm.book.mese_gavel", 600, 10_000_000)
+                .plasmaForgeExtra(1_000_000)
+                .inputItem(item("shimmer_handle"), 1)
+                .inputTag(forgeTag("dusts/dineutronium"), 1)
+                .inputItem(ModItems.SHREDDER_BLADES_DESH.get(), 1)
+                .inputPartialNbt(diamondGavel)
+                .outputItem(ModItems.MESE_GAVEL.get())
+                .sourceOrder(153)
+                .save(consumer, id("plasma_forge/book/mese_gavel"));
     }
 
     private static void plasmaForgeWeldedPlate(Consumer<FinishedRecipe> consumer, String idPath, String internalName,
@@ -4527,6 +4543,8 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 new ItemStack(ModItems.INGOT_METEORITE_FORGED.get()), 0.0F);
         hotSmeltingRecipe(consumer, "hot_blade_meteorite", ModItems.BLADE_METEORITE.get(),
                 new ItemStack(ModItems.BLADE_METEORITE.get()), 0.0F);
+        hotSmeltingRecipe(consumer, "hot_meteorite_sword", ModItems.METEORITE_SWORD.get(),
+                new ItemStack(ModItems.METEORITE_SWORD_SEARED.get()), 0.0F);
         for (RegistryObject<Item> dusted : ModItems.INGOT_STEEL_DUSTED_ITEMS) {
             String name = HbmRegistryUtil.itemKey(dusted.get()).getPath();
             hotSmeltingRecipe(consumer, "hot_" + name, dusted.get(), new ItemStack(dusted.get()), 1.0F);
@@ -4571,15 +4589,12 @@ public final class HbmRecipeProvider extends RecipeProvider {
     }
 
     private static void energyNetworkRecipes(Consumer<FinishedRecipe> consumer) {
-        ShapedRecipeBuilder.shaped(RecipeCategory.REDSTONE, ModBlocks.CABLE_DIODE.get())
-                .pattern(" Q ")
-                .pattern("CAC")
-                .pattern(" Q ")
-                .define('Q', item("nugget_silicon"))
-                .define('C', ModBlocks.RED_CABLE.get())
-                .define('A', ModItems.ALUMINIUM_INGOT.get())
+        ShapedRecipeBuilder.shaped(RecipeCategory.REDSTONE, ModBlocks.NETWORK_SEPARATOR.get())
+                .pattern("SCS").pattern("DTD").pattern("SCS")
+                .define('S', forgeTag("plates/steel")).define('C', item("circuit_basic"))
+                .define('D', item("coil_copper")).define('T', item("machine_transformer"))
                 .unlockedBy("has_red_cable", has(ModBlocks.RED_CABLE.get()))
-                .save(consumer, id("energy/cable_diode"));
+                .save(consumer, id("energy/network_separator"));
 
         ShapelessRecipeBuilder.shapeless(RecipeCategory.REDSTONE, ModBlocks.RED_CABLE_CLASSIC.get())
                 .requires(ModBlocks.RED_CABLE.get())
@@ -5240,6 +5255,11 @@ public final class HbmRecipeProvider extends RecipeProvider {
         legacySmeltingRecipe(consumer, "ore_australium_to_nugget_australium", block("ore_australium"), item("nugget_australium"), 2.5F);
 
         legacySmeltingRecipe(consumer, "powder_australium_to_ingot_australium", item("powder_australium"), item("ingot_australium"), 5.0F);
+        legacySmeltingRecipe(consumer, "ore_meteor_iron_to_iron_ingot", block("ore_meteor_iron"), Items.IRON_INGOT, 16, 10.0F);
+        legacySmeltingRecipe(consumer, "ore_meteor_copper_to_copper_ingot", block("ore_meteor_copper"), Items.COPPER_INGOT, 16, 10.0F);
+        legacySmeltingRecipe(consumer, "ore_meteor_aluminium_to_chunk_ore_cryolite", block("ore_meteor_aluminium"), item("chunk_ore_cryolite"), 16, 10.0F);
+        legacySmeltingRecipe(consumer, "ore_meteor_rareearth_to_chunk_ore_rare", block("ore_meteor_rareearth"), item("chunk_ore_rare"), 16, 10.0F);
+        legacySmeltingRecipe(consumer, "ore_meteor_cobalt_to_ingot_cobalt", block("ore_meteor_cobalt"), item("ingot_cobalt"), 4, 10.0F);
         legacySmeltingRecipe(consumer, "briquette_coal_to_coke_coal", item("briquette_coal"), item("coke_coal"), 1.0F);
         legacySmeltingRecipe(consumer, "briquette_lignite_to_coke_lignite", item("briquette_lignite"), item("coke_lignite"), 1.0F);
         legacySmeltingRecipe(consumer, "briquette_wood_to_charcoal", item("briquette_wood"), Items.CHARCOAL, 1.0F);
@@ -5293,6 +5313,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
         legacySmeltingRecipe(consumer, "arc_electrode_burnt_saturnite_to_ingot_saturnite", item("arc_electrode_burnt_saturnite"), item("ingot_saturnite"), 3.0F);
         legacySmeltingRecipe(consumer, "rag_damp_to_rag", item("rag_damp"), item("rag"), 0.1F);
         legacySmeltingRecipe(consumer, "rag_piss_to_rag", item("rag_piss"), item("rag"), 0.1F);
+        legacySmeltingRecipe(consumer, "plant_flower_tobacco_to_plant_item_tobacco", block("plant_flower_tobacco"), item("plant_item_tobacco"), 0.1F);
         legacySmeltingRecipe(consumer, "ball_fireclay_to_ingot_firebrick", item("ball_fireclay"), item("ingot_firebrick"), 0.1F);
         legacySmeltingRecipe(consumer, "gravel_to_cobblestone", Blocks.GRAVEL, Blocks.COBBLESTONE, 0.0F,
                 RecipeCategory.BUILDING_BLOCKS);
@@ -5309,6 +5330,30 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 RecipeCategory.BUILDING_BLOCKS);
         legacySmeltingRecipe(consumer, "ingot_schraranium_to_nugget_schrabidium", item("ingot_schraranium"), item("nugget_schrabidium"), 2.0F);
         legacySmeltingRecipe(consumer, "lodestone_to_crystal_iron", item("lodestone"), item("crystal_iron"), 5.0F);
+        legacySmeltingRecipe(consumer, "crystal_iron_to_iron_ingot", item("crystal_iron"), Items.IRON_INGOT, 2, 2.0F);
+        legacySmeltingRecipe(consumer, "crystal_gold_to_gold_ingot", item("crystal_gold"), Items.GOLD_INGOT, 2, 2.0F);
+        legacySmeltingRecipe(consumer, "crystal_redstone_to_redstone", item("crystal_redstone"), Items.REDSTONE, 6, 2.0F);
+        legacySmeltingRecipe(consumer, "crystal_diamond_to_diamond", item("crystal_diamond"), Items.DIAMOND, 2, 2.0F);
+        legacySmeltingRecipe(consumer, "crystal_uranium_to_ingot_uranium", item("crystal_uranium"), item("ingot_uranium"), 2, 2.0F);
+        legacySmeltingRecipe(consumer, "crystal_thorium_to_ingot_th232", item("crystal_thorium"), item("ingot_th232"), 2, 2.0F);
+        legacySmeltingRecipe(consumer, "crystal_plutonium_to_ingot_plutonium", item("crystal_plutonium"), item("ingot_plutonium"), 2, 2.0F);
+        legacySmeltingRecipe(consumer, "crystal_titanium_to_ingot_titanium", item("crystal_titanium"), item("ingot_titanium"), 2, 2.0F);
+        legacySmeltingRecipe(consumer, "crystal_sulfur_to_sulfur", item("crystal_sulfur"), item("sulfur"), 6, 2.0F);
+        legacySmeltingRecipe(consumer, "crystal_niter_to_niter", item("crystal_niter"), item("niter"), 6, 2.0F);
+        legacySmeltingRecipe(consumer, "crystal_copper_to_copper_ingot", item("crystal_copper"), Items.COPPER_INGOT, 2, 2.0F);
+        legacySmeltingRecipe(consumer, "crystal_tungsten_to_ingot_tungsten", item("crystal_tungsten"), item("ingot_tungsten"), 2, 2.0F);
+        legacySmeltingRecipe(consumer, "crystal_aluminium_to_ingot_aluminium", item("crystal_aluminium"), item("ingot_aluminium"), 2, 2.0F);
+        legacySmeltingRecipe(consumer, "crystal_fluorite_to_fluorite", item("crystal_fluorite"), item("fluorite"), 6, 2.0F);
+        legacySmeltingRecipe(consumer, "crystal_beryllium_to_ingot_beryllium", item("crystal_beryllium"), item("ingot_beryllium"), 2, 2.0F);
+        legacySmeltingRecipe(consumer, "crystal_lead_to_ingot_lead", item("crystal_lead"), item("ingot_lead"), 2, 2.0F);
+        legacySmeltingRecipe(consumer, "crystal_schraranium_to_nugget_schrabidium", item("crystal_schraranium"), item("nugget_schrabidium"), 2, 2.0F);
+        legacySmeltingRecipe(consumer, "crystal_schrabidium_to_ingot_schrabidium", item("crystal_schrabidium"), item("ingot_schrabidium"), 2, 2.0F);
+        legacySmeltingRecipe(consumer, "crystal_phosphorus_to_powder_fire", item("crystal_phosphorus"), item("powder_fire"), 6, 2.0F);
+        legacySmeltingRecipe(consumer, "crystal_lithium_to_lithium", item("crystal_lithium"), item("lithium"), 2, 2.0F);
+        legacySmeltingRecipe(consumer, "crystal_cobalt_to_ingot_cobalt", item("crystal_cobalt"), item("ingot_cobalt"), 2, 2.0F);
+        legacySmeltingRecipe(consumer, "crystal_starmetal_to_ingot_starmetal", item("crystal_starmetal"), item("ingot_starmetal"), 2, 2.0F);
+        legacySmeltingRecipe(consumer, "crystal_trixite_to_ingot_plutonium", item("crystal_trixite"), item("ingot_plutonium"), 4, 2.0F);
+        legacySmeltingRecipe(consumer, "crystal_cinnebar_to_cinnebar", item("crystal_cinnebar"), item("cinnebar"), 4, 2.0F);
         legacySmeltingRecipe(consumer, "crystal_rare_to_powder_desh_mix", item("crystal_rare"), item("powder_desh_mix"), 2.0F);
         legacySmeltingRecipe(consumer, "crystal_osmiridium_to_ingot_osmiridium", item("crystal_osmiridium"), item("ingot_osmiridium"), 2.0F);
         legacySmeltingRecipe(consumer, "scrap_plastic_to_ingot_polymer", item("scrap_plastic"), item("ingot_polymer"), 0.1F);
@@ -5324,6 +5369,36 @@ public final class HbmRecipeProvider extends RecipeProvider {
         SimpleCookingRecipeBuilder.smelting(Ingredient.of(input), category, output, experience, 200)
                 .unlockedBy("has_" + name, has(input))
                 .save(consumer, id("smelting/" + name));
+    }
+
+    private static void legacySmeltingRecipe(Consumer<FinishedRecipe> consumer, String name, ItemLike input,
+            ItemLike output, int count, float experience) {
+        // Forge's vanilla cooking serializer accepts an ItemStack object, including count.
+        // Keep the normal recipe-book advancement and the SMELTING type used by furnaces and JEI.
+        legacySmeltingRecipe(recipe -> consumer.accept(new FinishedRecipe() {
+            @Override
+            public void serializeRecipeData(JsonObject json) {
+                recipe.serializeRecipeData(json);
+                JsonObject result = new JsonObject();
+                result.addProperty("item", HbmRegistryUtil.itemKey(output.asItem()).toString());
+                result.addProperty("count", count);
+                json.add("result", result);
+            }
+
+            @Override
+            public ResourceLocation getId() { return recipe.getId(); }
+
+            @Override
+            public RecipeSerializer<?> getType() { return recipe.getType(); }
+
+            @Nullable
+            @Override
+            public JsonObject serializeAdvancement() { return recipe.serializeAdvancement(); }
+
+            @Nullable
+            @Override
+            public ResourceLocation getAdvancementId() { return recipe.getAdvancementId(); }
+        }), name, input, output, experience);
     }
 
     private static void sandMixRecipe(Consumer<FinishedRecipe> consumer, ItemLike result, String name,
@@ -6730,28 +6805,6 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .save(consumer, id("armor/mask_piss"));
     }
 
-    private static void runeRecipe(Consumer<FinishedRecipe> consumer, String id, ItemLike result, ItemLike singularity) {
-        ShapelessRecipeBuilder.shapeless(RecipeCategory.MISC, result)
-                .requires(ModItems.RUNE_BLANK.get())
-                .requires(item("powder_spark_mix"))
-                .requires(singularity)
-                .unlockedBy("has_rune_blank", has(ModItems.RUNE_BLANK.get()))
-                .save(consumer, HbmRecipeProvider.id("parts/" + id));
-    }
-
-    private static void amsCatalystRecipe(Consumer<FinishedRecipe> consumer, String id, ItemLike result,
-            Object... recipeParts) {
-        ShapelessRecipeBuilder builder = ShapelessRecipeBuilder.shapeless(RecipeCategory.MISC, result)
-                .requires(ModItems.AMS_CATALYST_BLANK.get());
-        for (int index = 0; index < recipeParts.length - 1; index += 2) {
-            builder.requires(item((String) recipeParts[index]), (Integer) recipeParts[index + 1]);
-        }
-        String dust = (String) recipeParts[recipeParts.length - 1];
-        builder.requires(Ingredient.of(forgeTag("dusts/" + dust)), 4)
-                .unlockedBy("has_ams_catalyst_blank", has(ModItems.AMS_CATALYST_BLANK.get()))
-                .save(consumer, HbmRecipeProvider.id("parts/ams_catalyst_" + id));
-    }
-
     private static void starmetalArmorRecipes(Consumer<FinishedRecipe> consumer) {
         ItemLike starmetal = item("ingot_starmetal");
         upgradeArmorPiece(consumer, "starmetal_helmet", ModItems.STARMETAL_HELMET.get(),
@@ -6886,7 +6939,9 @@ public final class HbmRecipeProvider extends RecipeProvider {
         ajrArmorRecipes(consumer);
         bjArmorRecipes(consumer);
         hevArmorRecipes(consumer);
-        rpaArmorRecipes(consumer);
+        taurunArmorRecipes(consumer);
+        ncrpaArmorRecipes(consumer);
+        trenchmasterArmorRecipes(consumer);
         steamsuitArmorRecipes(consumer);
         dieselSuitArmorRecipes(consumer);
         envSuitArmorRecipes(consumer);
@@ -7099,50 +7154,181 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .save(consumer, id("armor/hev_boots"));
     }
 
-    private static void rpaArmorRecipes(Consumer<FinishedRecipe> consumer) {
-        ItemLike legendary = item("parts_legendary_tier2");
-        ItemLike kevlar = item("plate_kevlar");
-        ItemLike ajrPlate = item("plate_armor_ajr");
-        ItemLike motor = item("motor_desh");
+    private static void taurunArmorRecipes(Consumer<FinishedRecipe> consumer) {
+        ShapedRecipeBuilder.shaped(RecipeCategory.COMBAT, ModItems.TAURUN_HELMET.get())
+                .pattern("PKP").pattern("TBT")
+                .define('B', item("steel_helmet"))
+                .define('P', forgeTag("plates/steel"))
+                .define('K', forgeTag("plates/kevlar"))
+                .define('T', item("plate_armor_titanium"))
+                .unlockedBy("has_steel_helmet", has(item("steel_helmet")))
+                .save(consumer, id("armor/taurun_helmet"));
+        ShapedRecipeBuilder.shaped(RecipeCategory.COMBAT, ModItems.TAURUN_PLATE.get())
+                .pattern("TKT").pattern("PBP").pattern("TKT")
+                .define('B', item("steel_plate"))
+                .define('P', forgeTag("plates/steel"))
+                .define('K', forgeTag("plates/kevlar"))
+                .define('T', item("plate_armor_titanium"))
+                .unlockedBy("has_steel_plate", has(item("steel_plate")))
+                .save(consumer, id("armor/taurun_plate"));
+        ShapedRecipeBuilder.shaped(RecipeCategory.COMBAT, ModItems.TAURUN_LEGS.get())
+                .pattern("PKP").pattern("TBT").pattern("P P")
+                .define('B', item("steel_legs"))
+                .define('P', forgeTag("plates/steel"))
+                .define('K', forgeTag("plates/kevlar"))
+                .define('T', item("plate_armor_titanium"))
+                .unlockedBy("has_steel_legs", has(item("steel_legs")))
+                .save(consumer, id("armor/taurun_legs"));
+        ShapedRecipeBuilder.shaped(RecipeCategory.COMBAT, ModItems.TAURUN_BOOTS.get())
+                .pattern("KBK").pattern("T T")
+                .define('B', item("steel_boots"))
+                .define('K', forgeTag("plates/kevlar"))
+                .define('T', item("plate_armor_titanium"))
+                .unlockedBy("has_steel_boots", has(item("steel_boots")))
+                .save(consumer, id("armor/taurun_boots"));
+    }
 
-        ShapedRecipeBuilder.shaped(RecipeCategory.COMBAT, ModItems.RPA_HELMET.get())
-                .pattern("KPK")
-                .pattern("PLP")
-                .pattern(" F ")
-                .define('L', legendary)
-                .define('K', kevlar)
-                .define('P', ajrPlate)
-                .define('F', ModItems.GAS_MASK_FILTER_COMBO.get())
-                .unlockedBy("has_legendary_tier2_part", has(legendary))
-                .save(consumer, id("armor/rpa_helmet"));
-        ShapedRecipeBuilder.shaped(RecipeCategory.COMBAT, ModItems.RPA_PLATE.get())
-                .pattern("P P")
-                .pattern("MLM")
-                .pattern("PKP")
-                .define('L', legendary)
-                .define('K', kevlar)
-                .define('P', ajrPlate)
-                .define('M', motor)
-                .unlockedBy("has_legendary_tier2_part", has(legendary))
-                .save(consumer, id("armor/rpa_plate"));
-        ShapedRecipeBuilder.shaped(RecipeCategory.COMBAT, ModItems.RPA_LEGS.get())
-                .pattern("MPM")
-                .pattern("KLK")
-                .pattern("P P")
-                .define('L', legendary)
-                .define('K', kevlar)
-                .define('P', ajrPlate)
-                .define('M', motor)
-                .unlockedBy("has_legendary_tier2_part", has(legendary))
-                .save(consumer, id("armor/rpa_legs"));
-        ShapedRecipeBuilder.shaped(RecipeCategory.COMBAT, ModItems.RPA_BOOTS.get())
-                .pattern("KLK")
-                .pattern("P P")
-                .define('L', legendary)
-                .define('K', kevlar)
-                .define('P', ajrPlate)
-                .unlockedBy("has_legendary_tier2_part", has(legendary))
-                .save(consumer, id("armor/rpa_boots"));
+    private static void ncrpaArmorRecipes(Consumer<FinishedRecipe> consumer) {
+        ShapedRecipeBuilder.shaped(RecipeCategory.COMBAT, ModItems.NCRPA_HELMET.get())
+                .pattern("KCK").pattern("PBP").pattern(" F ")
+                .define('B', item("ajr_helmet"))
+                .define('P', item("plate_armor_ajr"))
+                .define('K', forgeTag("plates/kevlar"))
+                .define('C', forgeTag("circuits/advanced"))
+                .define('F', item("gas_mask_filter_combo"))
+                .unlockedBy("has_ajr_helmet", has(item("ajr_helmet")))
+                .save(consumer, id("armor/ncrpa_helmet"));
+        ShapedRecipeBuilder.shaped(RecipeCategory.COMBAT, ModItems.NCRPA_PLATE.get())
+                .pattern("PUP").pattern("MBM").pattern("PLP")
+                .define('B', item("ajr_plate"))
+                .define('P', item("plate_armor_ajr"))
+                .define('L', item("parts_legendary_tier2"))
+                .define('M', item("motor_desh"))
+                .define('U', item("circuit_controller_advanced"))
+                .unlockedBy("has_ajr_plate", has(item("ajr_plate")))
+                .save(consumer, id("armor/ncrpa_plate"));
+        ShapedRecipeBuilder.shaped(RecipeCategory.COMBAT, ModItems.NCRPA_LEGS.get())
+                .pattern("PKP").pattern("MBM").pattern("K K")
+                .define('B', item("ajr_legs"))
+                .define('P', item("plate_armor_ajr"))
+                .define('K', forgeTag("plates/kevlar"))
+                .define('M', item("motor_desh"))
+                .unlockedBy("has_ajr_legs", has(item("ajr_legs")))
+                .save(consumer, id("armor/ncrpa_legs"));
+        ShapedRecipeBuilder.shaped(RecipeCategory.COMBAT, ModItems.NCRPA_BOOTS.get())
+                .pattern("KBK").pattern("M M")
+                .define('B', item("ajr_boots"))
+                .define('K', forgeTag("plates/kevlar"))
+                .define('M', item("motor_desh"))
+                .unlockedBy("has_ajr_boots", has(item("ajr_boots")))
+                .save(consumer, id("armor/ncrpa_boots"));
+    }
+
+    private static void trenchmasterArmorRecipes(Consumer<FinishedRecipe> consumer) {
+        ShapedRecipeBuilder.shaped(RecipeCategory.COMBAT, ModItems.TRENCHMASTER_HELMET.get())
+                .pattern("PLP").pattern("SBS").pattern(" A ")
+                .define('B', item("taurun_helmet"))
+                .define('P', item("plate_armor_lunar"))
+                .define('L', item("parts_legendary_tier2"))
+                .define('S', forgeTag("ingots/chainsteel"))
+                .define('A', item("card_aos"))
+                .unlockedBy("has_taurun_helmet", has(item("taurun_helmet")))
+                .save(consumer, id("armor/trenchmaster_helmet"));
+        ShapedRecipeBuilder.shaped(RecipeCategory.COMBAT, ModItems.TRENCHMASTER_PLATE.get())
+                .pattern("PQP").pattern("SBS").pattern("PLP")
+                .define('B', item("taurun_plate"))
+                .define('P', item("plate_armor_lunar"))
+                .define('L', item("parts_legendary_tier2"))
+                .define('S', forgeTag("ingots/chainsteel"))
+                .define('Q', item("card_qos"))
+                .unlockedBy("has_taurun_plate", has(item("taurun_plate")))
+                .save(consumer, id("armor/trenchmaster_plate"));
+        ShapedRecipeBuilder.shaped(RecipeCategory.COMBAT, ModItems.TRENCHMASTER_LEGS.get())
+                .pattern("PLP").pattern("MBM").pattern("S S")
+                .define('B', item("taurun_legs"))
+                .define('P', item("plate_armor_lunar"))
+                .define('L', item("parts_legendary_tier2"))
+                .define('S', forgeTag("ingots/chainsteel"))
+                .define('M', item("motor_desh"))
+                .unlockedBy("has_taurun_legs", has(item("taurun_legs")))
+                .save(consumer, id("armor/trenchmaster_legs"));
+        ShapedRecipeBuilder.shaped(RecipeCategory.COMBAT, ModItems.TRENCHMASTER_BOOTS.get())
+                .pattern("SLS").pattern("PBP")
+                .define('B', item("taurun_boots"))
+                .define('P', item("plate_armor_lunar"))
+                .define('L', item("parts_legendary_tier2"))
+                .define('S', forgeTag("ingots/chainsteel"))
+                .unlockedBy("has_taurun_boots", has(item("taurun_boots")))
+                .save(consumer, id("armor/trenchmaster_boots"));
+    }
+
+    private static void survivalArmorModuleRecipes(Consumer<FinishedRecipe> consumer) {
+        ShapedRecipeBuilder.shaped(RecipeCategory.COMBAT, ModItems.ARMOR_POLISH.get())
+                .pattern(" Q ").pattern("RBR").pattern(" S ")
+                .define('B', forgeTag("bottles/glass"))
+                .define('Q', forgeTag("dusts/quartz"))
+                .define('R', item("rag"))
+                .define('S', forgeTag("slimeballs"))
+                .unlockedBy("has_bottles_glass", has(forgeTag("bottles/glass")))
+                .save(consumer, id("armor_modules/armor_polish"));
+        ShapedRecipeBuilder.shaped(RecipeCategory.COMBAT, ModItems.MORNING_GLORY.get())
+                .pattern(" G ").pattern("FHF").pattern(" D ")
+                .define('H', item("heart_piece"))
+                .define('F', forgeTag("flowers/blue_orchid"))
+                .define('G', Items.GOLDEN_APPLE)
+                .define('D', forgeTag("dusts/diamond"))
+                .unlockedBy("has_heart_piece", has(item("heart_piece")))
+                .save(consumer, id("armor_modules/morning_glory"));
+        ShapedRecipeBuilder.shaped(RecipeCategory.COMBAT, ModItems.CARD_AOS.get())
+                .pattern("GPG").pattern("ILI").pattern("GPG")
+                .define('L', item("parts_legendary_tier2"))
+                .define('I', item("ink"))
+                .define('P', forgeTag("paper"))
+                .define('G', forgeTag("gunpowder"))
+                .unlockedBy("has_parts_legendary_tier2", has(item("parts_legendary_tier2")))
+                .save(consumer, id("armor_modules/card_aos"));
+        ShapedRecipeBuilder.shaped(RecipeCategory.COMBAT, ModItems.CARD_QOS.get())
+                .pattern("SHS").pattern("ILI").pattern("SPS")
+                .define('L', item("parts_legendary_tier2"))
+                .define('I', item("ink"))
+                .define('P', forgeTag("paper"))
+                .define('H', item("heart_container"))
+                .define('S', forgeTag("ingots/starmetal"))
+                .unlockedBy("has_parts_legendary_tier2", has(item("parts_legendary_tier2")))
+                .save(consumer, id("armor_modules/card_qos"));
+        ShapedRecipeBuilder.shaped(RecipeCategory.COMBAT, ModItems.WILD_P.get())
+                .pattern("WTW").pattern("GBG").pattern("TFT")
+                .define('F', forgeTag("bottles/glass"))
+                .define('T', Items.TOTEM_OF_UNDYING)
+                .define('B', item("heart_container"))
+                .define('W', forgeTag("crops/wheat"))
+                .define('G', Items.GOLDEN_APPLE)
+                .unlockedBy("has_totem_of_undying", has(Items.TOTEM_OF_UNDYING))
+                .save(consumer, id("armor_modules/wild_p"));
+        ShapedRecipeBuilder.shaped(RecipeCategory.COMBAT, ModItems.BOTTLED_CLOUD.get())
+                .pattern("FEF").pattern("SGS").pattern("FPF")
+                .define('G', forgeTag("bottles/glass"))
+                .define('F', forgeTag("feathers"))
+                .define('E', forgeTag("ender_pearls"))
+                .define('S', forgeTag("ingots/starmetal"))
+                .define('P', Items.PHANTOM_MEMBRANE)
+                .unlockedBy("has_bottles_glass", has(forgeTag("bottles/glass")))
+                .save(consumer, id("armor_modules/bottled_cloud"));
+        ShapedRecipeBuilder.shaped(RecipeCategory.COMBAT, ModItems.BATHWATER.get())
+                .pattern(" E ").pattern("SBS").pattern(" R ")
+                .define('B', forgeTag("bottles/glass"))
+                .define('E', forgeTag("fermented_spider_eyes"))
+                .define('S', forgeTag("slimeballs"))
+                .define('R', item("rag_damp"))
+                .unlockedBy("has_bottles_glass", has(forgeTag("bottles/glass")))
+                .save(consumer, id("armor_modules/bathwater"));
+        ShapedRecipeBuilder.shaped(RecipeCategory.COMBAT, ModItems.INSERT_DOXIUM.get())
+                .pattern(" A ").pattern("PIP").pattern(" A ")
+                .define('I', item("insert_steel"))
+                .define('A', forgeTag("nuggets/arsenic"))
+                .define('P', forgeTag("plates/iron"))
+                .unlockedBy("has_insert_steel", has(item("insert_steel")))
+                .save(consumer, id("armor_modules/insert_doxium"));
     }
 
     private static void steamsuitArmorRecipes(Consumer<FinishedRecipe> consumer) {
@@ -7297,7 +7483,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .define('C', ModItems.DEMON_CORE_CLOSED.get())
                 .define('P', plate)
                 .define('B', ModItems.STARMETAL_PLATE.get())
-                .define('S', block("ancient_scrap"))
+                .define('S', forgeTag("plates/euphemium"))
                 .unlockedBy("has_fau_armor_plate", has(plate))
                 .save(consumer, id("armor/fau_plate"));
         ShapedRecipeBuilder.shaped(RecipeCategory.COMBAT, ModItems.FAU_LEGS.get())
@@ -7340,7 +7526,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .pattern("PBP")
                 .pattern("PSP")
                 .define('P', plate)
-                .define('C', ModItems.SINGULARITY_SPARK.get())
+                .define('C', item("electron_degenerate_matter"))
                 .define('B', ModItems.BJ_PLATE_JETPACK.get())
                 .define('S', chainsteel)
                 .unlockedBy("has_dnt_armor_plate", has(plate))
@@ -9749,57 +9935,6 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .unlockedBy("has_desh_block", has(block("block_desh")))
                 .save(consumer, id("parts/shimmer_axe_head"));
 
-        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, ModItems.AMS_LENS.get())
-                .pattern("PDP")
-                .pattern("GDG")
-                .pattern("PDP")
-                .define('P', item("plate_dineutronium"))
-                .define('D', Blocks.DIAMOND_BLOCK)
-                .define('G', ModBlocks.REINFORCED_GLASS.get())
-                .unlockedBy("has_reinforced_glass", has(ModBlocks.REINFORCED_GLASS.get()))
-                .save(consumer, id("parts/ams_lens"));
-
-        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, ModItems.RUNE_BLANK.get())
-                .pattern("PSP")
-                .pattern("SDS")
-                .pattern("PSP")
-                .define('P', item("powder_magic"))
-                .define('S', forgeTag("ingots/starmetal"))
-                .define('D', item("circuit_bismoid"))
-                .unlockedBy("has_powder_magic", has(item("powder_magic")))
-                .save(consumer, id("parts/rune_blank"));
-
-        runeRecipe(consumer, "rune_isa", ModItems.RUNE_ISA.get(), ModItems.SINGULARITY_COUNTER_RESONANT.get());
-        runeRecipe(consumer, "rune_dagaz", ModItems.RUNE_DAGAZ.get(), ModItems.SINGULARITY.get());
-        runeRecipe(consumer, "rune_hagalaz", ModItems.RUNE_HAGALAZ.get(), ModItems.SINGULARITY_SUPER_HEATED.get());
-        runeRecipe(consumer, "rune_jera", ModItems.RUNE_JERA.get(), ModItems.SINGULARITY_SPARK.get());
-        runeRecipe(consumer, "rune_thurisaz", ModItems.RUNE_THURISAZ.get(), ModItems.BLACK_HOLE.get());
-
-        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, ModItems.AMS_CATALYST_BLANK.get())
-                .pattern("TET")
-                .pattern("ETE")
-                .pattern("TET")
-                .define('T', forgeTag("dusts/tennessine"))
-                .define('E', forgeTag("ingots/euphemium"))
-                .unlockedBy("has_tennessine_dust", has(forgeTag("dusts/tennessine")))
-                .save(consumer, id("parts/ams_catalyst_blank"));
-
-        amsCatalystRecipe(consumer, "lithium", ModItems.AMS_CATALYST_LITHIUM.get(), "rune_isa", 2, "rune_jera", 2, "lithium");
-        amsCatalystRecipe(consumer, "beryllium", ModItems.AMS_CATALYST_BERYLLIUM.get(), "rune_isa", 1, "rune_dagaz", 1, "rune_jera", 2, "beryllium");
-        amsCatalystRecipe(consumer, "copper", ModItems.AMS_CATALYST_COPPER.get(), "rune_dagaz", 2, "rune_jera", 2, "copper");
-        amsCatalystRecipe(consumer, "cobalt", ModItems.AMS_CATALYST_COBALT.get(), "rune_dagaz", 1, "rune_hagalaz", 1, "rune_jera", 2, "cobalt");
-        amsCatalystRecipe(consumer, "tungsten", ModItems.AMS_CATALYST_TUNGSTEN.get(), "rune_hagalaz", 2, "rune_jera", 2, "tungsten");
-        amsCatalystRecipe(consumer, "aluminium", ModItems.AMS_CATALYST_ALUMINIUM.get(), "rune_isa", 2, "rune_jera", 1, "rune_thurisaz", 1, "aluminium");
-        amsCatalystRecipe(consumer, "iron", ModItems.AMS_CATALYST_IRON.get(), "rune_isa", 1, "rune_dagaz", 1, "rune_jera", 1, "rune_thurisaz", 1, "iron");
-        amsCatalystRecipe(consumer, "strontium", ModItems.AMS_CATALYST_STRONTIUM.get(), "rune_dagaz", 2, "rune_jera", 1, "rune_thurisaz", 1, "strontium");
-        amsCatalystRecipe(consumer, "niobium", ModItems.AMS_CATALYST_NIOBIUM.get(), "rune_dagaz", 1, "rune_hagalaz", 1, "rune_jera", 1, "rune_thurisaz", 1, "niobium");
-        amsCatalystRecipe(consumer, "cerium", ModItems.AMS_CATALYST_CERIUM.get(), "rune_hagalaz", 2, "rune_jera", 1, "rune_thurisaz", 1, "cerium");
-        amsCatalystRecipe(consumer, "caesium", ModItems.AMS_CATALYST_CAESIUM.get(), "rune_isa", 2, "rune_thurisaz", 2, "caesium");
-        amsCatalystRecipe(consumer, "thorium", ModItems.AMS_CATALYST_THORIUM.get(), "rune_isa", 1, "rune_dagaz", 1, "rune_thurisaz", 2, "thorium");
-        amsCatalystRecipe(consumer, "euphemium", ModItems.AMS_CATALYST_EUPHEMIUM.get(), "rune_dagaz", 2, "rune_thurisaz", 2, "euphemium");
-        amsCatalystRecipe(consumer, "schrabidium", ModItems.AMS_CATALYST_SCHRABIDIUM.get(), "rune_dagaz", 1, "rune_hagalaz", 1, "rune_thurisaz", 2, "schrabidium");
-        amsCatalystRecipe(consumer, "dineutronium", ModItems.AMS_CATALYST_DINEUTRONIUM.get(), "rune_hagalaz", 2, "rune_thurisaz", 2, "dineutronium");
-
         ShapedRecipeBuilder.shaped(RecipeCategory.MISC, item("bolt_spike"), 2)
                 .pattern("BB")
                 .pattern("B ")
@@ -10154,7 +10289,32 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 HbmIngredient.fluidContainer(HbmFluids.SOURGAS, 1_000, 8));
     }
 
+    private static void crucibleRechargeRecipe(Consumer<FinishedRecipe> consumer) {
+        JsonObject json = new JsonObject();
+        json.addProperty("category", "equipment");
+        JsonArray blades = new JsonArray();
+        var sword = ModItems.CRUCIBLE.get();
+        for (int damage = 1; damage <= sword.getDefaultInstance().getMaxDamage(); damage++) {
+            blades.add(com.hbm.ntm.recipe.LegacyItemDamageIngredient.of(sword, damage).toJson());
+        }
+        JsonArray ingredients = new JsonArray();
+        ingredients.add(blades);
+        ingredients.add(Ingredient.of(item("electron_degenerate_matter")).toJson());
+        json.add("ingredients", ingredients);
+        json.add("result", ingredientItem(sword));
+        consumer.accept(finishedRecipe(id("weapon/crucible_recharge"), json, ModRecipes.CRUCIBLE_RECHARGE.get()));
+    }
+
     private static void missileSystemRecipes(Consumer<FinishedRecipe> consumer) {
+        ShapelessRecipeBuilder.shapeless(RecipeCategory.MISC, ModItems.MISSILE_BHOLE.get())
+                .requires(ModItems.MISSILE_ASSEMBLY.get())
+                .requires(item("ducttape"))
+                .requires(ModItems.PARTICLE_DIGAMMA.get())
+                .requires(item("circuit_controller_advanced"))
+                .unlockedBy("has_particle_digamma", has(ModItems.PARTICLE_DIGAMMA.get()))
+                .save(consumer, id("missile/missile_bhole"));
+
+
         // 1.7.10 CraftingManager: steel pedestal / wrench / steel plate / steel scaffold.
         ShapedRecipeBuilder.shaped(RecipeCategory.REDSTONE, ModBlocks.MACHINE_MISSILE_ASSEMBLY.get())
                 .pattern("PWP")
@@ -11033,6 +11193,28 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .sourceOrder(42)
                 .save(consumer, id("chemical_plant/epearl"));
 
+        GenericMachineRecipeBuilder.chemical("chem.xpjuice_emerald", 100, 300)
+                .inputLegacyOre("dustEmerald", 1)
+                .inputFluid(HbmFluids.XPJUICE, 100)
+                .outputFluid(HbmFluids.XPJUICE, 300)
+                .sourceOrder(74)
+                .save(consumer, id("chemical_plant/xpjuice_emerald"));
+
+        GenericMachineRecipeBuilder.chemical("chem.xpjuice_diamond", 100, 300)
+                .inputLegacyOre("dustDiamond", 1)
+                .inputFluid(HbmFluids.XPJUICE, 100)
+                .outputFluid(HbmFluids.XPJUICE, 500)
+                .sourceOrder(75)
+                .save(consumer, id("chemical_plant/xpjuice_diamond"));
+
+        GenericMachineRecipeBuilder.chemical("chem.powder_magic", 100, 300)
+                .inputItem(item("powder_magic"), 1)
+                .inputLegacyOre("dustLapis", 1)
+                .inputFluid(HbmFluids.XPJUICE, 200)
+                .outputItem(new ItemStack(item("powder_magic"), 2))
+                .sourceOrder(76)
+                .save(consumer, id("chemical_plant/powder_magic"));
+
         GenericMachineRecipeBuilder.chemical("chem.meth", 60, 300)
                 .inputItem(Items.WHEAT, 1)
                 .inputItem(Items.COCOA_BEANS, 2)
@@ -11561,89 +11743,6 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .outputItem(item("plate_bismuth"))
                 .sourceOrder(16)
                 .save(consumer, id("assembly_machine/plate_bismuth"));
-
-        GenericMachineRecipeBuilder.assembly("ass.exsteelplating", 200, 400)
-                .inputLegacyOre("plateCastSteel", 4)
-                .inputLegacyOre("plateTitanium", 4)
-                .inputLegacyOre("boltSteel", 16)
-                .outputLegacyMeta(LegacyMetaItemMappings.ITEM_EXPENSIVE, 0)
-                .sourceOrder(17)
-                .save(consumer, id("assembly_machine/expensive_steel_plating"));
-
-        GenericMachineRecipeBuilder.assembly("ass.exheavyframe", 600, 800)
-                .inputLegacyMeta(LegacyMetaItemMappings.ITEM_EXPENSIVE, 0, 3)
-                .inputLegacyOre("ingotAnyPlastic", 8)
-                .inputLegacyOre("plateSextupleCopper", 4)
-                .inputLegacyOre("ingotWorkersAlloy", 1)
-                .inputLegacyOre("boltDuraSteel", 32)
-                .outputLegacyMeta(LegacyMetaItemMappings.ITEM_EXPENSIVE, 1)
-                .sourceOrder(18)
-                .save(consumer, id("assembly_machine/expensive_heavy_frame"));
-
-        GenericMachineRecipeBuilder.assembly("ass.excircuit", 400, 4_000)
-                .inputLegacyMeta(LegacyMetaItemMappings.CIRCUIT, 8, 12)
-                .inputLegacyMeta(LegacyMetaItemMappings.CIRCUIT, 1, 8)
-                .inputLegacyOre("ingotRubber", 4)
-                .inputFluid(HbmFluids.SULFURIC_ACID, 1_000)
-                .outputLegacyMeta(LegacyMetaItemMappings.ITEM_EXPENSIVE, 2)
-                .sourceOrder(19)
-                .save(consumer, id("assembly_machine/expensive_circuit"));
-
-        GenericMachineRecipeBuilder.assembly("ass.exleadplating", 400, 4_000)
-                .inputLegacyMeta(LegacyMetaItemMappings.ITEM_EXPENSIVE, 0, 2)
-                .inputLegacyOre("plateCastLead", 8)
-                .inputLegacyOre("ingotBoron", 2)
-                .inputLegacyOre("boltTungsten", 32)
-                .inputFluid(HbmFluids.LUBRICANT, 1_000)
-                .outputLegacyMeta(LegacyMetaItemMappings.ITEM_EXPENSIVE, 3)
-                .sourceOrder(20)
-                .save(consumer, id("assembly_machine/expensive_lead_plating"));
-
-        GenericMachineRecipeBuilder.assembly("ass.exferroplating", 1_200, 10_000)
-                .inputLegacyMeta(LegacyMetaItemMappings.ITEM_EXPENSIVE, 3, 3)
-                .inputLegacyOre("plateCastFerrouranium", 4)
-                .inputLegacyOre("ingotAnyResistantAlloy", 4)
-                .inputFluid(HbmFluids.UNSATURATEDS, 1_000)
-                .outputLegacyMeta(LegacyMetaItemMappings.ITEM_EXPENSIVE, 4)
-                .sourceOrder(21)
-                .save(consumer, id("assembly_machine/expensive_ferro_plating"));
-
-        GenericMachineRecipeBuilder.assembly("ass.excomputer", 1_200, 16_000)
-                .inputLegacyMeta(LegacyMetaItemMappings.ITEM_EXPENSIVE, 2, 3)
-                .inputLegacyMeta(LegacyMetaItemMappings.CIRCUIT, 13, 4)
-                .inputLegacyMeta(LegacyMetaItemMappings.CIRCUIT, 10, 4)
-                .inputItem(block("glass_quartz"), 8)
-                .inputFluid(HbmFluids.PERFLUOROMETHYL, 2_000)
-                .outputLegacyMeta(LegacyMetaItemMappings.ITEM_EXPENSIVE, 5)
-                .sourceOrder(22)
-                .save(consumer, id("assembly_machine/expensive_computer"));
-
-        GenericMachineRecipeBuilder.assembly("ass.bronzetubes", 3_000, 250_000)
-                .inputLegacyMeta(LegacyMetaItemMappings.ITEM_EXPENSIVE, 1, 3)
-                .inputLegacyMeta(LegacyMetaItemMappings.ITEM_EXPENSIVE, 4, 1)
-                .inputLegacyOre("plateCastAnyBismoidBronze", 4)
-                .inputLegacyOre("plateSextupleZirconium", 1)
-                .inputFluid(HbmFluids.PERFLUOROMETHYL_COLD, 4_000)
-                .outputLegacyMeta(LegacyMetaItemMappings.ITEM_EXPENSIVE, 6)
-                .outputFluid(HbmFluids.PERFLUOROMETHYL, 4_000)
-                .sourceOrder(23)
-                .save(consumer, id("assembly_machine/expensive_bronze_tubes"));
-
-        GenericMachineRecipeBuilder.assembly("ass.explastic", 600, 20_000)
-                .inputLegacyOre("ingotAnyHardPlastic", 4)
-                .inputLegacyOre("ingotAnyPlastic", 16)
-                .inputLegacyOre("ingotRubber", 8)
-                .inputFluid(HbmFluids.SOLVENT, 1_000)
-                .outputLegacyMeta(LegacyMetaItemMappings.ITEM_EXPENSIVE, 7)
-                .sourceOrder(24)
-                .save(consumer, id("assembly_machine/expensive_plastic"));
-
-        GenericMachineRecipeBuilder.assembly("ass.exgold", 600, 10_000)
-                .inputLegacyOre("dustGold", 64)
-                .inputLegacyOre("dustGold", 64)
-                .outputLegacyMeta(LegacyMetaItemMappings.ITEM_EXPENSIVE, 8)
-                .sourceOrder(25)
-                .save(consumer, id("assembly_machine/expensive_gold_dust"));
 
         GenericMachineRecipeBuilder.assembly("ass.hazcloth", 50, 100)
                 .inputLegacyOre("dustLead", 4)
@@ -13705,17 +13804,11 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .unlockedBy("has_fluid_switch", has(ModBlocks.FLUID_SWITCH.get()))
                 .save(consumer, id("fluid_network/fluid_counter_valve"));
 
-        ShapedRecipeBuilder.shaped(RecipeCategory.REDSTONE, ModBlocks.FLUID_PUMP.get())
-                .pattern(" S ")
-                .pattern("PGP")
-                .pattern("IMI")
-                .define('S', forgeTag("shells/steel"))
-                .define('P', item("pipes_steel"))
-                .define('G', item("ingot_graphite"))
-                .define('I', ModItems.STEEL_INGOT.get())
-                .define('M', ModItems.MOTOR.get())
-                .unlockedBy("has_motor", has(ModItems.MOTOR.get()))
-                .save(consumer, id("fluid_network/fluid_pump"));
+        ShapedRecipeBuilder.shaped(RecipeCategory.REDSTONE, ModBlocks.FLOW_CONTROL_PUMP.get())
+                .pattern(" G ").pattern("SMS").pattern(" G ")
+                .define('G', forgeTag("ingots/graphite")).define('S', forgeTag("shells/steel"))
+                .define('M', ModItems.MOTOR.get()).unlockedBy("has_motor", has(ModItems.MOTOR.get()))
+                .save(consumer, id("fluid_network/flow_control_pump"));
 
         ShapedRecipeBuilder.shaped(RecipeCategory.REDSTONE, ModBlocks.PIPE_ANCHOR.get(), 2)
                 .pattern("P")
@@ -13725,6 +13818,15 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .define('S', ModItems.STEEL_INGOT.get())
                 .unlockedBy("has_steel_pipe", has(item("pipes_steel")))
                 .save(consumer, id("fluid_network/pipe_anchor"));
+
+        ShapedRecipeBuilder.shaped(RecipeCategory.REDSTONE, ModBlocks.PIPE_ANCHOR_PNEUMATIC.get(), 2)
+                .pattern("P")
+                .pattern("P")
+                .pattern("S")
+                .define('P', forgeTag("welded_plates/copper"))
+                .define('S', forgeTag("ingots/any_rubber"))
+                .unlockedBy("has_welded_copper_plate", has(forgeTag("welded_plates/copper")))
+                .save(consumer, id("fluid_network/pipe_anchor_pneumatic"));
     }
 
     private static void shapedLegacyVariantRecipe(Consumer<FinishedRecipe> consumer, ResourceLocation recipeId,
@@ -13888,7 +13990,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
         GenericMachineRecipeBuilder.precass("precass.blueprints", 5 * min, 20_000L)
                 .inputItem(Items.PAPER, 16)
                 .inputLegacyOre("dyeBlue", 16)
-                .inputItem(Items.PUFFERFISH, 4)
+                .inputItem(Items.LAPIS_LAZULI, 2)
                 .outputOneOf(
                         GenericMachineRecipeBuilder.WeightedOutput.of(ModItems.BLUEPRINT_FOLDER.get(), 10),
                         GenericMachineRecipeBuilder.WeightedOutput.of(new ItemStack(Items.PAPER, 16), 90))
@@ -13897,7 +13999,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
         GenericMachineRecipeBuilder.precass("precass.beigeprints", 5 * min, 50_000L)
                 .inputItem(Items.PAPER, 24)
                 .inputLegacyOre("gemCinnabar", 24)
-                .inputItem(Items.PUFFERFISH, 8)
+                .inputItem(Items.LAPIS_LAZULI, 2)
                 .outputOneOf(
                         GenericMachineRecipeBuilder.WeightedOutput.of(ModItems.BLUEPRINT_FOLDER_DISCOVER.get(), 5),
                         GenericMachineRecipeBuilder.WeightedOutput.of(new ItemStack(Items.PAPER, 24), 95))
@@ -13955,6 +14057,45 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .outputItem(new ItemStack(item("circuit_pcb"), 16))
                 .sourceOrder(6)
                 .save(consumer, id("precass/circuit_pcb"));
+
+        // GenericRecipes.POOL_PREFIX_DISCOVER already ends with a dot. Preserve the original pool NBT.
+        GenericMachineRecipeBuilder.precass("precass.rpahelmet", 3 * min, 25_000L)
+                .inputItem(item("plate_armor_ajr"), 12)
+                .inputLegacyOre("plateCastSaturnite", 4)
+                .inputLegacyMeta(LegacyMetaItemMappings.CIRCUIT, 9, 4)
+                .inputTag(forgeTag("plates/kevlar"), 8)
+                .outputItem(ModItems.RPA_HELMET.get())
+                .pool("discover..rpa")
+                .sourceOrder(7)
+                .save(consumer, id("precass/rpahelmet"));
+        GenericMachineRecipeBuilder.precass("precass.rpaplate", 3 * min, 25_000L)
+                .inputItem(item("plate_armor_ajr"), 24)
+                .inputLegacyOre("plateCastSaturnite", 8)
+                .inputLegacyOre("gunMechanismSaturnite", 8)
+                .inputItem(item("motor_desh"), 8)
+                .inputTag(forgeTag("plates/kevlar"), 16)
+                .inputLegacyMeta(LegacyMetaItemMappings.PARTS_LEGENDARY, 1, 1)
+                .outputItem(ModItems.RPA_PLATE.get())
+                .pool("discover..rpa")
+                .sourceOrder(8)
+                .save(consumer, id("precass/rpaplate"));
+        GenericMachineRecipeBuilder.precass("precass.rpalegs", 3 * min, 25_000L)
+                .inputItem(item("plate_armor_ajr"), 24)
+                .inputLegacyOre("plateCastSaturnite", 8)
+                .inputItem(item("motor_desh"), 8)
+                .inputTag(forgeTag("plates/kevlar"), 16)
+                .outputItem(ModItems.RPA_LEGS.get())
+                .pool("discover..rpa")
+                .sourceOrder(9)
+                .save(consumer, id("precass/rpalegs"));
+        GenericMachineRecipeBuilder.precass("precass.rpaboots", 3 * min, 25_000L)
+                .inputItem(item("plate_armor_ajr"), 12)
+                .inputLegacyOre("plateCastSaturnite", 4)
+                .inputTag(forgeTag("plates/kevlar"), 8)
+                .outputItem(ModItems.RPA_BOOTS.get())
+                .pool("discover..rpa")
+                .sourceOrder(10)
+                .save(consumer, id("precass/rpaboots"));
 
         // Legacy enable528-only manufacturing and broken-item recycling are excluded.
     }
@@ -14794,73 +14935,11 @@ public final class HbmRecipeProvider extends RecipeProvider {
                     .save(consumer, id("weapon/ammo_dgk_" + propellant));
         }
 
-        // CraftingManager: singularity, black-hole and AMS core chain.
-        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, item("singularity"))
-                .pattern("ESE").pattern("SBS").pattern("ESE")
-                .define('E', forgeTag("nuggets/euphemium"))
-                .define('S', item("cell_anti_schrabidium"))
-                .define('B', forgeTag("storage_blocks/schrabidium"))
-                .unlockedBy("has_anti_schrabidium_cell", has(item("cell_anti_schrabidium")))
-                .save(consumer, id("parts/singularity"));
-        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, item("singularity_counter_resonant"))
-                .pattern("CTC").pattern("TST").pattern("CTC")
-                .define('C', forgeTag("plates/combine_steel"))
-                .define('T', forgeTag("ingots/magnetized_tungsten"))
-                .define('S', item("singularity"))
-                .unlockedBy("has_singularity", has(item("singularity")))
-                .save(consumer, id("parts/singularity_counter_resonant"));
-        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, item("singularity_super_heated"))
-                .pattern("CTC").pattern("TST").pattern("CTC")
-                .define('C', forgeTag("plates/saturnite"))
-                .define('T', item("powder_power")).define('S', item("singularity"))
-                .unlockedBy("has_singularity", has(item("singularity")))
-                .save(consumer, id("parts/singularity_super_heated"));
-        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, item("black_hole"))
-                .pattern("SSS").pattern("SCS").pattern("SSS")
-                .define('S', item("crystal_xen")).define('C', item("singularity"))
-                .unlockedBy("has_singularity", has(item("singularity")))
-                .save(consumer, id("parts/black_hole"));
         ShapedRecipeBuilder.shaped(RecipeCategory.MISC, item("crystal_xen"))
                 .pattern("EEE").pattern("EIE").pattern("EEE")
                 .define('E', item("powder_power")).define('I', forgeTag("ingots/euphemium"))
                 .unlockedBy("has_power_powder", has(item("powder_power")))
                 .save(consumer, id("parts/crystal_xen"));
-        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, item("singularity_spark"))
-                .pattern("XAX").pattern("BCB").pattern("XAX")
-                .define('X', item("plate_dineutronium"))
-                .define('A', item("singularity_counter_resonant"))
-                .define('B', item("singularity_super_heated"))
-                .define('C', item("black_hole"))
-                .unlockedBy("has_black_hole", has(item("black_hole")))
-                .save(consumer, id("parts/singularity_spark"));
-        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, item("singularity_spark"))
-                .pattern("XBX").pattern("ACA").pattern("XBX")
-                .define('X', item("plate_dineutronium"))
-                .define('A', item("singularity_counter_resonant"))
-                .define('B', item("singularity_super_heated"))
-                .define('C', item("black_hole"))
-                .unlockedBy("has_black_hole", has(item("black_hole")))
-                .save(consumer, id("parts/singularity_spark_reversed"));
-        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, item("ams_core_sing"))
-                .pattern("EAE").pattern("ASA").pattern("EAE")
-                .define('E', item("plate_euphemium")).define('A', item("cell_anti_schrabidium"))
-                .define('S', item("singularity"))
-                .unlockedBy("has_singularity", has(item("singularity")))
-                .save(consumer, id("ams/ams_core_sing"));
-        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, item("ams_core_wormhole"))
-                .pattern("DPD").pattern("PSP").pattern("DPD")
-                .define('D', item("plate_dineutronium")).define('P', item("powder_spark_mix"))
-                .define('S', item("singularity"))
-                .unlockedBy("has_singularity", has(item("singularity")))
-                .save(consumer, id("ams/ams_core_wormhole"));
-        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, item("ams_core_eyeofharmony"))
-                .pattern("ALA").pattern("LSL").pattern("ALA")
-                .define('A', item("plate_dalekanium"))
-                .define('L', HbmFluidContainerIngredient.of(HbmFluids.LAVA, 16_000))
-                .define('S', item("black_hole"))
-                .unlockedBy("has_black_hole", has(item("black_hole")))
-                .save(consumer, id("ams/ams_core_eyeofharmony"));
-
         // CraftingManager: ordinary weapon parts and nuclear charges.
         ShapedRecipeBuilder.shaped(RecipeCategory.COMBAT, block("bomb_multi"))
                 .pattern("AAD").pattern("CHF").pattern("AAD")
@@ -15088,9 +15167,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .unlockedBy("has_cracked_lab_tile", has(block("tile_lab_cracked")))
                 .save(consumer, id("blocks/tile_lab_broken"));
 
-        // CraftingManager: laser crystals.  The Digamma variant is deferred with
-        // the existing electronium-acquisition freeze; these five inputs remain
-        // source-backed and use the modern fluid-container ingredient where needed.
+        // CraftingManager: laser crystals. The Digamma variant remains deferred.
         ShapedRecipeBuilder.shaped(RecipeCategory.MISC, item("laser_crystal_co2"))
                 .pattern("QDQ").pattern("NCN").pattern("QDQ")
                 .define('Q', block("glass_quartz")).define('D', forgeTag("ingots/desh"))
@@ -15354,16 +15431,6 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .define('B', com.hbm.ntm.recipe.ConveyorVariantIngredient.of(com.hbm.ntm.api.conveyor.ConveyorRoutePlanner.ConveyorWandType.REGULAR))
                 .unlockedBy("has_electric_press", has(ModBlocks.MACHINE_EPRESS.get()))
                 .save(consumer, id("machines/conveyor_press"));
-
-        ShapedRecipeBuilder.shaped(RecipeCategory.REDSTONE, ModBlocks.PISTON_INSERTER.get())
-                .pattern("ITI")
-                .pattern("TPT")
-                .pattern("ITI")
-                .define('P', item("part_generic_piston_pneumatic"))
-                .define('I', forgeTag("plates/iron"))
-                .define('T', forgeTag("bolts/steel"))
-                .unlockedBy("has_pneumatic_piston", has(item("part_generic_piston_pneumatic")))
-                .save(consumer, id("machines/piston_inserter"));
 
         ShapedRecipeBuilder.shaped(RecipeCategory.REDSTONE, ModBlocks.MACHINE_WOOD_BURNER.get())
                 .pattern("PPP")
@@ -16307,7 +16374,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 'G', item("gun_aberrator"), 'M', mechanism, 'Q', quantum);
         legacyGunRecipe(consumer, "gun_folly", new String[] { "EQE", "BFB", "STS" },
                 'F', item("gun_fatman"), 'T', item("gun_tau"), 'S', starBlock, 'B', superconductor,
-                'E', forgeTag("ingots/electronium"), 'Q', item("circuit_controller_quantum"));
+                'E', item("electron_degenerate_matter"), 'Q', item("circuit_controller_quantum"));
 
         specialGunAmmo(consumer);
     }

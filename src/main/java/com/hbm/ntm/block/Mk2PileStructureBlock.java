@@ -100,15 +100,9 @@ public final class Mk2PileStructureBlock extends BaseEntityBlock implements Tool
         if (level.isClientSide) refreshConnectedTextureNeighborhood(level, pos);
     }
 
-    /** CTContext reads diagonals too, so every nearby pile BE must invalidate after a local change. */
-    private static void refreshConnectedTextureNeighborhood(Level level, BlockPos center) {
-        for (BlockPos pos : BlockPos.betweenClosed(center.offset(-1, -1, -1), center.offset(1, 1, 1))) {
-            BlockEntity entity = level.getBlockEntity(pos);
-            if (entity instanceof Mk2PileCoreBlockEntity || entity instanceof Mk2PileMemberBlockEntity) {
-                entity.requestModelDataUpdate();
-                ClientGeometryInvalidationBridge.schedule(pos);
-            }
-        }
+    /** CTContext also depends on diagonal neighbours across section boundaries. */
+    public static void refreshConnectedTextureNeighborhood(Level level, BlockPos center) {
+        if (level.isClientSide) ClientGeometryInvalidationBridge.scheduleNeighborhood(center);
     }
 
     @Override

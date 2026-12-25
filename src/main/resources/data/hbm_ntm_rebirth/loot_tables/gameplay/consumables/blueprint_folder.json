@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:fishing",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:blueprints",
+          "functions": [
+            { "function": "hbm_ntm_rebirth:set_blueprint_pool", "prefix": "alt." }
+          ]
+        }
+      ]
+    }
+  ]
+}

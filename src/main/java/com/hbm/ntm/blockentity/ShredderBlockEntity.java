@@ -46,6 +46,7 @@ public class ShredderBlockEntity extends HbmEnergyBlockEntity
 
     public static final long MAX_POWER = 10_000L;
     public static final int PROCESSING_SPEED = 60;
+    public static final int INPUT_BALANCE_INTERVAL = 20;
     private static final long CONSUMPTION = 5L;
 
     public static final int SLOT_INPUT_START = 0;
@@ -60,6 +61,9 @@ public class ShredderBlockEntity extends HbmEnergyBlockEntity
     private final ItemStackHandler items = new ItemStackHandler(SLOT_COUNT) {
         @Override
         protected void onContentsChanged(int slot) {
+            if (slot >= SLOT_INPUT_START && slot <= SLOT_INPUT_END) {
+                requestInputBalance();
+            }
             setChanged();
         }
 
@@ -84,11 +88,15 @@ public class ShredderBlockEntity extends HbmEnergyBlockEntity
         }
     };
 
-    private final LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> items);
-    private final LazyOptional<IItemHandler> automationItems = LazyOptional.of(AccessibleItemHandler::new);
+    private LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> items);
+    private LazyOptional<IItemHandler> automationItems = com.hbm.ntm.util.MachineItemCapability.create(AccessibleItemHandler::new);
     private int progress;
+    private int processingTime = PROCESSING_SPEED;
     private int soundCycle;
     private String customName;
+    private boolean inputBalancePending = true;
+    private int inputBalanceCooldown;
+    private boolean consumingInputs;
 
     public ShredderBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.MACHINE_SHREDDER.get(), pos, state,
@@ -100,8 +108,14 @@ public class ShredderBlockEntity extends HbmEnergyBlockEntity
             return;
         }
 
+        shredder.balanceInputsIfNeeded();
         long oldPower = shredder.energy.getPower();
         int oldProgress = shredder.progress;
+        int duration = shredder.bladeProcessingTime();
+        if (duration != shredder.processingTime) {
+            shredder.progress = shredder.progress * duration / shredder.processingTime;
+            shredder.processingTime = duration;
+        }
         shredder.subscribeEnergyReceiverToAllSides();
         HbmEnergyUtil.chargeStorageFromItem(shredder.items.getStackInSlot(SLOT_BATTERY), shredder.energy,
                 shredder.energy.getReceiverSpeed());
@@ -112,7 +126,7 @@ public class ShredderBlockEntity extends HbmEnergyBlockEntity
         if (shredder.energy.getPower() > 0L && shredder.canProcess()) {
             shredder.progress++;
             shredder.energy.setPower(Math.max(0L, shredder.energy.getPower() - CONSUMPTION));
-            if (shredder.progress >= PROCESSING_SPEED) {
+            if (shredder.progress >= shredder.processingTime) {
                 shredder.damageBlade(SLOT_BLADE_LEFT);
                 shredder.damageBlade(SLOT_BLADE_RIGHT);
                 shredder.progress = 0;
@@ -138,12 +152,88 @@ public class ShredderBlockEntity extends HbmEnergyBlockEntity
         return items;
     }
 
+    public void requestInputBalance() {
+        if (!consumingInputs) inputBalancePending = true;
+    }
+
+    private void balanceInputsIfNeeded() {
+        if (inputBalanceCooldown > 0) inputBalanceCooldown--;
+        if (!inputBalancePending || inputBalanceCooldown > 0) return;
+        // Requests accumulate without resetting this interval, even under continuous delivery.
+        inputBalanceCooldown = INPUT_BALANCE_INTERVAL;
+        int visited = 0;
+        int[] slots = null;
+        int[] counts = null;
+        for (int seed = SLOT_INPUT_START; seed <= SLOT_INPUT_END; seed++) {
+            ItemStack sample = items.getStackInSlot(seed);
+            if ((visited & (1 << seed)) != 0 || sample.isEmpty()) continue;
+            int limit = Math.min(items.getSlotLimit(seed), sample.getMaxStackSize());
+            ItemProcessingRecipe recipe = findInputRecipe(seed, sample, false);
+            if (recipe == null) continue;
+            int batchSize = recipe.input().count();
+            if (slots == null) {
+                slots = new int[SLOT_INPUT_END - SLOT_INPUT_START + 1];
+                counts = new int[slots.length];
+            }
+            int size = 0;
+            int total = 0;
+            boolean oversized = false;
+            // Keep existing stacks first so sparse inventories do not shuffle every cycle.
+            // Unlike legacy insertion priority, moving stacks must preserve their full NBT.
+            for (int slot = SLOT_INPUT_START; slot <= SLOT_INPUT_END; slot++) {
+                ItemStack stack = items.getStackInSlot(slot);
+                if (!stack.isEmpty() && ItemStack.isSameItemSameTags(sample, stack)) {
+                    visited |= 1 << slot;
+                    slots[size++] = slot;
+                    total += stack.getCount();
+                    oversized |= stack.getCount() > limit;
+                }
+            }
+            // Preserve stored oversized batches and their existing recipe-selection contract.
+            if (oversized) continue;
+            for (int slot = SLOT_INPUT_START; slot <= SLOT_INPUT_END; slot++) {
+                if (items.getStackInSlot(slot).isEmpty()) slots[size++] = slot;
+            }
+            int batches = Math.min(total / batchSize, (limit / batchSize) * size);
+            int remainder = total - batches * batchSize;
+            for (int index = 0; index < size; index++) {
+                counts[index] = (batches / size + (index < batches % size ? 1 : 0)) * batchSize;
+                int extra = Math.min(remainder, limit - counts[index]);
+                counts[index] += extra;
+                remainder -= extra;
+            }
+            for (int index = 0; index < size; index++) {
+                int slot = slots[index];
+                if (counts[index] > 0) visited |= 1 << slot;
+                if (items.getStackInSlot(slot).getCount() != counts[index]) {
+                    items.setStackInSlot(slot, counts[index] == 0 ? ItemStack.EMPTY : sample.copyWithCount(counts[index]));
+                }
+            }
+        }
+        // All changes above belong to this pass; do not schedule ourselves again.
+        inputBalancePending = false;
+    }
+
     public int getProgress() {
         return progress;
     }
 
     public int getProgressScaled(int width) {
-        return progress * width / PROCESSING_SPEED;
+        return progress * width / processingTime;
+    }
+
+    public int getProcessingTime() {
+        return processingTime;
+    }
+
+    private int bladeProcessingTime() {
+        ItemStack left = items.getStackInSlot(SLOT_BLADE_LEFT);
+        ItemStack right = items.getStackInSlot(SLOT_BLADE_RIGHT);
+        if (!(left.getItem() instanceof ShredderBladeItem leftBlade)
+                || !(right.getItem() instanceof ShredderBladeItem rightBlade)) return PROCESSING_SPEED;
+        int speed = Math.min(leftBlade.speedMultiplier(), rightBlade.speedMultiplier());
+        // Whole ticks, rounded up so the configured speed is never exceeded.
+        return (PROCESSING_SPEED + speed - 1) / speed;
     }
 
     public int getPowerScaled(int height) {
@@ -206,6 +296,7 @@ public class ShredderBlockEntity extends HbmEnergyBlockEntity
     public void load(CompoundTag tag) {
         super.load(tag);
         loadInventory(tag);
+        requestInputBalance();
         if (tag.contains(TAG_POWER)) {
             energy.setPower(tag.getLong(TAG_POWER));
         }
@@ -248,6 +339,13 @@ public class ShredderBlockEntity extends HbmEnergyBlockEntity
     @Override
     public ClientboundBlockEntityDataPacket getUpdatePacket() {
         return ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        itemHandler = LazyOptional.of(() -> items);
+        automationItems = com.hbm.ntm.util.MachineItemCapability.create(AccessibleItemHandler::new);
     }
 
     @Override
@@ -318,7 +416,13 @@ public class ShredderBlockEntity extends HbmEnergyBlockEntity
             if (outputs.size() != 1 || !depositSourceOutput(outputs.get(0))) {
                 continue;
             }
-            HbmInventoryUtil.consumeMatchedInput(items, inputSlot, recipe.input().count());
+            // Ordinary production must not schedule an inventory rearrangement every cycle.
+            consumingInputs = true;
+            try {
+                HbmInventoryUtil.consumeMatchedInput(items, inputSlot, recipe.input().count());
+            } finally {
+                consumingInputs = false;
+            }
         }
     }
 

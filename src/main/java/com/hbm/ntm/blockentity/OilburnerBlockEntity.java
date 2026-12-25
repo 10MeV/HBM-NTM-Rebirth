@@ -5,6 +5,10 @@ import com.hbm.ntm.api.redstoneoverradio.RORInfo;
 import com.hbm.ntm.api.redstoneoverradio.RORInteractive;
 import com.hbm.ntm.api.redstoneoverradio.RORValueProvider;
 import com.hbm.ntm.api.tile.HeatSource;
+import com.hbm.ntm.api.tile.LegacyUpgradeInfoProvider;
+import com.hbm.ntm.item.ItemMachineUpgrade.UpgradeType;
+import com.hbm.ntm.item.ItemMachineUpgrade;
+import com.hbm.ntm.recipe.LegacyMachineUpgradeManager;
 import com.hbm.ntm.fluid.FluidReleaseType;
 import com.hbm.ntm.fluid.FluidType;
 import com.hbm.ntm.fluid.HbmFluidCopiable;
@@ -54,13 +58,16 @@ import org.jetbrains.annotations.Nullable;
 
 public class OilburnerBlockEntity extends HbmFluidNetworkBlockEntity
         implements MenuProvider, HbmStandardFluidReceiver, HeatSource, HbmLegacyButtonReceiver,
-        RORValueProvider, RORInteractive, HbmLegacyLoadedTile {
+        RORValueProvider, RORInteractive, HbmLegacyLoadedTile, LegacyUpgradeInfoProvider {
     public static final int SLOT_FLUID_INPUT = 0;
     public static final int SLOT_FLUID_OUTPUT = 1;
     public static final int SLOT_IDENTIFIER = 2;
-    public static final int SLOT_COUNT = 3;
+    public static final int SLOT_UPGRADE = 3;
+    public static final int SLOT_COUNT = 4;
     public static final int CONTROL_TOGGLE = 0;
-    public static final int MAX_HEAT = 100_000;
+    public static final int CONTROL_BURN_RATE = 1;
+    public static final int MAX_HEAT = 500_000;
+    public static final int BASE_MAX_HEAT = 500_000;
 
     private static final NumberFormat NUMBER_FORMAT = NumberFormat.getIntegerInstance(Locale.US);
     private static final List<FluidPort> FLUID_PORTS = HbmFluidPortLayouts.cardinal(2);
@@ -70,6 +77,7 @@ public class OilburnerBlockEntity extends HbmFluidNetworkBlockEntity
     private static final String TAG_TANK = "tank";
     private static final String TAG_INVENTORY = "Inventory";
 
+    private final LegacyMachineUpgradeManager.SlotCache upgradeSlotCache = new LegacyMachineUpgradeManager.SlotCache(1);
     private final MachinePollutionBuffers pollution = new MachinePollutionBuffers(this, 100);
 
     @Override
@@ -92,7 +100,8 @@ public class OilburnerBlockEntity extends HbmFluidNetworkBlockEntity
 
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
-            return slot == SLOT_FLUID_INPUT || slot == SLOT_IDENTIFIER;
+            return slot == SLOT_FLUID_INPUT || slot == SLOT_IDENTIFIER
+                    || slot == SLOT_UPGRADE && stack.getItem() instanceof ItemMachineUpgrade;
         }
 
         @Override
@@ -100,10 +109,12 @@ public class OilburnerBlockEntity extends HbmFluidNetworkBlockEntity
             return isItemValid(slot, stack) ? super.insertItem(slot, stack, simulate) : stack;
         }
     };
-    private final LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> items);
+    private LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> items);
 
     private boolean on;
     private int setting = 1;
+    private int maxBurnRate = 10;
+    private int maxHeatEnergy = BASE_MAX_HEAT;
     private int heatEnergy;
     private int lastBurned;
     private int lastHeatProduced;
@@ -126,6 +137,13 @@ public class OilburnerBlockEntity extends HbmFluidNetworkBlockEntity
         int oldFill = burner.tank.getFill();
         boolean oldOn = burner.on;
         int oldSetting = burner.setting;
+        LegacyMachineUpgradeManager.Levels upgrades = burner.upgradeSlotCache.get(
+                burner.items, 3, 3, java.util.Map.of(UpgradeType.OVERDRIVE, 3));
+        int overdrive = upgrades.getLevel(UpgradeType.OVERDRIVE);
+        burner.maxBurnRate = 10 * (overdrive + 1);
+        burner.maxHeatEnergy = BASE_MAX_HEAT * (overdrive + 1);
+        burner.setting = Math.min(burner.setting, burner.maxBurnRate);
+        burner.heatEnergy = Math.min(burner.heatEnergy, burner.maxHeatEnergy);
 
         burner.lastBurned = 0;
         burner.lastHeatProduced = 0;
@@ -142,7 +160,7 @@ public class OilburnerBlockEntity extends HbmFluidNetworkBlockEntity
         }
 
         boolean shouldCool = true;
-        if (burner.on && burner.heatEnergy < MAX_HEAT) {
+        if (burner.on && burner.heatEnergy < burner.maxHeatEnergy) {
             FlammableFluidTrait flammable = burner.tank.getTankType().getTrait(FlammableFluidTrait.class);
             if (flammable != null) {
                 int toBurn = Math.min(burner.setting, burner.tank.getFill());
@@ -151,7 +169,7 @@ public class OilburnerBlockEntity extends HbmFluidNetworkBlockEntity
                     int heat = (int) (flammable.getHeatEnergyPerBucket() / 1_000L);
                     // TileEntityHeaterOilburner only gates entry on the pre-burn value being
                     // below maxHeatEnergy. Its final burn may cross that boundary, and that
-                    // surplus remains stored until a heat consumer uses it.
+                    // surplus is clamped by the source upgrade/capacity check next tick.
                     burner.heatEnergy += heat * toBurn;
                     burner.lastBurned = toBurn;
                     burner.lastHeatProduced = heat * toBurn;
@@ -164,7 +182,7 @@ public class OilburnerBlockEntity extends HbmFluidNetworkBlockEntity
                 }
             }
         }
-        if (burner.heatEnergy >= MAX_HEAT) {
+        if (burner.heatEnergy >= burner.maxHeatEnergy) {
             shouldCool = false;
         }
         if (shouldCool) {
@@ -188,6 +206,23 @@ public class OilburnerBlockEntity extends HbmFluidNetworkBlockEntity
         return tank;
     }
 
+    @Override
+    public java.util.Map<UpgradeType, Integer> getValidUpgrades() {
+        return java.util.Map.of(UpgradeType.OVERDRIVE, 3);
+    }
+
+    @Override
+    public void provideInfo(UpgradeType type, int level, List<Component> info, boolean extendedInfo) {
+        if (!canProvideInfo(type, level, extendedInfo)) return;
+        if (type == UpgradeType.OVERDRIVE) {
+            info.add(Component.literal(">>> ").append(Component.translatable(getBlockState().getBlock().getDescriptionId()))
+                    .append(" <<<").withStyle(ChatFormatting.YELLOW));
+            info.add(Component.literal("YES").withStyle(ChatFormatting.RED));
+            info.add(Component.translatable(KEY_CONSUMPTION, "x" + (level + 1)).withStyle(ChatFormatting.RED));
+            info.add(Component.literal((BASE_MAX_HEAT * (level + 1)) + " TU / " + (10 * (level + 1)) + " mB/t"));
+        }
+    }
+
     public ItemStackHandler getItems() {
         return items;
     }
@@ -199,6 +234,9 @@ public class OilburnerBlockEntity extends HbmFluidNetworkBlockEntity
     public int getSetting() {
         return setting;
     }
+
+    public int getMaxBurnRate() { return maxBurnRate; }
+    public int getMaxHeatEnergy() { return maxHeatEnergy; }
 
     public int getHeatEnergy() {
         return heatEnergy;
@@ -225,7 +263,7 @@ public class OilburnerBlockEntity extends HbmFluidNetworkBlockEntity
 
     public void toggleSetting() {
         setting++;
-        if (setting > 10) {
+        if (setting > maxBurnRate) {
             setting = 1;
         }
         setChanged();
@@ -334,7 +372,7 @@ public class OilburnerBlockEntity extends HbmFluidNetworkBlockEntity
             changed = true;
         }
         if (tag.contains("burnRate")) {
-            setting = Math.max(1, Math.min(10, tag.getInt("burnRate")));
+            setting = Math.max(1, Math.min(maxBurnRate, tag.getInt("burnRate")));
             changed = true;
         }
         if (changed) {
@@ -356,13 +394,16 @@ public class OilburnerBlockEntity extends HbmFluidNetworkBlockEntity
 
     @Override
     public boolean canReceiveLegacyButton(ServerPlayer player, int value, int id) {
-        return id == CONTROL_TOGGLE && player.distanceToSqr(worldPosition.getX(), worldPosition.getY(), worldPosition.getZ()) <= 256.0D;
+        return (id == CONTROL_TOGGLE || id == CONTROL_BURN_RATE) && player.distanceToSqr(worldPosition.getX(), worldPosition.getY(), worldPosition.getZ()) <= 256.0D;
     }
 
     @Override
     public void handleLegacyButton(ServerPlayer player, int value, int id) {
         if (id == CONTROL_TOGGLE) {
             toggleOn();
+        } else if (id == CONTROL_BURN_RATE) {
+            setting = Math.max(1, Math.min(maxBurnRate, value));
+            setChanged();
         }
     }
 
@@ -403,7 +444,7 @@ public class OilburnerBlockEntity extends HbmFluidNetworkBlockEntity
             return null;
         }
         if ((RORInfo.PREFIX_FUNCTION + "setburnrate").equals(name)) {
-            setting = RORInteractive.parseInt(params[0], 1, 10);
+            setting = RORInteractive.parseInt(params[0], 1, maxBurnRate);
             setChanged();
             return null;
         }
@@ -427,13 +468,17 @@ public class OilburnerBlockEntity extends HbmFluidNetworkBlockEntity
         super.load(tag);
         readLegacyLoadedTileNbt(tag);
         loadItems(tag);
+        upgradeSlotCache.invalidate();
+        int overdrive = upgradeSlotCache.get(items, SLOT_UPGRADE, SLOT_UPGRADE, getValidUpgrades()).getLevel(UpgradeType.OVERDRIVE);
+        maxBurnRate = 10 * (overdrive + 1);
+        maxHeatEnergy = BASE_MAX_HEAT * (overdrive + 1);
         if (hasLegacyTankTag(tag, TAG_TANK)) {
             tank.readFromNbt(tag, TAG_TANK);
         }
         pollution.readLegacyNbt(tag);
         on = tag.getBoolean(TAG_IS_ON);
         heatEnergy = Math.max(0, tag.getInt(TAG_HEAT));
-        setting = Math.max(1, Math.min(10, tag.contains(TAG_SETTING) ? tag.getByte(TAG_SETTING) : 1));
+        setting = Math.max(1, Math.min(maxBurnRate, tag.contains(TAG_SETTING) ? tag.getByte(TAG_SETTING) : 1));
     }
 
     @Override
@@ -443,6 +488,8 @@ public class OilburnerBlockEntity extends HbmFluidNetworkBlockEntity
         tag.putBoolean(TAG_IS_ON, on);
         tag.putInt(TAG_HEAT, heatEnergy);
         tag.putInt(TAG_SETTING, setting);
+        tag.putInt("maxBurnRate", maxBurnRate);
+        tag.putInt("maxHeatEnergy", maxHeatEnergy);
         tag.putInt("lastBurned", lastBurned);
         tag.putInt("lastHeatProduced", lastHeatProduced);
         return tag;
@@ -458,8 +505,10 @@ public class OilburnerBlockEntity extends HbmFluidNetworkBlockEntity
         if (tag.contains(TAG_HEAT)) {
             heatEnergy = Math.max(0, tag.getInt(TAG_HEAT));
         }
+        maxBurnRate = Math.max(10, tag.getInt("maxBurnRate"));
+        maxHeatEnergy = Math.max(BASE_MAX_HEAT, tag.getInt("maxHeatEnergy"));
         if (tag.contains(TAG_SETTING)) {
-            setting = Math.max(1, Math.min(10, tag.getInt(TAG_SETTING)));
+            setting = Math.max(1, Math.min(maxBurnRate, tag.getInt(TAG_SETTING)));
         }
         lastBurned = Math.max(0, tag.getInt("lastBurned"));
         lastHeatProduced = Math.max(0, tag.getInt("lastHeatProduced"));
@@ -485,7 +534,9 @@ public class OilburnerBlockEntity extends HbmFluidNetworkBlockEntity
         LegacyFluidTankPacket.write(data, tank);
         data.writeBoolean(on);
         data.writeInt(heatEnergy);
+        data.writeInt(maxHeatEnergy);
         data.writeByte(setting);
+        data.writeByte(maxBurnRate);
     }
 
     @Override
@@ -494,7 +545,9 @@ public class OilburnerBlockEntity extends HbmFluidNetworkBlockEntity
         LegacyFluidTankPacket.read(data, tank);
         on = data.readBoolean();
         heatEnergy = Math.max(0, data.readInt());
-        setting = Math.max(1, Math.min(10, data.readByte()));
+        maxHeatEnergy = data.readInt();
+        setting = data.readByte();
+        maxBurnRate = data.readByte();
     }
 
     @Override
@@ -511,6 +564,12 @@ public class OilburnerBlockEntity extends HbmFluidNetworkBlockEntity
     @Override
     public ClientboundBlockEntityDataPacket getUpdatePacket() {
         return ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        itemHandler = LazyOptional.of(() -> items);
     }
 
     @Override

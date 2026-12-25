@@ -1,0 +1,49 @@
+{
+  "type": "hbm_ntm_rebirth:assembly_machine",
+  "internal_name": "ass.anvil.machine_deuterium_extractor",
+  "duration": 200,
+  "power": 100,
+  "input_items": [
+    {
+      "ingredient": [
+        {
+          "tag": "forge:dusts/sulfur"
+        },
+        {
+          "tag": "forge:dusts/sulphur"
+        }
+      ],
+      "count": 12
+    },
+    {
+      "ingredient": {
+        "tag": "forge:shells/steel"
+      },
+      "count": 4,
+      "legacy_ore": "shellSteel"
+    },
+    {
+      "ingredient": {
+        "tag": "forge:cast_plates/copper"
+      },
+      "count": 6,
+      "legacy_ore": "plateCastCopper"
+    },
+    {
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:circuit_basic"
+      },
+      "count": 2,
+      "legacy_id": "hbm:circuit",
+      "legacy_meta": 8
+    }
+  ],
+  "input_fluids": [],
+  "output_items": [
+    {
+      "item": "hbm_ntm_rebirth:machine_deuterium_extractor"
+    }
+  ],
+  "output_fluids": [],
+  "pools": []
+}

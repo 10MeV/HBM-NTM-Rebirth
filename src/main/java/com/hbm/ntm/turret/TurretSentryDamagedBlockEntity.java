@@ -102,7 +102,7 @@ public class TurretSentryDamagedBlockEntity extends DamagedTurretBlockEntityBase
         }
         if (shotSide) {
             playTurretSound("hbm:turret.sentry_fire", 2.0F, 1.0F);
-            spawnBullet(CONFIG, 5.0F);
+            spawnBullet(CONFIG, com.hbm.ntm.bullet.SednaDamageScaling.turretBaseDamage("turret_sentry_damaged"));
             scheduleCasing(CONFIG);
             spawnMuzzleLargeExplodeAt(sentryMuzzlePos(), 1.0F, 1);
             triggerLeftBarrelRecoil();

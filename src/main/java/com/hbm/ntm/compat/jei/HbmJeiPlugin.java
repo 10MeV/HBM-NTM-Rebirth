@@ -1,5 +1,6 @@
 package com.hbm.ntm.compat.jei;
 
+import com.hbm.ntm.recipe.RecipeDisplayStacks;
 import com.hbm.ntm.HbmNtm;
 import com.hbm.ntm.client.ClientPanelData;
 import com.hbm.ntm.client.ClientPanelDataListener;
@@ -56,6 +57,7 @@ import com.hbm.ntm.recipe.ModRecipes;
 import com.hbm.ntm.recipe.CrucibleRecipeRuntime;
 import com.hbm.ntm.recipe.CrucibleSmeltingRecipeRuntime;
 import com.hbm.ntm.recipe.CyclotronRecipeRuntime;
+import com.hbm.ntm.recipe.BlackHoleCompressorRecipe;
 import com.hbm.ntm.recipe.ExposureChamberRecipe;
 import com.hbm.ntm.recipe.FusionFluidBreederRecipe;
 import com.hbm.ntm.recipe.FuelPoolRecipes;
@@ -97,6 +99,7 @@ import com.hbm.ntm.menu.CrucibleMenu;
 import com.hbm.ntm.menu.CyclotronMenu;
 import com.hbm.ntm.menu.ElectricPressMenu;
 import com.hbm.ntm.menu.ElectrolyserMenu;
+import com.hbm.ntm.menu.BlackHoleCompressorMenu;
 import com.hbm.ntm.menu.EuvLithographyMenu;
 import com.hbm.ntm.menu.ExposureChamberMenu;
 import com.hbm.ntm.menu.FusionPlasmaForgeMenu;
@@ -237,6 +240,8 @@ public final class HbmJeiPlugin implements IModPlugin {
             RecipeType.create(HbmNtm.MOD_ID, "cyclotron", CyclotronRecipeRuntime.DisplayRecipe.class);
     public static final RecipeType<ParticleAcceleratorRecipe> PARTICLE_ACCELERATOR =
             RecipeType.create(HbmNtm.MOD_ID, "particle_accelerator", ParticleAcceleratorRecipe.class);
+    public static final RecipeType<BlackHoleCompressorRecipe> BLACK_HOLE_COMPRESSOR =
+            RecipeType.create(HbmNtm.MOD_ID, "black_hole_compressor", BlackHoleCompressorRecipe.class);
     public static final RecipeType<ExposureChamberRecipe> EXPOSURE_CHAMBER =
             RecipeType.create(HbmNtm.MOD_ID, "exposure_chamber", ExposureChamberRecipe.class);
     public static final RecipeType<SolderingStationRecipe> SOLDERING_STATION =
@@ -408,6 +413,8 @@ public final class HbmJeiPlugin implements IModPlugin {
         // JEI's default CraftingRecipe handler lends its input/result stacks to display consumers.
         // More specific handlers isolate only our plain vanilla recipes; custom subclasses retain their extensions.
         var crafting = registration.getCraftingCategory();
+        crafting.addCategoryExtension(com.hbm.ntm.recipe.CrucibleRechargeRecipe.class,
+                HbmCraftingCategoryExtension::new);
         crafting.addCategoryExtension(net.minecraft.world.item.crafting.ShapedRecipe.class,
                 recipe -> recipe.getClass() == net.minecraft.world.item.crafting.ShapedRecipe.class
                         && HbmNtm.MOD_ID.equals(recipe.getId().getNamespace()), HbmCraftingCategoryExtension::new);
@@ -492,6 +499,8 @@ public final class HbmJeiPlugin implements IModPlugin {
                 new SawmillRecipeCategory(SAWMILL, ModBlocks.MACHINE_SAWMILL.get(), guiHelper),
                 new CyclotronRecipeCategory(CYCLOTRON, ModBlocks.MACHINE_CYCLOTRON.get(), guiHelper),
                 new ParticleAcceleratorRecipeCategory(PARTICLE_ACCELERATOR, ModBlocks.PA_DETECTOR.get(), guiHelper),
+                new BlackHoleCompressorRecipeCategory(BLACK_HOLE_COMPRESSOR,
+                        ModBlocks.BLACK_HOLE_COMPRESSOR.get(), guiHelper),
                 new ExposureChamberRecipeCategory(EXPOSURE_CHAMBER,
                         ModBlocks.MACHINE_EXPOSURE_CHAMBER.get(), guiHelper),
                 new SolderingStationRecipeCategory(SOLDERING_STATION,
@@ -599,6 +608,8 @@ public final class HbmJeiPlugin implements IModPlugin {
         registration.addRecipes(CYCLOTRON, CyclotronRecipeRuntime.displayRecipes(recipeManager));
         registration.addRecipes(PARTICLE_ACCELERATOR, ParticleAcceleratorRecipeCategory.sorted(
                 recipeManager.getAllRecipesFor(ModRecipes.PARTICLE_ACCELERATOR.type().get())));
+        registration.addRecipes(BLACK_HOLE_COMPRESSOR, BlackHoleCompressorRecipeCategory.sorted(
+                recipeManager.getAllRecipesFor(ModRecipes.BLACK_HOLE_COMPRESSOR.type().get())));
         registration.addRecipes(EXPOSURE_CHAMBER, sortedExposure(recipeManager.getAllRecipesFor(ModRecipes.EXPOSURE_CHAMBER.type().get())));
         registration.addRecipes(SOLDERING_STATION, sortedSoldering(recipeManager.getAllRecipesFor(ModRecipes.SOLDERING_STATION.type().get())));
         registration.addRecipes(ANNIHILATOR, AnnihilatorRecipeCategory.recipes(recipeManager));
@@ -706,6 +717,7 @@ public final class HbmJeiPlugin implements IModPlugin {
         registerCountedTransfer(registration, ProcessingMachineMenu.class, ModMenuTypes.PROCESSING_MACHINE, CRYSTALLIZER);
         HbmItemRecipeTransferHandler.register(registration, CyclotronMenu.class, CYCLOTRON,
                 new int[] {0, 3}, 12, 36);
+        registerCountedTransfer(registration, BlackHoleCompressorMenu.class, ModMenuTypes.BLACK_HOLE_COMPRESSOR, BLACK_HOLE_COMPRESSOR);
         HbmItemRecipeTransferHandler.register(registration, ExposureChamberMenu.class, EXPOSURE_CHAMBER,
                 new int[] {2, 0}, 7, 36);
         registerCountedTransfer(registration, PyroOvenMenu.class, ModMenuTypes.PYRO_OVEN, PYRO_OVEN);
@@ -835,6 +847,7 @@ public final class HbmJeiPlugin implements IModPlugin {
         registration.addRecipeCatalyst(new ItemStack(ModBlocks.MACHINE_CYCLOTRON.get()), CYCLOTRON);
         registration.addRecipeCatalyst(new ItemStack(ModBlocks.PA_DETECTOR.get()), PARTICLE_ACCELERATOR);
         registration.addRecipeCatalyst(new ItemStack(ModBlocks.PA_SOURCE.get()), PARTICLE_ACCELERATOR);
+        registration.addRecipeCatalyst(new ItemStack(ModBlocks.BLACK_HOLE_COMPRESSOR.get()), BLACK_HOLE_COMPRESSOR);
         registration.addRecipeCatalyst(new ItemStack(ModBlocks.MACHINE_EXPOSURE_CHAMBER.get()), EXPOSURE_CHAMBER);
         registration.addRecipeCatalyst(new ItemStack(ModBlocks.MACHINE_SOLDERING_STATION.get()), SOLDERING_STATION);
         registration.addRecipeCatalyst(new ItemStack(ModBlocks.MACHINE_ANNIHILATOR.get()), ANNIHILATOR);
@@ -939,6 +952,7 @@ public final class HbmJeiPlugin implements IModPlugin {
 
     private static List<ItemProcessingRecipe> sortedItemProcessing(List<ItemProcessingRecipe> recipes) {
         return recipes.stream()
+                .filter(HbmJeiOutputStacks::hasResolvedItems)
                 .sorted(Comparator.comparingInt(ItemProcessingRecipe::sourceOrder)
                         .thenComparing(recipe -> recipe.getId().toString()))
                 .toList();
@@ -946,6 +960,7 @@ public final class HbmJeiPlugin implements IModPlugin {
 
     private static List<PressRecipe> sortedPress(List<PressRecipe> recipes) {
         return recipes.stream()
+                .filter(RecipeDisplayStacks::hasResolvedInputs)
                 .sorted(Comparator.comparingInt(PressRecipe::sourceOrder)
                         .thenComparing(recipe -> recipe.getId().toString()))
                 .toList();
@@ -960,6 +975,7 @@ public final class HbmJeiPlugin implements IModPlugin {
 
     private static List<OutgasserRecipe> sortedOutgasser(List<OutgasserRecipe> recipes) {
         return recipes.stream()
+                .filter(RecipeDisplayStacks::hasResolvedInputs)
                 .sorted(Comparator.comparingInt(OutgasserRecipe::sourceOrder)
                         .thenComparing(recipe -> recipe.getId().toString()))
                 .toList();
@@ -967,18 +983,21 @@ public final class HbmJeiPlugin implements IModPlugin {
 
     private static List<CombinationOvenRecipe> sortedCombination(List<CombinationOvenRecipe> recipes) {
         return recipes.stream()
+                .filter(RecipeDisplayStacks::hasResolvedInputs)
                 .sorted(Comparator.comparing(recipe -> recipe.getId().toString()))
                 .toList();
     }
 
     private static List<BlastFurnaceRecipe> sortedBlastFurnace(List<BlastFurnaceRecipe> recipes) {
         return recipes.stream()
+                .filter(RecipeDisplayStacks::hasResolvedInputs)
                 .sorted(Comparator.comparing(recipe -> recipe.getId().toString()))
                 .toList();
     }
 
     private static List<PyroOvenRecipe> sortedPyro(List<PyroOvenRecipe> recipes) {
         return recipes.stream()
+                .filter(RecipeDisplayStacks::hasResolvedInputs)
                 .sorted(Comparator.comparingInt(PyroOvenRecipe::sourceOrder)
                         .thenComparing(recipe -> recipe.getId().toString()))
                 .toList();
@@ -986,6 +1005,7 @@ public final class HbmJeiPlugin implements IModPlugin {
 
     private static List<LiquefactionRecipe> sortedLiquefaction(List<LiquefactionRecipe> recipes) {
         return recipes.stream()
+                .filter(RecipeDisplayStacks::hasResolvedInputs)
                 .sorted(Comparator.comparingInt(LiquefactionRecipe::sourceOrder)
                         .thenComparing(recipe -> recipe.getId().toString()))
                 .toList();
@@ -993,6 +1013,7 @@ public final class HbmJeiPlugin implements IModPlugin {
 
     private static List<MixerRecipe> sortedMixer(List<MixerRecipe> recipes) {
         return recipes.stream()
+                .filter(RecipeDisplayStacks::hasResolvedInputs)
                 .sorted(Comparator.comparingInt(MixerRecipe::sourceOrder)
                         .thenComparing(recipe -> recipe.getId().toString()))
                 .toList();
@@ -1000,6 +1021,7 @@ public final class HbmJeiPlugin implements IModPlugin {
 
     private static List<ExposureChamberRecipe> sortedExposure(List<ExposureChamberRecipe> recipes) {
         return recipes.stream()
+                .filter(RecipeDisplayStacks::hasResolvedInputs)
                 .sorted(Comparator.comparingInt(ExposureChamberRecipe::sourceOrder)
                         .thenComparing(recipe -> recipe.getId().toString()))
                 .toList();
@@ -1007,6 +1029,7 @@ public final class HbmJeiPlugin implements IModPlugin {
 
     private static List<SolderingStationRecipe> sortedSoldering(List<SolderingStationRecipe> recipes) {
         return recipes.stream()
+                .filter(RecipeDisplayStacks::hasResolvedInputs)
                 .sorted(Comparator.comparingInt(SolderingStationRecipe::sourceOrder)
                         .thenComparing(recipe -> recipe.getId().toString()))
                 .toList();
@@ -1023,10 +1046,9 @@ public final class HbmJeiPlugin implements IModPlugin {
         } else if (item instanceof FoundryMoldItem) {
             registration.registerSubtypeInterpreter(item, (stack, context) -> "mold=" + FoundryMoldItem.getMold(stack).id());
         } else if (item instanceof BedrockOreItem) {
-            // Keep the generic recipe lookup, but list the same type/grade pairs as the creative tab.
-            registration.registerSubtypeInterpreter(item, (stack, context) -> context == UidContext.Recipe
-                    ? IIngredientSubtypeInterpreter.NONE
-                    : "type=" + BedrockOreItem.getType(stack).suffix() + ";grade=" + BedrockOreItem.getGrade(stack).serializedName());
+            // Both recipe lookup and the ingredient list must preserve the legacy type/grade identity.
+            registration.registerSubtypeInterpreter(item, (stack, context) -> "type="
+                    + BedrockOreItem.getType(stack).suffix() + ";grade=" + BedrockOreItem.getGrade(stack).serializedName());
         } else if (item == ModItems.MISSILE_CUSTOM.get()) {
             // The nine creative presets have stable translation keys. Never key a bookmark by localized text.
             registration.registerSubtypeInterpreter(item, (stack, context) -> {

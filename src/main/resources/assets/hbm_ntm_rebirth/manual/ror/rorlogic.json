@@ -12,10 +12,10 @@
   ],
   "title": {
     "en_us": "Redstone-over-Radio Logic Receiver",
-    "zh_cn": "无限红石逻辑接收器"
+    "zh_cn": "无线红石逻辑接收器"
   },
   "content": {
-    "en_us": "Advanced [[redstone over radio|Redstone over Radio]] receiving device, reads a radio signal and tries to interpret it as a redstone signal using the supplied rules. Can compare numbers as well as text (\"Strings\"), and will evaluate the signal in ascending or descending order, depending on how it is configured. The first condition that matches will determine the resulting redstone signal strength. If no condition matches, the resulting redstone output is 0.<br><br>Most commonly used along with the [[item counter|Redstone-over-Radio Item Counter]], since it's capable of comparing quantities of items that surpass the limitations of regular redstone signals with exact precision.",
-    "zh_cn": "高级的[[无线红石信号|Redstone over Radio]]接收装置，可以读取无线红石信号并利用支持的 规则将其转换为红石信号。可以比较数值和文本（“字符串”），也可根据配 置，按照强度升序或降序对判断条件进行检查。第一个满足的条件会决定输出 的红石信号强度，如果所有条件均不满足，那么输出信号强度为0。<br><br>由于[[物品计数器|Redstone-over-Radio Item Counter]]可以以普通红石更高的精度检测数量超出普通红石能 处理的上限的的物品，逻辑接收器一般与物品计数器一同使用。"
+    "en_us": "The logic receiver uses a set of conditions to convert a [[radio signal|Redstone over Radio]] into a redstone strength. Right-click it, enter a channel and type an integer or text beside the desired output strength. Click the condition button or use the scroll wheel to choose a comparison, then click the floppy disk to save.<br><br>Suppose an [[item counter|Redstone-over-Radio Item Counter]] is counting coal. Set strength 15 to less than 64 and strength 7 to less than 128, then select descending order. With less than a stack left, both conditions are true. The receiver checks 15 first, so it emits 15. In ascending order it would reach 7 first and emit 7. If nothing matches, the output is 0.<br><br>You can also drag this channel from Outputs in the [[AUTOCAL|AUTOCAL Automatic Calculator]] Library to create an Output node that sends the value to compare. To pass on a reading directly, use Send instead.<br><br>In Polling mode a missing channel gives an output of 0. If the channel exists but its signal has expired, the receiver checks the text “0” against the conditions, which may still produce a match.",
+    "zh_cn": "逻辑接收器可以根据一组条件，把[[无线红石信号|Redstone over Radio]]转换成不同强度的红石信号。右击接收器，填入频道名，在所需的信号强度旁输入整数或文字。点击条件按钮或滚动滚轮选择比较方式，再点击软盘保存。<br><br>假如[[物品计数器|Redstone-over-Radio Item Counter]]正在统计煤的数量，可以在强度 15 处设置“小于 64”，在强度 7 处设置“小于 128”，然后选择降序。煤不足一组时，两项条件都成立，接收器先检查强度 15 的条件，因而输出 15。若改成升序，先满足的条件就会使它输出 7。没有条件成立时输出 0。<br><br>也可以从 [[AUTOCAL|AUTOCAL Automatic Calculator]] 频道库的“控制动作”中拖入该频道，让“输出”节点发送要比较的信号。要传送刚刚读到的数值，请改用“发送”节点。<br><br>轮询时，频道不存在就直接输出 0。若频道存在但信号已过期，接收器会用“0”逐项比较，此时仍有可能满足某个条件。"
   }
 }

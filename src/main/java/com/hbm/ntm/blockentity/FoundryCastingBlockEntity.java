@@ -85,7 +85,7 @@ public class FoundryCastingBlockEntity extends FoundryBaseBlockEntity implements
             return false;
         }
     };
-    private final LazyOptional<IItemHandler> externalItemHandler = LazyOptional.of(() -> externalItems);
+    private LazyOptional<IItemHandler> externalItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> externalItems);
     private int cooloff = 100;
     private boolean loadingInventory;
 
@@ -284,6 +284,12 @@ public class FoundryCastingBlockEntity extends FoundryBaseBlockEntity implements
             loadingInventory = false;
         }
         super.load(tag);
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        externalItemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> externalItems);
     }
 
     @Override

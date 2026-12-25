@@ -1,0 +1,21 @@
+{
+  "name": "Network Separator",
+  "icon": [
+    "hbm:tile.network_separator",
+    1,
+    0
+  ],
+  "trigger": [
+    [
+      "hbm:tile.network_separator"
+    ]
+  ],
+  "title": {
+    "en_us": "Network Separator",
+    "zh_cn": "Network Separator"
+  },
+  "content": {
+    "en_us": "The Network Separator passes power in one direction between two separate cable networks. It occupies three blocks across and two blocks high. Follow the model’s arrows when connecting the inlet and outlet. Right-click any part to set a throughput limit from 0 to 10,000,000,000 HE/t and choose its receiving priority.<br><br>The separator only requests as much power as its output network needs, up to the configured limit. Lowering the limit keeps power already buffered inside; it stops accepting more until that excess can leave. Redstone power on the core or either end stops both input and output.<br><br>For [[AUTOCAL|AUTOCAL Automatic Calculator]] automation, attach a [[reader|Redstone-over-Radio Reader]] to the core and select deltatick (HE/t) or deltasecond (HE/s). Save each reading to a channel. Attach a [[controller|Redstone-over-Radio Controller]] to the core, name its channel, and refresh the AUTOCAL Library. Its actions setlimit and setpriority can now be dragged onto the diagram. setlimit accepts the same throughput range as the menu; setpriority uses 0 for LOW, 1 for NORMAL and 2 for HIGH. A terminal command such as setlimit!1000 sets 1,000 HE/t.<br><br>Readers on a [[flow control pump|Flow Control Pump]] need a separate flow gauge; that pump is controlled by redstone.",
+    "zh_cn": "Network Separator 将电量从入口单向传到出口，两端电缆属于各自独立的网络。结构横跨三格、高两格，接线时按模型箭头区分进出口。右击任意部分可将吞吐上限设为 0 至 10,000,000,000 HE/t，并选择收电优先级。<br><br>设备按出口网络的实际需求取电，且不超过设定上限。调低上限不会删除已经缓冲的电量；超量电量排出之前，入口停止补充。核心或任一端受到红石信号时，进出两端都会停止传输。<br><br>要接入 [[AUTOCAL|AUTOCAL Automatic Calculator]]，在核心上安装[[读取器|Redstone-over-Radio Reader]]，选择 deltatick（HE/t）或 deltasecond（HE/s），将读数保存到自命名频道。再在核心上安装[[控制器|Redstone-over-Radio Controller]]，设置控制频道，然后刷新 AUTOCAL 的频道库。可把“设置限额”和“设置优先级”动作拖入流程图。限额范围与菜单相同；优先级参数 0、1、2 分别对应 LOW、NORMAL、HIGH。也可以用终端发送 setlimit!1000，将上限设为 1,000 HE/t。<br><br>[[Flow Control Pump|Flow Control Pump]] 使用红石启停；要读取它所在管网的流量，需要另外安装流量计管。"
+  }
+}

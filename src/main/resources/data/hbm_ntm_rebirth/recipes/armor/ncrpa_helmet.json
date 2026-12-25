@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "B": {
+      "item": "hbm_ntm_rebirth:ajr_helmet"
+    },
+    "P": {
+      "item": "hbm_ntm_rebirth:plate_armor_ajr"
+    },
+    "K": {
+      "tag": "forge:plates/kevlar"
+    },
+    "C": {
+      "tag": "forge:circuits/advanced"
+    },
+    "F": {
+      "item": "hbm_ntm_rebirth:gas_mask_filter_combo"
+    }
+  },
+  "pattern": [
+    "KCK",
+    "PBP",
+    " F "
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:ncrpa_helmet"
+  },
+  "show_notification": true
+}

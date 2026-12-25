@@ -10,6 +10,7 @@ import com.hbm.ntm.menu.LegacyFurnaceMenu;
 import com.hbm.ntm.network.HbmLegacyLoadedTile;
 import com.hbm.ntm.network.HbmLegacyLoadedTileState;
 import com.hbm.ntm.recipe.LegacyMachineUpgradeManager;
+import com.hbm.ntm.recipe.StackRecipeCache;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.registry.ModBlocks;
 import com.hbm.ntm.sound.LegacySoundPlayer;
@@ -26,15 +27,11 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.Container;
 import net.minecraft.world.MenuProvider;
-import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.crafting.RecipeType;
-import net.minecraft.world.item.crafting.SmeltingRecipe;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -52,7 +49,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-public class LegacyFurnaceBlockEntity extends BlockEntity implements MenuProvider, HbmLegacyLoadedTile {
+public class LegacyFurnaceBlockEntity extends BlockEntity implements MenuProvider, HbmLegacyLoadedTile, com.hbm.ntm.api.tile.LegacyUpgradeInfoProvider {
     private static final String TAG_INVENTORY = "items";
     private static final int IRON_BASE_TIME = 160;
     private static final int STEEL_PROCESS_TIME = 40_000;
@@ -91,7 +88,7 @@ public class LegacyFurnaceBlockEntity extends BlockEntity implements MenuProvide
             return isItemValid(slot, stack) ? super.insertItem(slot, stack, simulate) : stack;
         }
     };
-    private final LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> new AccessibleItemHandler());
+    private LazyOptional<IItemHandler> itemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new AccessibleItemHandler());
     private final LegacyBurnTimeModule burnModule = new LegacyBurnTimeModule()
             .setLigniteTimeMod(1.25D)
             .setCoalTimeMod(1.25D)
@@ -348,8 +345,7 @@ public class LegacyFurnaceBlockEntity extends BlockEntity implements MenuProvide
         if (level == null || input.isEmpty()) {
             return Optional.empty();
         }
-        Container container = new SimpleContainer(input);
-        return level.getRecipeManager().getRecipeFor(RecipeType.SMELTING, container, level)
+        return StackRecipeCache.smelting(level, input)
                 .map(recipe -> recipe.getResultItem(level.registryAccess()))
                 .map(stack -> stack.copyWithCount(stack.getCount()));
     }
@@ -571,6 +567,12 @@ public class LegacyFurnaceBlockEntity extends BlockEntity implements MenuProvide
     }
 
     @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        itemHandler = com.hbm.ntm.util.MachineItemCapability.create(() -> new AccessibleItemHandler());
+    }
+
+    @Override
     public void invalidateCaps() {
         super.invalidateCaps();
         itemHandler.invalidate();
@@ -648,5 +650,10 @@ public class LegacyFurnaceBlockEntity extends BlockEntity implements MenuProvide
     public enum Kind {
         IRON,
         STEEL
+    }
+
+    @Override
+    public java.util.Map<UpgradeType, Integer> getValidUpgrades() {
+        return kind == Kind.IRON ? IRON_UPGRADES : java.util.Map.of();
     }
 }

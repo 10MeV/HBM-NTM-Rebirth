@@ -17,11 +17,11 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.DataSlot;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -182,7 +182,7 @@ public class PneumaticStorageAccessMenu extends AbstractContainerMenu implements
         }
         ItemStack identity = data.getBoolean("empty") ? ItemStack.EMPTY : ItemStack.of(data.getCompound("identity"));
         PneumaticStackCache.CacheSlot entry = identity.isEmpty() ? null
-                : cache.getCacheSlots().get(PneumaticStackCache.StackIdentity.of(identity));
+                : cache.getSlotFromStack(identity);
         ItemStack carried = getCarried();
         // The old null-identity cache slot is intentionally clickable: dropping an item on an
         // empty visible cell is how a player assigns a free Mono/Clutter storage slot.
@@ -272,7 +272,7 @@ public class PneumaticStorageAccessMenu extends AbstractContainerMenu implements
     private List<PneumaticStackCache.CacheSlot> getEntries() {
         PneumaticStackCache cache = usableCache();
         if (cache == null) return List.of();
-        List<PneumaticStackCache.CacheSlot> entries = new ArrayList<>(cache.getCacheSlots().values());
+        List<PneumaticStackCache.CacheSlot> entries = cache.copySlotsInOrder();
         entries.removeIf(entry -> entry.getStackSize() <= 0L || entry.getDisplayStack() == null || entry.getDisplayStack().isEmpty());
         if (!search.isEmpty()) {
             entries.removeIf(entry -> !matchesSearch(entry.getDisplayStack()));
@@ -306,22 +306,27 @@ public class PneumaticStorageAccessMenu extends AbstractContainerMenu implements
             display.setCount(1);
             CompoundTag identity = display.save(new CompoundTag());
             display.getOrCreateTag().putLong(CACHE_AMOUNT_TAG, entry.getStackSize());
-            display.getTag().putInt(CACHE_STACKS_TAG, entry.getMonitors().size());
+            display.getTag().putInt(CACHE_STACKS_TAG, entry.getMonitorCount());
             display.getTag().put(CACHE_IDENTITY_TAG, identity);
             listing.setItem(slot, display);
         }
     }
 
+    private static final Comparator<PneumaticStackCache.CacheSlot> BY_ITEM =
+            Comparator.comparingInt((PneumaticStackCache.CacheSlot entry) -> Item.getId(entry.getDisplayStack().getItem()))
+                    .thenComparingInt(entry -> entry.getDisplayStack().getDamageValue());
+    private static final Comparator<PneumaticStackCache.CacheSlot> BY_AMOUNT =
+            Comparator.comparingLong(PneumaticStackCache.CacheSlot::getStackSize).reversed();
+    private static final Comparator<PneumaticStackCache.CacheSlot> BY_ID =
+            BY_ITEM.thenComparing(BY_AMOUNT).thenComparing(entry -> entry.getDisplayStack().hasTag());
+
     public enum SortMode {
-        AMOUNT(Comparator.comparingLong(PneumaticStackCache.CacheSlot::getStackSize).reversed()
-                .thenComparing(entry -> entry.getDisplayStack().getItem().toString()).thenComparingInt(entry -> entry.getDisplayStack().getDamageValue())),
-        ITEM_ID(Comparator.comparing((PneumaticStackCache.CacheSlot entry) -> entry.getDisplayStack().getItem().toString())
-                .thenComparingInt(entry -> entry.getDisplayStack().getDamageValue())
-                .thenComparing(Comparator.comparingLong(PneumaticStackCache.CacheSlot::getStackSize).reversed())),
-        LOCALIZED_NAME(Comparator.comparing((PneumaticStackCache.CacheSlot entry) -> entry.getDisplayStack().getHoverName().getString(), String.CASE_INSENSITIVE_ORDER)
-                .thenComparing(entry -> entry.getDisplayStack().getItem().toString())),
-        INTERNAL_NAME(Comparator.comparing((PneumaticStackCache.CacheSlot entry) -> entry.getDisplayStack().getDescriptionId(), String.CASE_INSENSITIVE_ORDER)
-                .thenComparing(entry -> entry.getDisplayStack().getItem().toString()));
+        AMOUNT(BY_AMOUNT.thenComparing(BY_ITEM).thenComparing(entry -> entry.getDisplayStack().hasTag())),
+        ITEM_ID(BY_ID),
+        LOCALIZED_NAME(Comparator.comparing((PneumaticStackCache.CacheSlot entry) ->
+                entry.getDisplayStack().getHoverName().getString(), String.CASE_INSENSITIVE_ORDER).thenComparing(BY_ID)),
+        INTERNAL_NAME(Comparator.comparing((PneumaticStackCache.CacheSlot entry) ->
+                entry.getDisplayStack().getDescriptionId(), String.CASE_INSENSITIVE_ORDER).thenComparing(BY_ID));
 
         private final Comparator<PneumaticStackCache.CacheSlot> comparator;
         SortMode(Comparator<PneumaticStackCache.CacheSlot> comparator) { this.comparator = comparator; }

@@ -11,6 +11,7 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -26,6 +27,7 @@ public class ShredderMenu extends AbstractContainerMenu implements IndustrialRec
     private long power;
     private long maxPower;
     private int progress;
+    private int processingTime = ShredderBlockEntity.PROCESSING_SPEED;
     private int leftGear;
     private int rightGear;
 
@@ -53,7 +55,7 @@ public class ShredderMenu extends AbstractContainerMenu implements IndustrialRec
     }
 
     public int getProgressWidth(int maxWidth) {
-        return progress * maxWidth / ShredderBlockEntity.PROCESSING_SPEED;
+        return progress * maxWidth / Math.max(1, processingTime);
     }
 
     public int getLeftGear() {
@@ -71,6 +73,18 @@ public class ShredderMenu extends AbstractContainerMenu implements IndustrialRec
     @Override
     public boolean stillValid(Player player) {
         return HbmInventoryMenuHelper.stillValidBlockEntity(player, blockEntity, HbmInventoryMenuHelper.legacyMenuUseDistanceSqr(blockEntity));
+    }
+
+    @Override
+    public void clicked(int slotId, int button, ClickType clickType, Player player) {
+        super.clicked(slotId, button, clickType, player);
+        // Vanilla can grow the ItemStack returned by a slot without calling the handler.
+        // Include drag distribution and swaps; defer balancing until the next server tick.
+        if (!player.level().isClientSide && (slotId >= ShredderBlockEntity.SLOT_INPUT_START
+                && slotId <= ShredderBlockEntity.SLOT_INPUT_END
+                || clickType == ClickType.QUICK_CRAFT || clickType == ClickType.PICKUP_ALL)) {
+            blockEntity.requestInputBalance();
+        }
     }
 
     @Override
@@ -103,6 +117,11 @@ public class ShredderMenu extends AbstractContainerMenu implements IndustrialRec
             return ItemStack.EMPTY;
         }
         HbmInventoryMenuHelper.finishQuickMove(slot, stack);
+        if (index <= ShredderBlockEntity.SLOT_INPUT_END || index >= MACHINE_SLOT_COUNT
+                && !ShredderBlockEntity.isLegacyBattery(original)
+                && !(original.getItem() instanceof ShredderBladeItem)) {
+            blockEntity.requestInputBalance();
+        }
         return original;
     }
 
@@ -121,6 +140,7 @@ public class ShredderMenu extends AbstractContainerMenu implements IndustrialRec
         HbmMenuDataSlots.addLong(this::addDataSlot, () -> blockEntity.getMaxPower(),
                 () -> maxPower, value -> maxPower = value);
         HbmMenuDataSlots.addInt(this::addDataSlot, blockEntity::getProgress, value -> progress = value);
+        HbmMenuDataSlots.addInt(this::addDataSlot, blockEntity::getProcessingTime, value -> processingTime = value);
         HbmMenuDataSlots.addInt(this::addDataSlot, blockEntity::getGearLeft, value -> leftGear = value);
         HbmMenuDataSlots.addInt(this::addDataSlot, blockEntity::getGearRight, value -> rightGear = value);
     }

@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "H": {
+      "item": "hbm_ntm_rebirth:heart_piece"
+    },
+    "F": {
+      "tag": "forge:flowers/blue_orchid"
+    },
+    "G": {
+      "item": "minecraft:golden_apple"
+    },
+    "D": {
+      "tag": "forge:dusts/diamond"
+    }
+  },
+  "pattern": [
+    " G ",
+    "FHF",
+    " D "
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:morning_glory"
+  },
+  "show_notification": true
+}

@@ -77,7 +77,7 @@ public class LegacyLargeTurbineBlockEntity extends LegacySteamTurbineBlockEntity
             return isItemValid(slot, stack) ? super.insertItem(slot, stack, simulate) : stack;
         }
     };
-    private final LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> items);
+    private LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> items);
     private float rotor;
     private float lastRotor;
     private float fanAcceleration;
@@ -315,6 +315,12 @@ public class LegacyLargeTurbineBlockEntity extends LegacySteamTurbineBlockEntity
     @Override
     public ClientboundBlockEntityDataPacket getUpdatePacket() {
         return ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        internalItemHandler = LazyOptional.of(() -> items);
     }
 
     @Override

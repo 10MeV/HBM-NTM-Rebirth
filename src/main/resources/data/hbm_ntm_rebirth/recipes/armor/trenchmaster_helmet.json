@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "B": {
+      "item": "hbm_ntm_rebirth:taurun_helmet"
+    },
+    "P": {
+      "item": "hbm_ntm_rebirth:plate_armor_lunar"
+    },
+    "L": {
+      "item": "hbm_ntm_rebirth:parts_legendary_tier2"
+    },
+    "S": {
+      "tag": "forge:ingots/chainsteel"
+    },
+    "A": {
+      "item": "hbm_ntm_rebirth:card_aos"
+    }
+  },
+  "pattern": [
+    "PLP",
+    "SBS",
+    " A "
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:trenchmaster_helmet"
+  },
+  "show_notification": true
+}

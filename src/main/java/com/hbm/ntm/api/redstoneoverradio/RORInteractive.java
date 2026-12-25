@@ -40,6 +40,18 @@ public interface RORInteractive extends RORInfo {
         return parts[1].split(PARAM_SEPARATOR);
     }
 
+    static int parseInt(String value) {
+        return parseInt(value, Integer.MIN_VALUE, Integer.MAX_VALUE);
+    }
+
+    static boolean parseBool(String value) {
+        return switch (value.toLowerCase(Locale.US)) {
+            case "1", "true", "on" -> true;
+            case "0", "false", "off" -> false;
+            default -> throw new RORFunctionException(EX_FORMAT);
+        };
+    }
+
     static int parseInt(String value, int min, int max) {
         int result;
         try {
@@ -47,6 +59,27 @@ public interface RORInteractive extends RORInfo {
         } catch (Exception ex) {
             try {
                 result = (int) Math.round(Double.parseDouble(value));
+            } catch (Exception decimalEx) {
+                throw new RORFunctionException(EX_FORMAT);
+            }
+        }
+        if (result < min || result > max) {
+            throw new RORFunctionException(EX_FORMAT);
+        }
+        return result;
+    }
+
+    static long parseLong(String value) {
+        return parseLong(value, Long.MIN_VALUE, Long.MAX_VALUE);
+    }
+
+    static long parseLong(String value, long min, long max) {
+        long result;
+        try {
+            result = Long.parseLong(value);
+        } catch (Exception ex) {
+            try {
+                result = Math.round(Double.parseDouble(value));
             } catch (Exception decimalEx) {
                 throw new RORFunctionException(EX_FORMAT);
             }

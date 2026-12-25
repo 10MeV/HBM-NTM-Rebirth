@@ -109,8 +109,8 @@ public class SilexBlockEntity extends HbmFluidNetworkBlockEntity
             return ItemStack.EMPTY;
         }
     };
-    private final LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> items);
-    private final LazyOptional<IItemHandler> sidedItemHandler = LazyOptional.of(SilexAccessibleItemHandler::new);
+    private LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> items);
+    private LazyOptional<IItemHandler> sidedItemHandler = com.hbm.ntm.util.MachineItemCapability.create(SilexAccessibleItemHandler::new);
 
     private int currentFill;
     private int progress;
@@ -446,6 +446,13 @@ public class SilexBlockEntity extends HbmFluidNetworkBlockEntity
     @Override
     public CompoundTag getUpdateTag() {
         return getClientSyncTag();
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        itemHandler = LazyOptional.of(() -> items);
+        sidedItemHandler = com.hbm.ntm.util.MachineItemCapability.create(SilexAccessibleItemHandler::new);
     }
 
     @Override

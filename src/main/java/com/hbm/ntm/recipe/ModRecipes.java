@@ -42,6 +42,8 @@ public final class ModRecipes {
             SERIALIZERS.register("shaped_nbt", LegacyNbtShapedRecipe.Serializer::new);
     public static final RegistryObject<RecipeSerializer<LegacyNbtShapelessRecipe>> LEGACY_NBT_SHAPELESS =
             SERIALIZERS.register("shapeless_nbt", LegacyNbtShapelessRecipe.Serializer::new);
+    public static final RegistryObject<RecipeSerializer<CrucibleRechargeRecipe>> CRUCIBLE_RECHARGE =
+            SERIALIZERS.register("crucible_recharge", CrucibleRechargeRecipe.Serializer::new);
     public static final RegistryObject<RecipeSerializer<HotSmeltingRecipe>> HOT_SMELTING =
             SERIALIZERS.register("hot_smelting", HotSmeltingRecipe.Serializer::new);
     public static final RecipeHolder<PressRecipe> PRESS = register("press", PressRecipe.Serializer::new);
@@ -133,6 +135,8 @@ public final class ModRecipes {
             register("zirnox_reactor", ZirnoxRecipe.Serializer::new);
     public static final RecipeHolder<TungstenCrateRecipe> TUNGSTEN_CRATE =
             register("tungsten_crate", TungstenCrateRecipe.Serializer::new);
+    public static final RecipeHolder<BlackHoleCompressorRecipe> BLACK_HOLE_COMPRESSOR =
+            register("black_hole_compressor", BlackHoleCompressorRecipe.Serializer::new);
     public static final RecipeHolder<ExposureChamberRecipe> EXPOSURE_CHAMBER =
             register("exposure_chamber", ExposureChamberRecipe.Serializer::new);
     public static final RecipeHolder<RadGenRecipe> RADGEN =

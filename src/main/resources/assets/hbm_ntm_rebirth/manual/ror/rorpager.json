@@ -1,0 +1,21 @@
+{
+  "name": "Redstone-over-Radio Pager",
+  "icon": [
+    "hbm:item.rtty_pager",
+    1,
+    0
+  ],
+  "trigger": [
+    [
+      "hbm:item.rtty_pager"
+    ]
+  ],
+  "title": {
+    "en_us": "Redstone-over-Radio Pager",
+    "zh_cn": "无线红石信号寻呼机"
+  },
+  "content": {
+    "en_us": "The pager is a portable [[redstone over radio|Redstone over Radio]] receiver. Right-click with it in hand, enter a channel name of up to 10 characters and click the floppy disk to save. You can now leave it in your inventory. Each new signal displays the channel name and message on your screen for about five seconds.<br><br>For instance, set the pager and a button on a [[keypad|Redstone-over-Radio Keypad]] to the channel call. Enter “Return to the control room” as the message and select State Change. Pressing the button once will notify everyone carrying a pager tuned to that channel in the same dimension.<br><br>For an automatic alert, set an [[AUTOCAL|AUTOCAL Automatic Calculator]] Output node to call and enter the message. Connect it to one branch of a Test and put a Wait on the other branch to keep it silent.<br><br>Choose the channel carefully. A pager that receives selfdestruct will explode on its owner.",
+    "zh_cn": "寻呼机可以随身接收[[无线红石信号|Redstone over Radio]]。手持寻呼机右击，输入不超过 10 个字符的频道名，点击软盘保存。此后只要把它放在物品栏里，收到新信号时，屏幕上就会显示频道名和消息，持续约 5 秒。<br><br>例如，将寻呼机和[[按钮面板|Redstone-over-Radio Keypad]]上的一个按键都设为 call 频道，按键的发送内容填入“请回控制室”，模式选“状态变化”。按一下这个键，同一维度内收听该频道的玩家就会收到通知。<br><br>要让机器自动报信，给 [[AUTOCAL|AUTOCAL Automatic Calculator]] 的“输出”节点填入 call 和消息内容，再把它接到“判断”的相应分支。另一分支接“等待”，条件不满足时就不会发信。<br><br>请谨慎选择频道。寻呼机一旦收到 selfdestruct，就会在携带者身上爆炸。"
+  }
+}

@@ -93,17 +93,9 @@ public class CrucibleScreen extends AbstractContainerScreen<CrucibleMenu> {
                 previous += stack.amount;
                 continue;
             }
-            int color = stack.material.moltenColor;
-            graphics.setColor(((color >> 16) & 255) / 255.0F,
-                    ((color >> 8) & 255) / 255.0F,
-                    (color & 255) / 255.0F, 1.0F);
             int textureU = stack.material.smeltable == SmeltingBehavior.ADDITIVE ? 210 : 176;
-            graphics.blit(TEXTURE, leftPos + x, topPos + y - targetHeight,
-                    textureU, 89 - targetHeight, 34, targetHeight - lastHeight);
-            graphics.setColor(1.0F, 1.0F, 1.0F, 0.3F);
-            graphics.blit(TEXTURE, leftPos + x, topPos + y - targetHeight,
-                    textureU, 89 - targetHeight, 34, targetHeight - lastHeight);
-            graphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
+            LegacyFluidGuiRenderer.renderMoltenLayer(graphics, TEXTURE, leftPos + x, topPos + y - targetHeight,
+                    textureU, 89 - targetHeight, 34, targetHeight - lastHeight, stack.material.moltenColor);
             previous += stack.amount;
             lastHeight = targetHeight;
         }

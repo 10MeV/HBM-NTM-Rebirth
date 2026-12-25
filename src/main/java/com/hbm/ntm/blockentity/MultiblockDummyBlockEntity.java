@@ -861,6 +861,7 @@ public class MultiblockDummyBlockEntity extends BlockEntity implements HbmEnergy
     @Override
     public void onLoad() {
         super.onLoad();
+        MultiblockHelper.restoreLoadedCollision(this);
         refreshStaticColumnModel();
         refreshAdjacentEnergyConnections();
         refreshAdjacentFluidConnections();

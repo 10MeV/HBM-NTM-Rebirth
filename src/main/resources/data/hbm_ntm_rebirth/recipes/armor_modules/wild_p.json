@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "T": {
+      "item": "minecraft:totem_of_undying"
+    },
+    "B": {
+      "item": "hbm_ntm_rebirth:heart_container"
+    },
+    "W": {
+      "tag": "forge:crops/wheat"
+    },
+    "G": {
+      "item": "minecraft:golden_apple"
+    },
+    "F": {
+      "tag": "forge:bottles/glass"
+    }
+  },
+  "pattern": [
+    "WTW",
+    "GBG",
+    "TFT"
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:wild_p"
+  },
+  "show_notification": true
+}

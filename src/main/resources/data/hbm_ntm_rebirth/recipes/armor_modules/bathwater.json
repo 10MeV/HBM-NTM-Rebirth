@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "B": {
+      "tag": "forge:bottles/glass"
+    },
+    "E": {
+      "tag": "forge:fermented_spider_eyes"
+    },
+    "S": {
+      "tag": "forge:slimeballs"
+    },
+    "R": {
+      "item": "hbm_ntm_rebirth:rag_damp"
+    }
+  },
+  "pattern": [
+    " E ",
+    "SBS",
+    " R "
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:bathwater"
+  },
+  "show_notification": true
+}

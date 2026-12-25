@@ -177,11 +177,16 @@ public final class JetpackFlight {
             }
             if (mode.supported(pack)) {
                 if (mode.winged() && airborne) flags |= GLIDING;
-                if (fly(player, pack, mode)) {
+                boolean powered = fly(player, pack, mode);
+                if (powered) {
                     flags |= POWERED;
                     dirty = true;
                 }
-                if (player.getDeltaMovement().y > -0.2) player.fallDistance = 0;
+                // ServerPlayer motion is not the client's accepted displacement. Its
+                // fall distance is handled at doCheckFallDamage, before accumulation.
+                if (!server && safeDescent(player, mode, powered, player.getDeltaMovement().y)) {
+                    player.resetFallDistance();
+                }
             }
         }
         if (state.flags != flags) {
@@ -196,8 +201,36 @@ public final class JetpackFlight {
         return (edges & (1 << key.ordinal())) != 0 || HbmPlayerProperties.getKeyPressed(player, key);
     }
 
+    /** Called before vanilla accounts for an accepted server movement packet. */
+    public static void beforeCheckFallDamage(ServerPlayer player, double movementY, boolean onGround) {
+        // A clipped landing step (or a rotation-only packet) cannot prove that a
+        // fast fall was braked. Clear only during actual airborne movement.
+        if (onGround || !Double.isFinite(movementY) || movementY == 0
+                || !HbmPlayerProperties.isBackpackEnabled(player)
+                || player.isPassenger() || !ModularJetpackItem.equipped(player)) return;
+        ItemStack pack = ModularJetpackItem.worn(player);
+        JetpackMode mode = ModularJetpackItem.mode(pack);
+        if (!mode.supported(pack)) return;
+        int cost = isHover(mode) ? ModularJetpackItem.consumption(pack) : 0;
+        boolean powered = cost > 0 && ModularJetpackItem.getFuel(pack) >= cost;
+        if (safeDescent(player, mode, powered, movementY)) player.resetFallDistance();
+    }
+
+    private static boolean isHover(JetpackMode mode) {
+        return mode == JetpackMode.TILT_HOVER || mode == JetpackMode.STABILIZER_HOVER;
+    }
+
+    private static boolean safeDescent(Player player, JetpackMode mode, boolean powered, double y) {
+        if (y > -0.2) return true; // JetpackModular's original slow-descent contract.
+        if (!isHover(mode) || !powered) return false;
+        // hoverBrake permits -0.3 while sneaking. Client travel then applies
+        // gravity and vertical drag before the next client-end armor tick.
+        double gravity = player.getAttributeValue(net.minecraftforge.common.ForgeMod.ENTITY_GRAVITY.get());
+        return y >= (-0.3 - gravity) * 0.98 - 1.0E-6;
+    }
+
     private static boolean fly(Player player, ItemStack pack, JetpackMode mode) {
-        boolean hover = mode == JetpackMode.TILT_HOVER || mode == JetpackMode.STABILIZER_HOVER;
+        boolean hover = isHover(mode);
         // The caller has already checked the backpack toggle. Passive glide needs no engine reads.
         boolean jump = mode != JetpackMode.GLIDE && HbmPlayerProperties.getKeyPressed(player, HbmKeybind.JETPACK);
         boolean requested = hover ? !player.onGround() : jump;

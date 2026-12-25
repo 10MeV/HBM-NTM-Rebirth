@@ -1,0 +1,34 @@
+{
+  "parent": "minecraft:recipes/root",
+  "rewards": {
+    "recipes": [
+      "hbm_ntm_rebirth:smelting/ore_meteor_cobalt_to_ingot_cobalt"
+    ]
+  },
+  "criteria": {
+    "has_ore_meteor_cobalt_to_ingot_cobalt": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "hbm_ntm_rebirth:ore_meteor_cobalt"
+            ]
+          }
+        ]
+      }
+    },
+    "has_the_recipe": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": {
+        "recipe": "hbm_ntm_rebirth:smelting/ore_meteor_cobalt_to_ingot_cobalt"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_ore_meteor_cobalt_to_ingot_cobalt",
+      "has_the_recipe"
+    ]
+  ]
+}

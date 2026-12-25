@@ -40,9 +40,7 @@ public final class PedestalRecipeRuntime {
         }
 
         List<Player> nearbyPlayers = level.getEntitiesOfClass(Player.class, new AABB(centerPos).inflate(20.0D));
-        return level.getRecipeManager()
-                .getAllRecipesFor(ModRecipes.PEDESTAL.type().get()).stream()
-                .sorted(RECIPE_ORDER)
+        return ORDERED_PEDESTAL.get(level.getRecipeManager()).stream()
                 .filter(recipe -> matches(level, centerPos, nearbyPlayers, pedestals, recipe))
                 .findFirst()
                 .map(recipe -> craft(level, centerPos, center, pedestals, recipe))
@@ -109,6 +107,9 @@ public final class PedestalRecipeRuntime {
                 centerPos.getZ() + 0.5D, 10, 2.5F, 1.0F);
         return true;
     }
+
+    private static final RecipeSnapshot<List<PedestalRecipe>> ORDERED_PEDESTAL = RecipeSnapshot.ordered(
+            () -> ModRecipes.PEDESTAL.type().get(), RECIPE_ORDER);
 
     private PedestalRecipeRuntime() {
     }

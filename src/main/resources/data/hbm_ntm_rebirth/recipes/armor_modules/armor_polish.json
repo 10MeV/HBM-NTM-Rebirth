@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "B": {
+      "tag": "forge:bottles/glass"
+    },
+    "Q": {
+      "tag": "forge:dusts/quartz"
+    },
+    "R": {
+      "item": "hbm_ntm_rebirth:rag"
+    },
+    "S": {
+      "tag": "forge:slimeballs"
+    }
+  },
+  "pattern": [
+    " Q ",
+    "RBR",
+    " S "
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:armor_polish"
+  },
+  "show_notification": true
+}

@@ -1,0 +1,50 @@
+{
+  "type": "hbm_ntm_rebirth:assembly_machine",
+  "internal_name": "ass.anvil.machine_sawmill",
+  "duration": 200,
+  "power": 100,
+  "input_items": [
+    {
+      "ingredient": {
+        "tag": "minecraft:planks"
+      },
+      "count": 16,
+      "legacy_ore": "plankWood"
+    },
+    {
+      "ingredient": {
+        "tag": "forge:plates/steel"
+      },
+      "count": 6,
+      "legacy_ore": "plateSteel"
+    },
+    {
+      "ingredient": {
+        "tag": "forge:ingots/copper"
+      },
+      "count": 8,
+      "legacy_ore": "ingotCopper"
+    },
+    {
+      "ingredient": {
+        "tag": "forge:ingots/iron"
+      },
+      "count": 4,
+      "legacy_ore": "ingotIron"
+    },
+    {
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:sawblade"
+      },
+      "count": 1
+    }
+  ],
+  "input_fluids": [],
+  "output_items": [
+    {
+      "item": "hbm_ntm_rebirth:machine_sawmill"
+    }
+  ],
+  "output_fluids": [],
+  "pools": []
+}

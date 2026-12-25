@@ -74,7 +74,11 @@ public class HbmBatteryItem extends Item implements IBatteryItem {
 
     public void setCharge(ItemStack stack, long charge) {
         if (!stack.isEmpty()) {
-            stack.getOrCreateTag().putLong(getChargeTagName(stack), charge);
+            CompoundTag tag = stack.getOrCreateTag();
+            String key = getChargeTagName(stack);
+            if (!(tag.get(key) instanceof net.minecraft.nbt.LongTag previous) || previous.getAsLong() != charge) {
+                tag.putLong(key, charge);
+            }
         }
     }
 
