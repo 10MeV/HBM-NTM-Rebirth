@@ -20,7 +20,7 @@ final class BlackHoleCompressorRecipeTransfer {
         ItemStack[] stock = new ItemStack[36];
         List<ItemStack> variants = new ArrayList<>();
         for (int i = 0; i < stock.length; i++) {
-            var source = menu.getSlot(5 + i);
+            var source = menu.getSlot(BlackHoleCompressorMenu.MACHINE_SLOTS + i);
             stock[i] = source.mayPickup(player) ? source.getItem().copy() : ItemStack.EMPTY;
             ItemStack sample = stock[i];
             if (!sample.isEmpty() && variants.stream().noneMatch(stack -> ItemStack.isSameItemSameTags(stack, sample)))
@@ -66,7 +66,9 @@ final class BlackHoleCompressorRecipeTransfer {
     private static Result apply(BlackHoleCompressorMenu menu, Player player, ItemStack[] stored, Plan plan, boolean commit) {
         if (!commit) return Result.READY;
         if (player.level().isClientSide) return Result.UNAVAILABLE;
-        for (int i = 0; i < plan.taken.length; i++) if (plan.taken[i] > 0) menu.getSlot(5 + i).remove(plan.taken[i]);
+        for (int i = 0; i < plan.taken.length; i++) {
+            if (plan.taken[i] > 0) menu.getSlot(BlackHoleCompressorMenu.MACHINE_SLOTS + i).remove(plan.taken[i]);
+        }
         for (int i = 0; i < 2; i++)
             if (!ItemStack.matches(stored[i], plan.inputs[i])) menu.machine().inventory().setStackInSlot(i, plan.inputs[i]);
         player.getInventory().setChanged();

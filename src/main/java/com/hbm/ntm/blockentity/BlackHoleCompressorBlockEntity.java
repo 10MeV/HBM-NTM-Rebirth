@@ -57,7 +57,10 @@ public final class BlackHoleCompressorBlockEntity extends HbmEnergyNetworkBlockE
     public static final int PARTICLE_SLOT = 2;
     public static final int FIRST_OUTPUT_SLOT = 3;
     public static final int SECOND_OUTPUT_SLOT = 4;
-    public static final int INVENTORY_SIZE = 5;
+    // Keep the five original slot IDs visible to the ports. Only the menu exposes the battery.
+    private static final int AUTOMATION_SLOTS = SECOND_OUTPUT_SLOT + 1;
+    public static final int BATTERY_SLOT = AUTOMATION_SLOTS;
+    public static final int INVENTORY_SIZE = BATTERY_SLOT + 1;
     public static final int INPUT_CAPACITY = 16_384;
     public static final long ENERGY_CAPACITY = 256_000_000_000L;
     public static final int BLACK_HOLE_LIFETIME_TICKS = 86 * 20;
@@ -68,7 +71,10 @@ public final class BlackHoleCompressorBlockEntity extends HbmEnergyNetworkBlockE
     private static final int PULSE_LENGTH = 2;
 
     private final ItemStackHandler items = new ItemStackHandler(INVENTORY_SIZE) {
-        @Override public int getSlotLimit(int slot) { return slot < PARTICLE_SLOT ? INPUT_CAPACITY : super.getSlotLimit(slot); }
+        @Override public int getSlotLimit(int slot) {
+            if (slot == BATTERY_SLOT) return 1;
+            return slot < PARTICLE_SLOT ? INPUT_CAPACITY : super.getSlotLimit(slot);
+        }
         @Override protected int getStackLimit(int slot, ItemStack stack) {
             return slot < PARTICLE_SLOT ? INPUT_CAPACITY : super.getStackLimit(slot, stack);
         }
@@ -104,6 +110,7 @@ public final class BlackHoleCompressorBlockEntity extends HbmEnergyNetworkBlockE
         @Override public boolean isItemValid(int slot, ItemStack stack) {
             if (stack.isEmpty()) return false;
             if (slot == PARTICLE_SLOT) return stack.is(ModItems.PARTICLE_DIGAMMA.get());
+            if (slot == BATTERY_SLOT) return HbmInventoryMenuHelper.isLegacyBatteryItem(stack);
             return (slot == FIRST_INPUT_SLOT || slot == SECOND_INPUT_SLOT) && acceptsRawMaterial(stack);
         }
         @Override protected void onContentsChanged(int slot) {
@@ -268,6 +275,7 @@ public final class BlackHoleCompressorBlockEntity extends HbmEnergyNetworkBlockE
         if (!(level instanceof ServerLevel server) || !isEnergyLoaded() || lastTick == server.getGameTime()) return;
         lastTick = server.getGameTime();
         HbmEnergyNetworkBlockEntity.serverTick(level, worldPosition, getBlockState(), this);
+        HbmEnergyUtil.chargeStorageFromItem(items.getStackInSlot(BATTERY_SLOT), this, energy.getReceiverSpeed());
         urgentSync = false;
         boolean high = pulseTicks > 0;
         if (high) {
@@ -519,10 +527,10 @@ public final class BlackHoleCompressorBlockEntity extends HbmEnergyNetworkBlockE
         private final UniversalPort port;
         private AutomationItems(UniversalPort port) { this.port = port; }
         private int check(int slot) {
-            if (slot < 0 || slot >= INVENTORY_SIZE) throw new IllegalArgumentException("Invalid black hole compressor slot " + slot);
+            if (slot < 0 || slot >= AUTOMATION_SLOTS) throw new IllegalArgumentException("Invalid black hole compressor slot " + slot);
             return slot;
         }
-        @Override public int getSlots() { return INVENTORY_SIZE; }
+        @Override public int getSlots() { return AUTOMATION_SLOTS; }
         @Override public ItemStack getStackInSlot(int slot) {
             check(slot);
             return port.live() ? items.getStackInSlot(slot).copy() : ItemStack.EMPTY;

@@ -3,8 +3,8 @@
  */
 package com.hbm.ntm.client.plume.waterfall;
 
+import com.hbm.ntm.client.render.EffectFramebuffer;
 import com.mojang.blaze3d.pipeline.RenderTarget;
-import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
@@ -36,7 +36,7 @@ final class PlumeTransparency {
     private final int[] viewport = new int[4];
     private int colorTexture = -1;
     int colorTarget;
-    TextureTarget layer;
+    RenderTarget layer;
 
     // Bound the two blits and alpha operations to a conservative projected nozzle envelope.
     // Outside it shaders still use vanilla late depth. Never clip the distortion geometry.
@@ -147,41 +147,37 @@ final class PlumeTransparency {
             return x0 < x1 && y0 < y1;
         }
 
-        void copyRefraction(int from, int to, int width, int height) {
+        boolean copyRefraction(int from, int to, int width, int height) {
             // Drawn after emission. Restore the original rect used to address the machine
             // mask and the translucent-depth copy for the distortion pass itself.
-            project(width, height, refractionMargin);
-            copy(from, to, GL11.GL_COLOR_BUFFER_BIT);
-            project(width, height);
+            try {
+                return project(width, height, refractionMargin) && copy(from, to, GL11.GL_COLOR_BUFFER_BIT);
+            } finally {
+                project(width, height);
+            }
         }
 
-        void copy(int from, int to, int bits) {
-            GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, from);
-            GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, to);
-            GlStateManager._glBlitFrameBuffer(x0, y0, x1, y1, x0, y0, x1, y1, bits, GL11.GL_NEAREST);
+        boolean copy(int from, int to, int bits) {
+            return EffectFramebuffer.blit(from, to, x0, y0, x0, y0, x1 - x0, y1 - y0, bits);
         }
     }
 
     private void allocate(RenderTarget main, boolean copyScene) {
-        boolean stencil = main.isStencilEnabled();
-        if (layer != null && layer.width == main.width && layer.height == main.height
-                && layer.isStencilEnabled() == stencil && (!copyScene || PlumeBatch.scene != null
-                && PlumeBatch.scene.useDepth && PlumeBatch.scene.isStencilEnabled() == stencil
-                && PlumeBatch.scene.width == main.width && PlumeBatch.scene.height == main.height)) return;
+        if (EffectFramebuffer.matches(layer, main, true)
+                && (!copyScene || EffectFramebuffer.matches(PlumeBatch.scene, main, true))) return;
         GL11.glGetFloatv(GL11.GL_COLOR_CLEAR_VALUE, clearColor);
         GL11.glGetIntegerv(GL11.GL_VIEWPORT, viewport);
         try (var state = new PlumeBatch.RenderState(null, main)) {
-            if (layer != null) layer.destroyBuffers();
-            if (PlumeBatch.scene != null && PlumeBatch.scene.isStencilEnabled() != stencil) {
-                PlumeBatch.scene.destroyBuffers();
-                PlumeBatch.scene = null;
+            if (copyScene) state.ensureScene(true);
+            if (!EffectFramebuffer.matches(layer, main, true)) {
+                discardLayer();
+                var fresh = new EffectFramebuffer.Target(true);
+                layer = fresh;
+                fresh.allocate(main);
             }
-            if (copyScene) {
-                var scene = state.ensureScene(true);
-                if (stencil) scene.enableStencil();
-            }
-            layer = new TextureTarget(main.width, main.height, true, Minecraft.ON_OSX);
-            if (stencil) layer.enableStencil();
+        } catch (RuntimeException error) {
+            discardLayer();
+            throw error;
         } finally {
             RenderSystem.viewport(viewport[0], viewport[1], viewport[2], viewport[3]);
             RenderSystem.clearColor(clearColor[0], clearColor[1], clearColor[2], clearColor[3]);
@@ -193,7 +189,12 @@ final class PlumeTransparency {
         if (!main.useDepth || !bounds.project(main.width, main.height)
                 || GL11.glIsEnabled(GL11.GL_SCISSOR_TEST)
                 || GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING) != main.frameBufferId) return;
-        allocate(main, opaqueDepth == 0);
+        try {
+            allocate(main, opaqueDepth == 0);
+        } catch (RuntimeException error) {
+            PlumeBatch.captureFailed("transparency allocation", error);
+            return;
+        }
         colorTexture = main.getColorTextureId();
         bounds.opaqueDepth = opaqueDepth;
         if (opaqueDepth > 0) {
@@ -203,15 +204,26 @@ final class PlumeTransparency {
             bounds.mode = VANILLA;
             int read = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
             try {
-                bounds.copy(main.frameBufferId, PlumeBatch.scene.frameBufferId,
-                        GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT);
+                if (!bounds.copy(main.frameBufferId, PlumeBatch.scene.frameBufferId,
+                        GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT)) return;
+            } catch (RuntimeException error) {
+                PlumeBatch.captureFailed("opaque transparency", error);
+                return;
             } finally {
                 GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, main.frameBufferId);
                 GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, read);
             }
-            clearAlpha(bounds);
         }
+        // Once alpha may have changed, finish must restore it even if capture fails.
         bounds.capturing = true;
+        if (bounds.mode == VANILLA) {
+            try {
+                clearAlpha(bounds);
+            } catch (RuntimeException error) {
+                discardLayer();
+                PlumeBatch.captureFailed("alpha capture", error);
+            }
+        }
     }
 
     private void clearAlpha(Bounds bounds) {
@@ -244,12 +256,17 @@ final class PlumeTransparency {
                 GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, bounds.source);
                 previousBuffer = GL11.glGetInteger(GL11.GL_READ_BUFFER);
                 GL11.glReadBuffer(GL30.GL_COLOR_ATTACHMENT1);
+                if (!EffectFramebuffer.checkError()) return;
             }
-            bounds.copy(bounds.source, layer.frameBufferId, bounds.mode == TRANSMISSION
+            bounds.captured = bounds.copy(bounds.source, layer.frameBufferId, bounds.mode == TRANSMISSION
                     ? GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT : GL11.GL_DEPTH_BUFFER_BIT);
-            bounds.captured = true;
+        } catch (RuntimeException error) {
+            PlumeBatch.captureFailed("shader transparency", error);
         } finally {
-            if (previousBuffer != -1) GL11.glReadBuffer(previousBuffer);
+            if (previousBuffer != -1) {
+                GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, bounds.source);
+                GL11.glReadBuffer(previousBuffer);
+            }
             GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, read);
             GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, write);
         }
@@ -264,18 +281,21 @@ final class PlumeTransparency {
         }
         // Only the rectangle covered by the nozzles is needed, even at 4K. Scene color
         // is filled independently later, after emission but before the heat distortion.
-        var scene = PlumeBatch.scene;
-        if (scene == null || scene.width != main.width || scene.height != main.height || !scene.useDepth
-                || scene.isStencilEnabled() != main.isStencilEnabled()) {
-            try (var state = new PlumeBatch.RenderState(null, main)) {
-                scene = state.ensureScene(true);
-            }
-        }
+        bounds.lateDepth = 0;
         int read = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
         int write = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
         try {
-            bounds.copy(main.frameBufferId, scene.frameBufferId, GL11.GL_DEPTH_BUFFER_BIT);
-            bounds.lateDepth = scene.getDepthTextureId();
+            var scene = PlumeBatch.scene;
+            if (!EffectFramebuffer.matches(scene, main, true)) {
+                try (var state = new PlumeBatch.RenderState(null, main)) {
+                    scene = state.ensureScene(true);
+                }
+            }
+            if (bounds.copy(main.frameBufferId, scene.frameBufferId, GL11.GL_DEPTH_BUFFER_BIT)) {
+                bounds.lateDepth = scene.getDepthTextureId();
+            }
+        } catch (RuntimeException error) {
+            PlumeBatch.captureFailed("late depth", error);
         } finally {
             GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, write);
             GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, read);
@@ -287,15 +307,25 @@ final class PlumeTransparency {
         bounds.capturing = false;
         Minecraft mc = Minecraft.getInstance();
         RenderTarget main = mc.getMainRenderTarget();
-        if (layer == null || colorTexture != main.getColorTextureId()) return;
+        if (colorTexture != main.getColorTextureId()) {
+            discardLayer();
+            return;
+        }
         if (bounds.mode != VANILLA) {
-            captureShaderLayer(bounds);
+            if (layer != null) captureShaderLayer(bounds);
             return;
         }
         GL11.glGetBooleanv(GL11.GL_COLOR_WRITEMASK, mask);
         try (var state = new PlumeBatch.RenderState(null, main)) {
-            bounds.copy(main.frameBufferId, layer.frameBufferId, GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT);
+            boolean copied = false;
+            try {
+                copied = layer != null && bounds.copy(main.frameBufferId, layer.frameBufferId,
+                        GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT);
+            } catch (RuntimeException error) {
+                PlumeBatch.captureFailed("vanilla transparency", error);
+            }
             GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, main.frameBufferId);
+            // A rejected layer copy must not prevent restoration of the world's alpha.
             // Restore A = glass.a + opaque.a * (1 - glass.a). RGB is never touched.
             ShaderInstance shader = mc.gameRenderer.blitShader;
             shader.setSampler("DiffuseSampler", PlumeBatch.scene.getColorTextureId());
@@ -317,11 +347,19 @@ final class PlumeTransparency {
                 RenderSystem.enableBlend();
                 RenderSystem.blendFuncSeparate(GL11.GL_ZERO, GL11.GL_ONE, GL11.GL_ONE_MINUS_DST_ALPHA, GL11.GL_ONE);
                 BufferUploader.draw(builder.end());
-                bounds.captured = true;
+                boolean restored = EffectFramebuffer.checkError();
+                bounds.captured = copied && restored;
             } finally {
                 restoreColorMask();
                 shader.clear();
             }
+        } catch (RuntimeException error) {
+            bounds.captured = false;
+            // Do not retain a half-initialized target or an unfinished shared builder.
+            if (builder.building()) builder.end().release();
+            else builder.discard();
+            discardLayer();
+            PlumeBatch.captureFailed("alpha restoration", error);
         }
     }
 
@@ -330,18 +368,19 @@ final class PlumeTransparency {
     }
 
     boolean ready(Bounds bounds, RenderTarget target) {
-        return bounds.captured && layer != null && target.useDepth
-                && target.width == layer.width && target.height == layer.height
+        return bounds.captured && target.useDepth && EffectFramebuffer.matches(layer, target, true)
                 && colorTexture == Minecraft.getInstance().getMainRenderTarget().getColorTextureId();
     }
 
-    void bindColor(RenderTarget target) {
+    boolean bindColor(RenderTarget target) {
         // Sample the active world's depth via a color-only FBO. Reattach even when
         // the texture name is recycled after resizing or shader reload.
         if (colorTarget == 0) colorTarget = GlStateManager.glGenFramebuffers();
         GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, colorTarget);
         GlStateManager._glFramebufferTexture2D(GL30.GL_DRAW_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0,
                 GL11.GL_TEXTURE_2D, target.getColorTextureId(), 0);
+        return EffectFramebuffer.checkError()
+                && GL30.glCheckFramebufferStatus(GL30.GL_DRAW_FRAMEBUFFER) == GL30.GL_FRAMEBUFFER_COMPLETE;
     }
 
     boolean ownsTexture(int texture) {
@@ -353,10 +392,24 @@ final class PlumeTransparency {
     }
 
     void close() {
-        if (layer != null) layer.destroyBuffers();
+        discardLayer();
         if (colorTarget != 0) GlStateManager._glDeleteFramebuffers(colorTarget);
-        layer = null;
         colorTarget = 0;
         colorTexture = -1;
+    }
+
+    private void discardLayer() {
+        if (layer == null) return;
+        int read = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
+        int write = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
+        int texture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        if (texture == layer.getColorTextureId() || texture == layer.getDepthTextureId()) texture = 0;
+        if (read == layer.frameBufferId) read = 0;
+        if (write == layer.frameBufferId) write = 0;
+        layer.destroyBuffers();
+        layer = null;
+        GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, read);
+        GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, write);
+        RenderSystem.bindTexture(texture);
     }
 }

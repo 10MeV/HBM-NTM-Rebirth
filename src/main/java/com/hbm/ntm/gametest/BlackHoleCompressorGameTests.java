@@ -16,6 +16,7 @@ import com.hbm.ntm.blockentity.RadioChannelDirectory;
 import com.hbm.ntm.blockentity.RadioTorchControllerBlockEntity;
 import com.hbm.ntm.blockentity.RadioTorchReaderBlockEntity;
 import com.hbm.ntm.blockentity.RedCableBlockEntity;
+import com.hbm.ntm.energy.HbmChargeableItem;
 import com.hbm.ntm.energy.HbmEnergyNodespace;
 import com.hbm.ntm.energy.HbmEnergyStorage;
 import com.hbm.ntm.fluid.HbmFluids;
@@ -522,6 +523,8 @@ public final class BlackHoleCompressorGameTests {
             var level = rig.level;
             var machine = rig.machine;
             var inv = machine.inventory();
+            var battery = lithiumBattery(765_432L);
+            inv.setStackInSlot(BlackHoleCompressorBlockEntity.BATTERY_SLOT, battery.copy());
             var player = rig.player();
             var ports = BlackHoleCompressorBlock.universalPorts(machine.getBlockState());
             check(ports.size() == 4 && ports.stream().map(BlackHoleCompressorBlock.Port::cell).distinct().count() == 4,
@@ -540,6 +543,14 @@ public final class BlackHoleCompressorGameTests {
                         && !proxy.getCapability(ForgeCapabilities.ENERGY, Direction.UP).isPresent(), "no top-face shortcut");
                 check(items.getSlots() == 5 && items.getSlotLimit(0) == BULK && items.getSlotLimit(1) == BULK,
                         "both 16K raw slots are shared by all ports");
+                var unsided = proxy.getCapability(ForgeCapabilities.ITEM_HANDLER, null).orElseThrow(AssertionError::new);
+                check(unsided.getSlots() == 5, "null-face automation also hides the manual battery slot");
+                for (var view : List.of(items, unsided)) for (int slot = 0; slot < view.getSlots(); slot++) {
+                    check(!view.isItemValid(slot, battery)
+                            && ItemStack.matches(view.insertItem(slot, battery.copy(), true), battery)
+                            && ItemStack.matches(view.insertItem(slot, battery.copy(), false), battery),
+                            "no external slot can accept a battery");
+                }
                 var fe = proxy.getCapability(ForgeCapabilities.ENERGY, port.outward()).orElseThrow(AssertionError::new);
                 long initial = machine.getPower();
                 check(fe.canReceive() && !fe.canExtract() && fe.receiveEnergy(123, true) == 123
@@ -606,6 +617,8 @@ public final class BlackHoleCompressorGameTests {
                     "real extraction through cached handler");
             check(tool.getItem().useOn(context).consumesAction() && !machine.isInputExtractionEnabled()
                     && handler.extractItem(0, 1, false).isEmpty(), "relock immediately affects a retained handler");
+            check(ItemStack.matches(inv.getStackInSlot(BlackHoleCompressorBlockEntity.BATTERY_SLOT), battery),
+                    "external trades and screwdriver toggles leave the hidden battery untouched");
             level.removeBlock(rig.core, false);
             check(handler.extractItem(4, 1, false).isEmpty() && !handler.insertItem(2, particles(1), false).isEmpty(),
                     "stale automation cannot trade after dismantling");
@@ -614,8 +627,169 @@ public final class BlackHoleCompressorGameTests {
                     && drops.stream().filter(s -> s.is(Items.IRON_BLOCK)).mapToInt(ItemStack::getCount).sum() == BULK - 64
                     && drops.stream().filter(s -> s.is(Items.COPPER_BLOCK)).mapToInt(ItemStack::getCount).sum() == BULK
                     && drops.stream().filter(s -> s.is(ModItems.PARTICLE_DIGAMMA.get())).mapToInt(ItemStack::getCount).sum() == 3
-                    && drops.stream().filter(s -> s.is(product(1).getItem())).mapToInt(ItemStack::getCount).sum() == 9,
+                    && drops.stream().filter(s -> s.is(product(1).getItem())).mapToInt(ItemStack::getCount).sum() == 9
+                    && drops.stream().filter(s -> s.is(ModItems.BATTERY_LITHIUM.get())).count() == 1
+                    && drops.stream().anyMatch(s -> ItemStack.matches(s, battery)),
                     "all stored materials drop once, in legal stacks");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "blackHoleBattery")
+    public static void blackHoleBatterySlotLoadsFiveSlotSavesAndMovesOneItem(GameTestHelper helper) {
+        try (var rig = new Rig(helper, Direction.NORTH)) {
+            var machine = rig.machine;
+            var items = machine.inventory();
+            int batterySlot = BlackHoleCompressorBlockEntity.BATTERY_SLOT;
+            items.setStackInSlot(0, new ItemStack(Items.IRON_BLOCK, BULK));
+            items.setStackInSlot(1, new ItemStack(Items.COPPER_BLOCK, 257));
+            items.setStackInSlot(2, particles(3));
+            items.setStackInSlot(3, product(4));
+            items.setStackInSlot(4, product(5));
+            machine.setPower(123_456_789L);
+            var old = machine.saveWithoutMetadata();
+            old.getCompound("Inventory").putInt("Size", 5);
+            // Loading an older five-slot inventory must also clear any previous battery.
+            items.setStackInSlot(batterySlot, lithiumBattery(123_456L));
+            machine.load(old);
+            check(items.getSlots() == 6 && items.getStackInSlot(batterySlot).isEmpty()
+                    && machine.getInputCount(0) == BULK && machine.getInputCount(1) == 257
+                    && items.getStackInSlot(2).getCount() == 3 && items.getStackInSlot(3).getCount() == 4
+                    && items.getStackInSlot(4).getCount() == 5 && machine.getPower() == 123_456_789L,
+                    "five-slot port saves retain all original slot IDs, counts and power");
+            var battery = lithiumBattery(765_432L);
+            check(items.getSlotLimit(batterySlot) == 1 && items.isItemValid(batterySlot, battery)
+                    && !items.isItemValid(batterySlot, particles(1))
+                    && !items.isItemValid(batterySlot, new ItemStack(Items.IRON_BLOCK))
+                    && !items.isItemValid(0, battery) && !items.isItemValid(1, battery)
+                    && !items.isItemValid(2, battery) && !items.isItemValid(3, battery)
+                    && !items.isItemValid(4, battery), "only the new single-item slot accepts batteries");
+            var player = rig.player();
+            var inventory = player.getInventory();
+            var menu = new BlackHoleCompressorMenu(10, inventory, machine);
+            player.containerMenu = menu;
+            check(menu.getSlot(batterySlot).x == 8 && menu.getSlot(batterySlot).y == 82
+                    && menu.getSlot(batterySlot).getMaxStackSize(battery) == 1, "battery sits below the power gauge");
+            menu.setCarried(particles(1));
+            menu.clicked(batterySlot, 0, ClickType.PICKUP, player);
+            check(items.getStackInSlot(batterySlot).isEmpty() && menu.getCarried().getCount() == 1,
+                    "manual placement rejects particle fuel");
+            menu.setCarried(battery.copyWithCount(2));
+            menu.clicked(batterySlot, 0, ClickType.PICKUP, player);
+            check(ItemStack.matches(items.getStackInSlot(batterySlot), battery)
+                    && ItemStack.matches(menu.getCarried(), battery), "manual placement moves one battery");
+            menu.setCarried(ItemStack.EMPTY);
+            menu.clicked(batterySlot, 0, ClickType.QUICK_MOVE, player);
+            check(items.getStackInSlot(batterySlot).isEmpty()
+                    && inventory.countItem(ModItems.BATTERY_LITHIUM.get()) == 1, "battery shifts back to the player");
+            inventory.clearContent();
+            inventory.setItem(9, battery.copy());
+            inventory.setItem(8, lithiumBattery(123L));
+            menu.clicked(BlackHoleCompressorBlockEntity.INVENTORY_SIZE, 0, ClickType.QUICK_MOVE, player);
+            check(inventory.getItem(9).isEmpty() && ItemStack.matches(items.getStackInSlot(batterySlot), battery),
+                    "shift from player inventory targets the new battery slot");
+            menu.clicked(menu.slots.size() - 1, 0, ClickType.QUICK_MOVE, player);
+            check(ItemStack.matches(inventory.getItem(8), lithiumBattery(123L))
+                    && ItemStack.matches(items.getStackInSlot(batterySlot), battery), "a second shifted battery stays with the player");
+            menu.clicked(batterySlot, 0, ClickType.PICKUP, player);
+            check(items.getStackInSlot(batterySlot).isEmpty() && ItemStack.matches(menu.getCarried(), battery),
+                    "manual removal preserves battery charge");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "blackHoleBattery")
+    public static void blackHoleBatteryChargingHonorsRateRemainderCapacityAndTick(GameTestHelper helper) {
+        try (var rig = new Rig(helper, Direction.WEST)) {
+            var machine = rig.machine;
+            int slot = BlackHoleCompressorBlockEntity.BATTERY_SLOT;
+            var battery = lithiumBattery(300_007L);
+            var chargeable = (HbmChargeableItem) battery.getItem();
+            check(chargeable.getDischargeRate(battery) == 100_000L, "actual lithium discharge rate");
+            machine.inventory().setStackInSlot(slot, battery);
+            machine.setPower(0);
+            rig.tick();
+            check(machine.getPower() == 100_000L && chargeable.getCharge(battery) == 200_007L
+                    && !machine.isBlackHoleActive(), "one lithium discharge charges the idle machine");
+            machine.tick();
+            machine.tick();
+            check(machine.getPower() == 100_000L && chargeable.getCharge(battery) == 200_007L,
+                    "repeated calls in one game tick cannot duplicate charging");
+            machine.setPower(CAPACITY - 7L);
+            rig.tick();
+            check(machine.getPower() == CAPACITY && chargeable.getCharge(battery) == 200_000L,
+                    "only the remaining machine capacity is taken from the battery");
+            rig.tick();
+            check(machine.getPower() == CAPACITY && chargeable.getCharge(battery) == 200_000L,
+                    "a full buffer does not consume battery charge");
+            machine.setPower(0);
+            chargeable.setCharge(battery, 7L);
+            rig.tick();
+            check(machine.getPower() == 7L && chargeable.getCharge(battery) == 0,
+                    "a nearly empty battery transfers its exact remainder");
+            rig.tick();
+            check(machine.getPower() == 7L && chargeable.getCharge(battery) == 0
+                    && machine.inventory().getStackInSlot(slot).getCount() == 1, "an empty battery stays in its slot");
+            machine.setPower(0);
+            chargeable.setCharge(battery, 99_999L);
+            machine.inventory().setStackInSlot(2, particles(2));
+            rig.tick();
+            check(!machine.isBlackHoleActive() && machine.getPower() == 99_999L
+                    && machine.inventory().getStackInSlot(2).getCount() == 2, "battery power below ignition keeps the fuel");
+            chargeable.setCharge(battery, 100_001L);
+            rig.tick();
+            check(machine.isBlackHoleActive() && machine.getBlackHoleAgeTicks() == 1
+                    && machine.getPower() == 99_999L && chargeable.getCharge(battery) == 1L
+                    && machine.inventory().getStackInSlot(2).getCount() == 1 && machine.getRedstoneOutput() == 15,
+                    "battery charges before the same tick's ignition and first power payment");
+            machine.tick();
+            check(machine.getBlackHoleAgeTicks() == 1 && machine.getPower() == 99_999L
+                    && chargeable.getCharge(battery) == 1L && machine.inventory().getStackInSlot(2).getCount() == 1,
+                    "same tick cannot duplicate fuel, age or power payment");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "blackHoleBattery")
+    public static void blackHoleBatteryPersistsAndDropsWithChargeWhileCreativeFillsBuffer(GameTestHelper helper) {
+        for (boolean breakPort : List.of(false, true)) try (var rig = new Rig(helper, Direction.EAST)) {
+            var machine = rig.machine;
+            int slot = BlackHoleCompressorBlockEntity.BATTERY_SLOT;
+            var creative = new ItemStack(ModItems.BATTERY_CREATIVE.get());
+            var creativeBattery = (HbmChargeableItem) creative.getItem();
+            long creativeCharge = creativeBattery.getCharge(creative);
+            check(machine.inventory().isItemValid(slot, creative), "creative battery is a valid manual battery");
+            machine.inventory().setStackInSlot(slot, creative);
+            machine.setPower(0);
+            rig.tick();
+            check(machine.getPower() == CAPACITY && creativeBattery.getCharge(creative) == creativeCharge,
+                    "creative battery fills the HE buffer without losing charge");
+            machine.inventory().setStackInSlot(2, particles(1));
+            rig.tick();
+            check(machine.isBlackHoleActive() && machine.getPower() == CAPACITY - 100_000L
+                    && creativeBattery.getCharge(creative) == creativeCharge, "creative supply still pays normal running power");
+            RORRemoteBridge.runCommand(machine, "setstate!0");
+            rig.tick();
+            var expected = lithiumBattery(654_321L);
+            machine.inventory().setStackInSlot(slot, expected.copy());
+            machine.setPower(123_456_789L);
+            var saved = machine.saveWithoutMetadata();
+            machine.inventory().setStackInSlot(slot, ItemStack.EMPTY);
+            machine.setPower(0);
+            machine.load(saved);
+            check(ItemStack.matches(machine.inventory().getStackInSlot(slot), expected)
+                    && machine.getPower() == 123_456_789L, "battery identity, count, charge and machine HE survive reload");
+            rig.tick();
+            var after = lithiumBattery(554_321L);
+            check(ItemStack.matches(machine.inventory().getStackInSlot(slot), after)
+                    && machine.getPower() == 123_556_789L, "reloaded battery transfers exactly once even while disabled");
+            var port = BlackHoleCompressorBlock.universalPorts(machine.getBlockState()).get(0);
+            rig.level.removeBlock(breakPort ? rig.core.offset(port.cell()) : rig.core, false);
+            var droppedBatteries = rig.level.getEntitiesOfClass(ItemEntity.class, new AABB(rig.core).inflate(2)).stream()
+                    .map(ItemEntity::getItem).filter(s -> s.is(ModItems.BATTERY_LITHIUM.get())).toList();
+            check(rig.level.isEmptyBlock(rig.core) && droppedBatteries.size() == 1
+                    && ItemStack.matches(droppedBatteries.get(0), after) && machine.inventory().getStackInSlot(slot).isEmpty(),
+                    "breaking " + (breakPort ? "a port" : "the core") + " returns one battery with only its remaining charge");
         }
         helper.succeed();
     }
@@ -628,10 +802,11 @@ public final class BlackHoleCompressorGameTests {
             var inventory = player.getInventory();
             var menu = new BlackHoleCompressorMenu(9, inventory, machine);
             player.containerMenu = menu;
-            check(menu.stillValid(player) && menu.slots.size() == 41, "five machine and 36 player slots");
+            int firstPlayerSlot = BlackHoleCompressorBlockEntity.INVENTORY_SIZE;
+            check(menu.stillValid(player) && menu.slots.size() == 42, "six machine and 36 player slots");
             for (int i = 0; i < 4; i++) {
                 inventory.setItem(9, new ItemStack(Items.IRON_BLOCK, 64));
-                menu.clicked(5, 0, ClickType.QUICK_MOVE, player);
+                menu.clicked(firstPlayerSlot, 0, ClickType.QUICK_MOVE, player);
                 check(inventory.getItem(9).isEmpty() && machine.getInputCount(0) == (i + 1) * 64,
                         "shift into both an empty and a filled bulk slot");
             }
@@ -654,19 +829,24 @@ public final class BlackHoleCompressorGameTests {
                     "shift out splits a bulk stack without loss");
             inventory.clearContent();
             inventory.setItem(9, particles(3));
-            menu.clicked(5, 0, ClickType.QUICK_MOVE, player);
+            menu.clicked(firstPlayerSlot, 0, ClickType.QUICK_MOVE, player);
             check(machine.inventory().getStackInSlot(2).getCount() == 3 && !menu.getSlot(2).mayPlace(new ItemStack(Items.COPPER_BLOCK))
                     && !menu.getSlot(3).mayPlace(product(1)) && !menu.getSlot(4).mayPlace(product(1)), "slot filters");
             var request = RecipeTransferMenu.request(new ResourceLocation(HbmNtm.MOD_ID, "black_hole_compressor/copper_block"));
             for (int i = 0; i < 3; i++) inventory.setItem(i, new ItemStack(Items.COPPER_BLOCK, 64));
             check(menu.fillRecipe(player, request, true) == RecipeTransferMenu.Result.MISSING
                     && inventory.countItem(Items.COPPER_BLOCK) == 192, "incomplete JEI charge remains in player inventory");
-            inventory.setItem(3, new ItemStack(Items.COPPER_BLOCK, 64));
+            // Include the last hotbar slot so both phases of recipe transfer must use the new offset.
+            inventory.setItem(8, new ItemStack(Items.COPPER_BLOCK, 64));
+            var battery = lithiumBattery(765_432L);
+            machine.inventory().setStackInSlot(BlackHoleCompressorBlockEntity.BATTERY_SLOT, battery.copy());
             check(menu.fillRecipe(player, request, false) == RecipeTransferMenu.Result.READY
                     && inventory.countItem(Items.COPPER_BLOCK) == 256 && machine.getInputCount(0) == 0, "JEI preview");
             check(menu.fillRecipe(player, request, true) == RecipeTransferMenu.Result.READY
                     && inventory.countItem(Items.COPPER_BLOCK) == 0 && machine.getInputCount(0) == 256
-                    && machine.inventory().getStackInSlot(2).getCount() == 3, "JEI commits four stacks without taking fuel");
+                    && machine.inventory().getStackInSlot(2).getCount() == 3
+                    && ItemStack.matches(menu.getSlot(BlackHoleCompressorBlockEntity.BATTERY_SLOT).getItem(), battery),
+                    "JEI commits four stacks without taking fuel or battery");
             machine.inventory().setStackInSlot(0, new ItemStack(Items.COPPER_BLOCK, 96));
             machine.inventory().setStackInSlot(1, new ItemStack(Items.COPPER_BLOCK, 32));
             for (int i = 0; i < 3; i++) inventory.setItem(i, new ItemStack(Items.COPPER_BLOCK, 64));
@@ -911,6 +1091,11 @@ public final class BlackHoleCompressorGameTests {
     }
 
     private static ItemStack particles(int count) { return new ItemStack(ModItems.PARTICLE_DIGAMMA.get(), count); }
+    private static ItemStack lithiumBattery(long charge) {
+        var stack = new ItemStack(ModItems.BATTERY_LITHIUM.get());
+        ((HbmChargeableItem) stack.getItem()).setCharge(stack, charge);
+        return stack;
+    }
     private static ItemStack product(int count) { return new ItemStack(ModItems.legacyItem("electron_degenerate_matter").get(), count); }
     private static void check(boolean condition, String message) {
         if (!condition) throw new AssertionError(message);
@@ -955,7 +1140,9 @@ public final class BlackHoleCompressorGameTests {
 
         private static BlockPos findEmptySite(GameTestHelper helper, Direction front) {
             var level = helper.getLevel();
-            var anchor = helper.absolutePos(new BlockPos(34, 0, 34)).atY(level.getMaxBuildHeight() - 16);
+            // Prefer the test's forced chunk. Loading a distant chunk synchronously
+            // does not guarantee that item entities are visible to the drop checks yet.
+            var anchor = helper.absolutePos(BlockPos.ZERO).atY(level.getMaxBuildHeight() - 16);
             String obstruction = "none";
             // Keep the 7x5x7 body, external wiring and its supports inside a checked 11x9x11 volume.
             // Search fresh cells rather than clearing structures left by generation or another test.

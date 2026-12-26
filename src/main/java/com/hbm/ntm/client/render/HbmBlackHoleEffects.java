@@ -2,7 +2,6 @@ package com.hbm.ntm.client.render;
 
 import com.hbm.ntm.HbmNtm;
 import com.mojang.blaze3d.pipeline.RenderTarget;
-import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.platform.GlConst;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.platform.NativeImage;
@@ -54,7 +53,8 @@ public final class HbmBlackHoleEffects {
     private static final Matrix4f WORLD_VIEW_MATRIX = new Matrix4f();
 
     private static ShaderInstance blackHoleShader;
-    private static TextureTarget sceneCopy;
+    private static final EffectFramebuffer SCENE = new EffectFramebuffer(true);
+    private static RenderTarget sceneCopy;
     private static DynamicTexture noiseTexture;
     private static DynamicTexture colorRampTexture;
     private static int configuredSceneColorTextureId = -1;
@@ -83,6 +83,7 @@ public final class HbmBlackHoleEffects {
     private static Uniform cameraPosUniform;
     private static Uniform timeUniform;
     private static Uniform noiseTextureSizeUniform;
+    private static Uniform hasMachineBeamsUniform;
 
     public static void registerShaders(RegisterShadersEvent event) throws IOException {
         event.registerShader(new ShaderInstance(event.getResourceProvider(), BLACK_HOLE,
@@ -134,6 +135,8 @@ public final class HbmBlackHoleEffects {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.level == null) {
             clearAll();
+            SCENE.close();
+            sceneCopy = null;
             return;
         }
 
@@ -156,19 +159,35 @@ public final class HbmBlackHoleEffects {
 
     public static void render(RenderLevelStageEvent event) {
         if (event.getStage() != RENDER_STAGE) return;
-        if ((ACTIVE.isEmpty() && TRACKED.isEmpty() && FRAME_MACHINES.isEmpty()) || blackHoleShader == null) {
+        try {
+            if ((ACTIVE.isEmpty() && TRACKED.isEmpty() && FRAME_MACHINES.isEmpty()) || blackHoleShader == null) return;
+            Minecraft minecraft = Minecraft.getInstance();
+            if (minecraft.level == null || minecraft.player == null) return;
+            renderScene(event, minecraft);
+        } finally {
             FRAME_MACHINES.clear();
-            return;
+            LegacyMachineEffectPresenter.discardMachineBeams();
         }
+    }
 
-        Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.level == null || minecraft.player == null) {
-            FRAME_MACHINES.clear();
-            return;
-        }
-
+    private static void renderScene(RenderLevelStageEvent event, Minecraft minecraft) {
         RenderTarget mainTarget = minecraft.getMainRenderTarget();
-        ensureSceneCopy(mainTarget);
+        // Fabulous ends with a fullscreen blit at depth 0.6. Its translucent target
+        // still holds terrain depth plus the glass and water drawn on top of it.
+        RenderTarget translucent = null;
+        if (Minecraft.useShaderTransparency()) {
+            translucent = minecraft.levelRenderer.getTranslucentTarget();
+            if (!EffectFramebuffer.matches(translucent, mainTarget, true)
+                    || translucent.getDepthTextureId() == mainTarget.getDepthTextureId()) return;
+        }
+        if (!SCENE.prepare(mainTarget)) return;
+        if (sceneCopy != SCENE.target()) {
+            sceneCopy = SCENE.target();
+            sceneCopySamplingDirty = true;
+        }
+        int depthTexture = (translucent != null ? translucent : sceneCopy).getDepthTextureId();
+        int captureMask = translucent != null ? GlConst.GL_COLOR_BUFFER_BIT
+                : GlConst.GL_COLOR_BUFFER_BIT | GlConst.GL_DEPTH_BUFFER_BIT;
         ensureDefaultTextures();
 
         Camera camera = event.getCamera();
@@ -176,38 +195,48 @@ public final class HbmBlackHoleEffects {
         float partialTick = event.getPartialTick();
         float time = minecraft.level.getGameTime() + partialTick;
 
-        RenderSystem.disableDepthTest();
-        RenderSystem.depthMask(false);
-        RenderSystem.disableCull();
-
         int jobCount = collectRenderJobs(cameraPos, partialTick);
         sortRenderJobsFarToNear(jobCount);
-        for (int i = 0; i < jobCount; i++) {
-            RenderJob job = RENDER_JOBS.get(i);
-            beginBlackHolePass(mainTarget, event, camera, cameraPos, time);
-            BlackHoleSpec spec = job.spec;
-            setUniform(entityPosUniform, (float) job.x, (float) job.y, (float) job.z);
-            setUniform(scaleUniform, spec.scale);
-            setUniform(accretionDiskRadiusScaleUniform, spec.accretionDiskRadiusScale);
-            setUniform(accretionDiskThicknessScaleUniform, spec.accretionDiskThicknessScale);
-            setUniform(accretionDiskDensityUniform, spec.accretionDiskDensity);
-            setUniform(tiltAngleUniform, spec.tiltAngle);
-            setUniform(intensityUniform, Mth.clamp(spec.intensity * job.alpha, 0.0F, 8.0F));
-            setUniform(renderQualityUniform, spec.renderQuality);
-            setUniform(ditherStrengthUniform, spec.ditherStrength);
-            setUniform(lensBoundarySoftnessUniform, spec.lensBoundarySoftness);
-            setUniform(diskNoiseStrengthUniform, spec.diskNoiseStrength);
-            setUniform(diskTextureStrengthUniform, spec.diskTextureStrength);
-            setUniform(accretionDiskColorUniform, spec.diskColorR, spec.diskColorG, spec.diskColorB);
-            setUniform(accretionDiskInnerColorUniform, spec.diskInnerColorR, spec.diskInnerColorG, spec.diskInnerColorB);
-            setUniform(accretionDiskOuterColorUniform, spec.diskOuterColorR, spec.diskOuterColorG, spec.diskOuterColorB);
-            drawFullscreenQuad();
+        try {
+            if (translucent != null) LegacyMachineEffectPresenter.captureFabulousBeamDepth(mainTarget, translucent);
+            for (int i = 0; i < jobCount; i++) {
+                RenderJob job = RENDER_JOBS.get(i);
+                int beams = LegacyMachineEffectPresenter.renderMachineBeams(job.owner, mainTarget);
+                if (!SCENE.capture(mainTarget, captureMask)) break;
+                mainTarget.bindWrite(true);
+                RenderSystem.disableDepthTest();
+                RenderSystem.depthMask(false);
+                RenderSystem.disableCull();
+                beginBlackHolePass(mainTarget, event, camera, cameraPos, time, beams, depthTexture);
+                drawBlackHole(job);
+            }
+        } finally {
+            for (int i = 0; i < jobCount; i++) RENDER_JOBS.get(i).owner = null;
+            RenderSystem.enableCull();
+            RenderSystem.enableDepthTest();
+            RenderSystem.depthMask(true);
+            mainTarget.bindWrite(true);
         }
+    }
 
-        RenderSystem.enableCull();
-        RenderSystem.enableDepthTest();
-        RenderSystem.depthMask(true);
-        mainTarget.bindWrite(false);
+    private static void drawBlackHole(RenderJob job) {
+        BlackHoleSpec spec = job.spec;
+        setUniform(entityPosUniform, (float) job.x, (float) job.y, (float) job.z);
+        setUniform(scaleUniform, spec.scale);
+        setUniform(accretionDiskRadiusScaleUniform, spec.accretionDiskRadiusScale);
+        setUniform(accretionDiskThicknessScaleUniform, spec.accretionDiskThicknessScale);
+        setUniform(accretionDiskDensityUniform, spec.accretionDiskDensity);
+        setUniform(tiltAngleUniform, spec.tiltAngle);
+        setUniform(intensityUniform, Mth.clamp(spec.intensity * job.alpha, 0.0F, 8.0F));
+        setUniform(renderQualityUniform, spec.renderQuality);
+        setUniform(ditherStrengthUniform, spec.ditherStrength);
+        setUniform(lensBoundarySoftnessUniform, spec.lensBoundarySoftness);
+        setUniform(diskNoiseStrengthUniform, spec.diskNoiseStrength);
+        setUniform(diskTextureStrengthUniform, spec.diskTextureStrength);
+        setUniform(accretionDiskColorUniform, spec.diskColorR, spec.diskColorG, spec.diskColorB);
+        setUniform(accretionDiskInnerColorUniform, spec.diskInnerColorR, spec.diskInnerColorG, spec.diskInnerColorB);
+        setUniform(accretionDiskOuterColorUniform, spec.diskOuterColorR, spec.diskOuterColorG, spec.diskOuterColorB);
+        drawFullscreenQuad();
     }
 
     private static int collectRenderJobs(Vec3 cameraPos, float partialTick) {
@@ -234,10 +263,10 @@ public final class HbmBlackHoleEffects {
             if (level != null && owner.getLevel() == level && !owner.isRemoved()
                     && level.getBlockEntity(owner.getBlockPos()) == owner
                     && owner.getBlockPos().distToCenterSqr(cameraPos) < 262144.0D) {
-                addRenderJob(count++, hole.x, hole.y, hole.z, hole.spec, 1.0F, cameraPos);
+                addRenderJob(count, hole.x, hole.y, hole.z, hole.spec, 1.0F, cameraPos);
+                RENDER_JOBS.get(count++).owner = owner;
             }
         }
-        FRAME_MACHINES.clear();
         return count;
     }
 
@@ -262,15 +291,16 @@ public final class HbmBlackHoleEffects {
     }
 
     private static void beginBlackHolePass(RenderTarget mainTarget, RenderLevelStageEvent event, Camera camera,
-            Vec3 cameraPos, float time) {
-        copyMainTarget(mainTarget);
+            Vec3 cameraPos, float time, int beams, int depthTexture) {
         ensureSceneCopySampling();
         ensureEffectTextureSampling();
         RenderSystem.setShader(() -> blackHoleShader);
         blackHoleShader.setSampler("MainColorSampler", sceneCopy);
-        blackHoleShader.setSampler("MainDepthSampler", Integer.valueOf(sceneCopy.getDepthTextureId()));
+        blackHoleShader.setSampler("MainDepthSampler", Integer.valueOf(depthTexture));
         blackHoleShader.setSampler("TextureSampler", noiseTexture);
         blackHoleShader.setSampler("ColorSampler", colorRampTexture);
+        blackHoleShader.setSampler("MachineBeamSampler", beams > 0 ? Integer.valueOf(beams) : null);
+        setUniform(hasMachineBeamsUniform, beams > 0 ? 1.0F : 0.0F);
         setUniform(screenSizeUniform, (float) mainTarget.viewWidth, (float) mainTarget.viewHeight);
         setUniform(projectionMatrixUniform, event.getProjectionMatrix());
         setUniform(modelViewMatrixUniform, worldViewMatrix(camera));
@@ -283,26 +313,6 @@ public final class HbmBlackHoleEffects {
         ACTIVE.clear();
         TRACKED.clear();
         FRAME_MACHINES.clear();
-    }
-
-    private static void ensureSceneCopy(RenderTarget mainTarget) {
-        if (sceneCopy == null) {
-            sceneCopy = new TextureTarget(mainTarget.width, mainTarget.height, true, Minecraft.ON_OSX);
-            sceneCopySamplingDirty = true;
-        } else if (sceneCopy.width != mainTarget.width || sceneCopy.height != mainTarget.height) {
-            sceneCopy.resize(mainTarget.width, mainTarget.height, Minecraft.ON_OSX);
-            sceneCopySamplingDirty = true;
-        }
-    }
-
-    private static void copyMainTarget(RenderTarget mainTarget) {
-        GlStateManager._glBindFramebuffer(GlConst.GL_READ_FRAMEBUFFER, mainTarget.frameBufferId);
-        GlStateManager._glBindFramebuffer(GlConst.GL_DRAW_FRAMEBUFFER, sceneCopy.frameBufferId);
-        GlStateManager._glBlitFrameBuffer(0, 0, mainTarget.width, mainTarget.height,
-                0, 0, sceneCopy.width, sceneCopy.height,
-                GlConst.GL_COLOR_BUFFER_BIT | GlConst.GL_DEPTH_BUFFER_BIT, GlConst.GL_NEAREST);
-        GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, mainTarget.frameBufferId);
-        RenderSystem.viewport(0, 0, mainTarget.viewWidth, mainTarget.viewHeight);
     }
 
     private static void ensureDefaultTextures() {
@@ -445,6 +455,7 @@ public final class HbmBlackHoleEffects {
         cameraPosUniform = shader.getUniform("cameraPos");
         timeUniform = shader.getUniform("time");
         noiseTextureSizeUniform = shader.getUniform("noiseTextureSize");
+        hasMachineBeamsUniform = shader.getUniform("hasMachineBeams");
     }
 
     private static void setUniform(Uniform uniform, float value) {
@@ -765,6 +776,7 @@ public final class HbmBlackHoleEffects {
     }
 
     private static final class RenderJob {
+        private BlockEntity owner;
         private double x;
         private double y;
         private double z;

@@ -3,6 +3,7 @@
  */
 package com.hbm.ntm.client.plume.waterfall;
 
+import com.hbm.ntm.client.render.EffectFramebuffer;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -44,7 +45,7 @@ final class PlumeOccluders {
     private int nextInput, count;
     private boolean ready, depthAttempted, savedDepth;
     private static boolean warnedDepth;
-    private static WindowTarget mask, behind;
+    private static EffectFramebuffer.Target mask, behind;
 
     PlumeOccluders(PlumeTransparency.Bounds bounds) {
         this.bounds = bounds;
@@ -131,24 +132,9 @@ final class PlumeOccluders {
 
     boolean pending() { return count > 0; }
     boolean manualDepth() { return ready && savedDepth; }
+    void keepWorldDepth() { ready = savedDepth = false; }
 
-    // Allocate after construction so a failed framebuffer check can release even a new target.
-    private static final class WindowTarget extends RenderTarget {
-        WindowTarget() { super(true); }
-
-        void allocate(int width, int height, boolean stencil) {
-            if (stencil && !isStencilEnabled()) {
-                // Forge's enableStencil already resizes from these dimensions.
-                viewWidth = width;
-                viewHeight = height;
-                enableStencil();
-            } else {
-                resize(width, height, Minecraft.ON_OSX);
-            }
-        }
-    }
-
-    private WindowTarget fit(WindowTarget old, RenderTarget main) {
+    private EffectFramebuffer.Target fit(EffectFramebuffer.Target old, RenderTarget main) {
         // Round up to avoid allocating for every pixel of camera movement.
         int width = Math.min(main.width, (bounds.x1 - bounds.x0 + 127) & ~127);
         int height = Math.min(main.height, (bounds.y1 - bounds.y0 + 127) & ~127);
@@ -156,8 +142,8 @@ final class PlumeOccluders {
             old.destroyBuffers();
             old = null;
         }
-        if (old == null) old = new WindowTarget();
-        if (old.frameBufferId >= 0) {
+        if (old == null) old = new EffectFramebuffer.Target(true);
+        if (old.frameBufferId > 0) {
             if (old.width >= width && old.height >= height) return old;
             width = Math.max(width, old.width);
             height = Math.max(height, old.height);
@@ -192,15 +178,20 @@ final class PlumeOccluders {
         GL11.glGetIntegerv(GL11.GL_VIEWPORT, viewport);
         GL11.glGetFloatv(GL11.GL_COLOR_CLEAR_VALUE, clearColor);
         try (var ignored = new PlumeBatch.RenderState(null, main)) {
-            behind = fit(behind, main);
-            GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, main.frameBufferId);
-            GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, behind.frameBufferId);
-            GlStateManager._glBlitFrameBuffer(bounds.x0, bounds.y0, bounds.x1, bounds.y1, 0, 0,
-                    bounds.x1 - bounds.x0, bounds.y1 - bounds.y0, GL11.GL_DEPTH_BUFFER_BIT, GL11.GL_NEAREST);
+            try {
+                behind = fit(behind, main);
+                savedDepth = EffectFramebuffer.blit(main.frameBufferId, behind.frameBufferId,
+                        bounds.x0, bounds.y0, 0, 0, bounds.x1 - bounds.x0, bounds.y1 - bounds.y0,
+                        GL11.GL_DEPTH_BUFFER_BIT);
+            } catch (RuntimeException error) {
+                savedDepth = false;
+                if (behind != null) behind.destroyBuffers();
+                behind = null;
+                throw error;
+            }
         } finally {
             restoreViewport();
         }
-        savedDepth = true;
     }
 
     void render(Matrix4f projection, RenderTarget main, BufferBuilder builder, PlumeBatch.RenderState state) {
@@ -250,6 +241,9 @@ final class PlumeOccluders {
             }
             ready = true;
         } catch (RuntimeException | Error error) {
+            ready = false;
+            if (mask != null) mask.destroyBuffers();
+            mask = null;
             // This builder is also used by the next frame's world alpha restoration pass.
             if (builder.building()) builder.end().release();
             else builder.discard();

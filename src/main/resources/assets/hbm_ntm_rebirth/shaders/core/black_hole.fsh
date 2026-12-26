@@ -4,6 +4,8 @@ uniform sampler2D MainDepthSampler;
 uniform sampler2D MainColorSampler;
 uniform sampler2D TextureSampler;
 uniform sampler2D ColorSampler;
+uniform sampler2D MachineBeamSampler;
+uniform float hasMachineBeams;
 
 uniform vec2 screenSize;
 uniform mat4 projectionMatrix;
@@ -611,6 +613,14 @@ RenderResult renderBlackhole3D(vec3 localRo, vec3 localRd, vec2 screenUV, float 
     return result;
 }
 
+// The ICF material is additive. Sample its depth-tested color at the original pixel
+// after lensing the world and before compositing the opaque core and translucent disk.
+vec3 withMachineBeams(vec3 background)
+{
+    if (hasMachineBeams < 0.5) return background;
+    return min(background + texture(MachineBeamSampler, texCoord).rgb, vec3(1.0));
+}
+
 void main()
 {
     float sceneRawDepth = texture(MainDepthSampler, texCoord).r;
@@ -638,7 +648,7 @@ void main()
 
     if (hasSceneGeometry && sceneViewDist < entityViewDist - 0.1)
     {
-        fragColor = vec4(sceneColor, 1.0);
+        fragColor = vec4(withMachineBeams(sceneColor), 1.0);
         gl_FragDepth = sceneRawDepth;
         return;
     }
@@ -675,7 +685,7 @@ void main()
 
         if (hasSceneGeometry && sceneViewDist < sphereEnterViewDist - 0.1)
         {
-            fragColor = vec4(sceneColor, 1.0);
+            fragColor = vec4(withMachineBeams(sceneColor), 1.0);
             gl_FragDepth = sceneRawDepth;
             return;
         }
@@ -702,12 +712,13 @@ void main()
 
             if (hitOccluded)
             {
-                fragColor = vec4(sceneColor, 1.0);
+                fragColor = vec4(withMachineBeams(sceneColor), 1.0);
                 gl_FragDepth = sceneRawDepth;
                 return;
             }
 
-            vec3 bgColor = lensedSceneColor;
+            vec3 bgColor = raySwallowed || result.alpha >= 0.99
+                    ? lensedSceneColor : withMachineBeams(lensedSceneColor);
 
             vec3 finalColor = mix(bgColor, result.color, result.alpha);
 
@@ -738,14 +749,14 @@ void main()
             }
             else
             {
-                fragColor = vec4(lensedSceneColor, 1.0);
+                fragColor = vec4(withMachineBeams(lensedSceneColor), 1.0);
                 gl_FragDepth = hasSceneGeometry ? sceneRawDepth : 0.9999;
             }
         }
     }
     else
     {
-        fragColor = vec4(lensedSceneColor, 1.0);
+        fragColor = vec4(withMachineBeams(lensedSceneColor), 1.0);
         gl_FragDepth = hasSceneGeometry ? sceneRawDepth : 0.9999;
     }
 }

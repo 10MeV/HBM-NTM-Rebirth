@@ -71,7 +71,7 @@ public final class BlackHoleCompressorRenderer implements BlockEntityRenderer<Bl
                 var pos = machine.getBlockPos();
                 HbmBlackHoleEffects.submitMachineBlackHole(machine, pos.getX() + .5,
                         pos.getY() + 2.6875, pos.getZ() + .5, HOLE.withEventHorizonRadius(radius));
-                if (working) renderBeams(scene, time, pose, buffer);
+                if (working) renderBeams(machine, scene, time, pose, buffer);
             }
         } finally {
             pose.popPose();
@@ -82,15 +82,16 @@ public final class BlackHoleCompressorRenderer implements BlockEntityRenderer<Bl
         return TERMINAL_DIAMETER + (INITIAL_DIAMETER - TERMINAL_DIAMETER) * Mth.clamp(remainingMass, 0, 1);
     }
 
-    private static void renderBeams(ObjAnimatedScene scene, int time, PoseStack pose, MultiBufferSource buffer) {
+    private static void renderBeams(BlackHoleCompressorBlockEntity machine, ObjAnimatedScene scene, int time,
+            PoseStack pose, MultiBufferSource buffer) {
         for (int i = 0; i < LENSES.length; i++) {
             double x = scene.channel(LENSES[i], time, 0) + LENS_FACE[i][0];
             double y = scene.channel(LENSES[i], time, 1) + LENS_FACE[i][1];
             double z = scene.channel(LENSES[i], time, 2) + LENS_FACE[i][2];
             pose.pushPose();
             pose.translate(x, y, z);
-            LegacyMachineEffectPresenter.enqueueSolidBeam(LegacyMachineEffectPresenter.PresentStage.AFTER_LEVEL,
-                    pose, buffer, false, 3.5 - x, 2.6875 - y, 3.5 - z,
+            LegacyMachineEffectPresenter.enqueueBlackHoleBeam(machine,
+                    pose, buffer, 3.5 - x, 2.6875 - y, 3.5 - z,
                     LegacyBeamRenderer.WaveType.SPIRAL,
                     LegacyTileRenderPlans.ICF_LASER_OUTER_COLOR, LegacyTileRenderPlans.ICF_LASER_INNER_COLOR,
                     0, 1, 0.0F, LegacyTileRenderPlans.ICF_LASER_LAYERS,

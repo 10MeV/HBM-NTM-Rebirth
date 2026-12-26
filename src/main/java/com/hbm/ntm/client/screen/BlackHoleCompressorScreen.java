@@ -99,10 +99,6 @@ public final class BlackHoleCompressorScreen extends AbstractContainerScreen<Bla
                     Component.translatable(KEY + "progress", seconds(machine.getProgressMillis()), seconds(machine.getProcessMillis())),
                     Component.translatable(KEY + "speed", String.format(Locale.ROOT, "%.3f", machine.getLockedSpeed()))),
                     mouseX, mouseY);
-        } else if (!menu.getSlot(2).hasItem() && isHovering(91, 33, 16, 16, mouseX, mouseY)) {
-            LegacyGuiElements.renderTooltip(graphics, font, List.of(
-                    Component.translatable("item.hbm_ntm_rebirth.particle_digamma"),
-                    Component.translatable(KEY + "particle")), mouseX, mouseY);
         }
         renderTooltip(graphics, mouseX, mouseY);
     }

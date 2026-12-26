@@ -4,8 +4,8 @@
  */
 package com.hbm.ntm.client.plume.waterfall;
 
+import com.hbm.ntm.client.render.EffectFramebuffer;
 import com.mojang.blaze3d.pipeline.RenderTarget;
-import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
@@ -55,7 +55,7 @@ public final class PlumeBatch {
     private static final Set<String> FAILED = new HashSet<>();
     private static final Comparator<Draw> ORDER = Comparator.comparingInt(Draw::pass)
             .thenComparingDouble(d -> -d.distanceSq);
-    static TextureTarget scene;
+    static RenderTarget scene;
     private static final PlumeTransparency TRANSPARENCY = new PlumeTransparency();
     private static int generation;
 
@@ -123,6 +123,10 @@ public final class PlumeBatch {
         GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, read);
         GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, write);
         RenderSystem.bindTexture(texture);
+    }
+
+    static void captureFailed(String phase, RuntimeException error) {
+        if (FAILED.add(phase)) LOGGER.warn("Failed to capture plume {}. Keeping world rendering", phase, error);
     }
 
     /** All dimensions are in the supplied matrix's units. Power and expansion are normalized. */
@@ -242,9 +246,9 @@ public final class PlumeBatch {
         draws.sort(ORDER);
         try (RenderState state = new RenderState(bounds, target, occluders.pending())) {
             occluders.render(projection, target, builder, state);
-            if (state.separateColor) TRANSPARENCY.bindColor(target);
+            if (state.separateColor && !TRANSPARENCY.bindColor(target)) return;
             if (!state.combined && bounds.lateDepth == 0 && (needsDepth || occluders.manualDepth())) {
-                state.captureDepth(bounds);
+                if (!state.captureDepth(bounds)) occluders.keepWorldDepth();
             }
             RenderSystem.depthMask(false);
             boolean grabbed = false;
@@ -252,7 +256,7 @@ public final class PlumeBatch {
                 PlumeMaterial material = draws.get(i).material;
                 if (!grabbed && material.mode == Mode.DISTORTION) {
                     // Grab only once, after all light and alpha layers (including other nozzles).
-                    state.captureRefraction(bounds);
+                    state.refractionAvailable = state.captureRefraction(bounds);
                     grabbed = true;
                 }
                 // Keep each uninterrupted run bound in its original depth order. apply() still
@@ -296,6 +300,8 @@ public final class PlumeBatch {
 
     private void render(Draw draw, Matrix4f projection, RenderState state) {
         PlumeMaterial mat = draw.material;
+        if (mat.shader == Shader.VOLUME && !state.depthAvailable
+                || mat.mode == Mode.DISTORTION && !state.refractionAvailable) return;
         ShaderInstance shader = SHADERS.get(mat.shader);
         Matrix4f view = draw.view;
         inverse.set(view).invert();
@@ -407,19 +413,23 @@ public final class PlumeBatch {
         final int srcAlpha = GL11.glGetInteger(GL14.GL_BLEND_SRC_ALPHA);
         final int dstAlpha = GL11.glGetInteger(GL14.GL_BLEND_DST_ALPHA);
         final RenderTarget translucent, clouds;
+        final RenderTarget target;
         final boolean layers, combined, separateColor, stencil;
         final int width, height;
 
         final int depthFunc;
         int initialized;
+        boolean depthAvailable, refractionAvailable;
 
         RenderState(PlumeTransparency.Bounds bounds, RenderTarget target) {
             this(bounds, target, false);
         }
 
         RenderState(PlumeTransparency.Bounds bounds, RenderTarget target, boolean occluders) {
+            this.target = target;
             depthFunc = occluders ? GL11.glGetInteger(GL11.GL_DEPTH_FUNC) : GL11.GL_LEQUAL;
             combined = bounds != null && write == target.frameBufferId && TRANSPARENCY.ready(bounds, target);
+            depthAvailable = combined || bounds != null && bounds.lateDepth > 0;
             Minecraft mc = Minecraft.getInstance();
             separateColor = combined && bounds.lateDepth == 0;
             stencil = target.isStencilEnabled();
@@ -436,9 +446,8 @@ public final class PlumeBatch {
             RenderSystem.activeTexture(GL13.GL_TEXTURE0);
         }
 
-        TextureTarget ensureScene(boolean depth) {
-            if (scene == null || scene.width != width || scene.height != height
-                    || (depth && (!scene.useDepth || scene.isStencilEnabled() != stencil))) {
+        RenderTarget ensureScene(boolean depth) {
+            if (!EffectFramebuffer.matches(scene, target, depth)) {
                 // Keep the depth attachment across engine switches if masking or volumes needed it.
                 int[] viewport = new int[4];
                 float[] clearColor = new float[4];
@@ -449,9 +458,15 @@ public final class PlumeBatch {
                         scene.destroyBuffers();
                         scene = null;
                     }
-                    if (scene == null) scene = new TextureTarget(width, height, depth, Minecraft.ON_OSX);
-                    else scene.resize(width, height, Minecraft.ON_OSX);
-                    if (depth && stencil) scene.enableStencil();
+                    if (scene == null) {
+                        var fresh = new EffectFramebuffer.Target(depth);
+                        scene = fresh;
+                        fresh.allocate(target);
+                    } else scene.resize(width, height, Minecraft.ON_OSX);
+                } catch (RuntimeException error) {
+                    if (scene != null) scene.destroyBuffers();
+                    scene = null;
+                    throw error;
                 } finally {
                     RenderSystem.viewport(viewport[0], viewport[1], viewport[2], viewport[3]);
                     RenderSystem.clearColor(clearColor[0], clearColor[1], clearColor[2], clearColor[3]);
@@ -460,16 +475,30 @@ public final class PlumeBatch {
             return scene;
         }
 
-        void captureRefraction(PlumeTransparency.Bounds bounds) {
-            ensureScene(false);
-            bounds.copyRefraction(write, scene.frameBufferId, width, height);
-            restoreTargets();
+        boolean captureRefraction(PlumeTransparency.Bounds bounds) {
+            try {
+                ensureScene(false);
+                return bounds.copyRefraction(write, scene.frameBufferId, width, height);
+            } catch (RuntimeException error) {
+                captureFailed("refraction", error);
+                return false;
+            } finally {
+                restoreTargets();
+            }
         }
 
-        void captureDepth(PlumeTransparency.Bounds bounds) {
-            ensureScene(true);
-            if (bounds.project(width, height)) bounds.copy(write, scene.frameBufferId, GL11.GL_DEPTH_BUFFER_BIT);
-            restoreTargets();
+        boolean captureDepth(PlumeTransparency.Bounds bounds) {
+            try {
+                ensureScene(true);
+                depthAvailable = bounds.project(width, height)
+                        && bounds.copy(write, scene.frameBufferId, GL11.GL_DEPTH_BUFFER_BIT);
+                return depthAvailable;
+            } catch (RuntimeException error) {
+                captureFailed("depth", error);
+                return false;
+            } finally {
+                restoreTargets();
+            }
         }
 
         private void restoreTargets() {

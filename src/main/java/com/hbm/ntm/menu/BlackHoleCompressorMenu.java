@@ -23,7 +23,7 @@ import net.minecraftforge.items.SlotItemHandler;
 
 /** Slot positions are the exact inner 16x16 rectangles in the supplied GUI. */
 public final class BlackHoleCompressorMenu extends AbstractContainerMenu implements RecipeTransferMenu {
-    private static final int MACHINE_SLOTS = 5;
+    static final int MACHINE_SLOTS = BlackHoleCompressorBlockEntity.INVENTORY_SIZE;
     private static final ResourceLocation TRANSFER = new ResourceLocation(HbmNtm.MOD_ID, "black_hole_compressor_transfer");
     private final BlackHoleCompressorBlockEntity machine;
     private final int[] clientInputCounts = new int[2];
@@ -44,6 +44,8 @@ public final class BlackHoleCompressorMenu extends AbstractContainerMenu impleme
         addSlot(HbmInventoryMenuHelper.legacyMachineSlot(machine.inventory(), 2, 91, 33));
         addSlot(HbmInventoryMenuHelper.outputSlot(machine.inventory(), 3, 130, 33));
         addSlot(HbmInventoryMenuHelper.outputSlot(machine.inventory(), 4, 152, 33));
+        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(machine.inventory(),
+                BlackHoleCompressorBlockEntity.BATTERY_SLOT, 8, 82));
         HbmInventoryMenuHelper.addPlayerInventoryAndHotbar(this::addSlot, inventory, 27, 126, 184);
         // 16,384 fits a menu's signed short, but not the byte count on an ItemStack packet.
         for (int index = 0; index < clientInputCounts.length; index++) {
@@ -236,6 +238,8 @@ public final class BlackHoleCompressorMenu extends AbstractContainerMenu impleme
         ItemStack original = stack.copy();
         boolean moved;
         if (index < MACHINE_SLOTS) moved = moveItemStackTo(stack, MACHINE_SLOTS, slots.size(), true);
+        else if (HbmInventoryMenuHelper.isLegacyBatteryItem(stack))
+            moved = moveItemStackTo(stack, BlackHoleCompressorBlockEntity.BATTERY_SLOT, MACHINE_SLOTS, false);
         else if (stack.is(ModItems.PARTICLE_DIGAMMA.get())) moved = moveItemStackTo(stack, 2, 3, false);
         else {
             // ItemStackHandler may retain the inserted instance when the destination was empty.

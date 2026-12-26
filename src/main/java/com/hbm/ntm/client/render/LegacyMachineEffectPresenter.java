@@ -16,9 +16,7 @@ import com.hbm.ntm.client.render.culling.HbmRenderFrameCulling;
 import com.hbm.ntm.client.render.shader.HbmShaderCompatibilityDetector;
 import com.hbm.ntm.client.render.culling.HbmRenderFrameCulling.MachineRendererSubmissionScope;
 import com.mojang.blaze3d.pipeline.RenderTarget;
-import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.platform.GlConst;
-import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -30,13 +28,17 @@ import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.inventory.InventoryMenu;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
+import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL30;
 
 public final class LegacyMachineEffectPresenter {
     private static final int BEAM_DOUBLE_STRIDE = 6;
@@ -62,8 +64,11 @@ public final class LegacyMachineEffectPresenter {
     private static final List<QueuedTask> TASK_POOL = new ArrayList<>();
     private static final PresentContext PRESENT_CONTEXT = new PresentContext(true);
     private static final PresentContext BORROWED_CONTEXT = new PresentContext(false);
-    private static TextureTarget lateWorldEffectTarget;
+    private static final EffectFramebuffer LATE_WORLD = new EffectFramebuffer(true);
+    private static final Map<BlockEntity, List<QueuedTask>> MACHINE_BEAMS = new IdentityHashMap<>();
+    private static final float[] BLACK = new float[4];
     private static boolean lateWorldDepthCaptured;
+    private static boolean beamDepthCaptured;
     private static boolean lateWorldTargetActive;
     private static long frameGeneration;
     private static long presentCalls;
@@ -95,6 +100,7 @@ public final class LegacyMachineEffectPresenter {
         currentFramePresentCalls = 0L;
         currentFramePresentedTasks = 0L;
         lateWorldDepthCaptured = false;
+        discardMachineBeams();
         frameGeneration++;
     }
 
@@ -103,19 +109,23 @@ public final class LegacyMachineEffectPresenter {
      * AFTER_LEVEL effects can then remain occluded by world geometry without being punched out by clouds.
      */
     public static void captureLateWorldDepth() {
-        if (QUEUES.get(PresentStage.AFTER_LEVEL).isEmpty()
+        boolean saveForBeams = !MACHINE_BEAMS.isEmpty() && !Minecraft.useShaderTransparency();
+        if (!saveForBeams && QUEUES.get(PresentStage.AFTER_LEVEL).isEmpty()
                 && !com.hbm.ntm.client.particle.HbmDeferredParticleRenderer.requiresTerrainDepth()) {
             return;
         }
         Minecraft minecraft = Minecraft.getInstance();
         RenderTarget mainTarget = minecraft.getMainRenderTarget();
-        ensureLateWorldEffectTarget(mainTarget);
-        blit(mainTarget, lateWorldEffectTarget, GlConst.GL_DEPTH_BUFFER_BIT);
         RenderTarget restoreTarget = Minecraft.useShaderTransparency()
                 ? minecraft.levelRenderer.getParticlesTarget()
                 : mainTarget;
-        (restoreTarget == null ? mainTarget : restoreTarget).bindWrite(false);
-        lateWorldDepthCaptured = true;
+        try {
+            lateWorldDepthCaptured = LATE_WORLD.prepare(mainTarget)
+                    && LATE_WORLD.capture(mainTarget, GlConst.GL_DEPTH_BUFFER_BIT);
+            beamDepthCaptured = lateWorldDepthCaptured && saveForBeams;
+        } finally {
+            (restoreTarget == null ? mainTarget : restoreTarget).bindWrite(false);
+        }
     }
 
     /** For callbacks without a borrowed buffer. Use the buffer-aware overload for renderer callbacks. */
@@ -243,6 +253,22 @@ public final class LegacyMachineEffectPresenter {
                 releaseTask(task);
             }
         }
+    }
+
+    /** Only the owning machine's black-hole pass consumes these additive, read-only-depth beams. */
+    public static void enqueueBlackHoleBeam(BlockEntity owner, PoseStack pose, MultiBufferSource buffer,
+            double x, double y, double z, LegacyBeamRenderer.WaveType wave, int outerColor, int innerColor,
+            int start, int segments, float size, int layers, float thickness) {
+        if (owner == null || !HbmRenderFrameFlags.canDefer(buffer)) return;
+        QueuedTask task = obtainTask().initSolidBeamGroup(pose, buffer, false,
+                HbmRenderFrameCulling.currentMachineRendererSubmissionScope());
+        task.add(x, y, z, wave, outerColor, innerColor, start, segments, size, layers, thickness);
+        if (!task.hasBeamSpecs()) {
+            releaseTask(task);
+            return;
+        }
+        MACHINE_BEAMS.computeIfAbsent(owner, ignored -> new ArrayList<>(4)).add(task);
+        queuedTasks++;
     }
 
     public static void enqueueTeslaTargetBeams(PresentStage stage, PoseStack poseStack, MultiBufferSource buffer,
@@ -942,34 +968,41 @@ public final class LegacyMachineEffectPresenter {
             releaseTasks(queue);
             queue.clear();
         }
-        if (lateWorldEffectTarget != null) {
-            lateWorldEffectTarget.destroyBuffers();
-            lateWorldEffectTarget = null;
-        }
+        discardMachineBeams();
+        LATE_WORLD.close();
         lateWorldDepthCaptured = false;
         lateWorldTargetActive = false;
         clears++;
     }
 
     private static boolean beginLateWorldEffects() {
-        if (lateWorldTargetActive || !lateWorldDepthCaptured || lateWorldEffectTarget == null) {
+        if (lateWorldTargetActive || !lateWorldDepthCaptured) {
             return false;
         }
         RenderTarget mainTarget = Minecraft.getInstance().getMainRenderTarget();
-        if (mainTarget.width != lateWorldEffectTarget.width || mainTarget.height != lateWorldEffectTarget.height) {
+        if (!LATE_WORLD.capture(mainTarget, GlConst.GL_COLOR_BUFFER_BIT) || !LATE_WORLD.bindForEffects(mainTarget)) {
+            mainTarget.bindWrite(true);
             lateWorldDepthCaptured = false;
             return false;
         }
-        blit(mainTarget, lateWorldEffectTarget, GlConst.GL_COLOR_BUFFER_BIT);
-        lateWorldEffectTarget.bindWrite(false);
-        RenderSystem.viewport(0, 0, lateWorldEffectTarget.viewWidth, lateWorldEffectTarget.viewHeight);
         lateWorldTargetActive = true;
         return true;
     }
 
     /** Allow read-only effects to share the capture without scheduling two fullscreen color blits. */
     public static int capturedDepthTexture() {
-        return lateWorldDepthCaptured && lateWorldEffectTarget != null ? lateWorldEffectTarget.getDepthTextureId() : 0;
+        return lateWorldDepthCaptured ? LATE_WORLD.target().getDepthTextureId() : 0;
+    }
+
+    /** Only after particles, plumes and regular late effects have finished using this target. */
+    static void captureFabulousBeamDepth(RenderTarget main, RenderTarget translucent) {
+        if (MACHINE_BEAMS.isEmpty() || lateWorldTargetActive) return;
+        try {
+            beamDepthCaptured = LATE_WORLD.prepare(main)
+                    && LATE_WORLD.capture(translucent, GlConst.GL_DEPTH_BUFFER_BIT);
+        } finally {
+            main.bindWrite(false);
+        }
     }
 
     /** All late particles share terrain depth saved before the vanilla cloud pass. */
@@ -984,27 +1017,43 @@ public final class LegacyMachineEffectPresenter {
 
     private static void finishLateWorldEffects() {
         RenderTarget mainTarget = Minecraft.getInstance().getMainRenderTarget();
-        blit(lateWorldEffectTarget, mainTarget, GlConst.GL_COLOR_BUFFER_BIT);
-        mainTarget.bindWrite(false);
-        RenderSystem.viewport(0, 0, mainTarget.viewWidth, mainTarget.viewHeight);
-        lateWorldDepthCaptured = false;
-        lateWorldTargetActive = false;
-    }
-
-    private static void ensureLateWorldEffectTarget(RenderTarget mainTarget) {
-        if (lateWorldEffectTarget == null) {
-            lateWorldEffectTarget = new TextureTarget(mainTarget.width, mainTarget.height, true, Minecraft.ON_OSX);
-        } else if (lateWorldEffectTarget.width != mainTarget.width
-                || lateWorldEffectTarget.height != mainTarget.height) {
-            lateWorldEffectTarget.resize(mainTarget.width, mainTarget.height, Minecraft.ON_OSX);
+        try {
+            if (LATE_WORLD.matches(mainTarget)) {
+                EffectFramebuffer.blit(LATE_WORLD.target().frameBufferId, mainTarget.frameBufferId,
+                        0, 0, 0, 0, mainTarget.width, mainTarget.height, GlConst.GL_COLOR_BUFFER_BIT);
+            }
+        } finally {
+            mainTarget.bindWrite(true);
+            lateWorldDepthCaptured = false;
+            lateWorldTargetActive = false;
         }
     }
 
-    private static void blit(RenderTarget source, RenderTarget destination, int mask) {
-        GlStateManager._glBindFramebuffer(GlConst.GL_READ_FRAMEBUFFER, source.frameBufferId);
-        GlStateManager._glBindFramebuffer(GlConst.GL_DRAW_FRAMEBUFFER, destination.frameBufferId);
-        GlStateManager._glBlitFrameBuffer(0, 0, source.width, source.height,
-                0, 0, destination.width, destination.height, mask, GlConst.GL_NEAREST);
+    /** After ordinary late effects, reuse their target and terrain depth without another scene copy. */
+    static int renderMachineBeams(BlockEntity owner, RenderTarget mainTarget) {
+        if (owner == null || !beamDepthCaptured || lateWorldTargetActive) return 0;
+        List<QueuedTask> tasks = MACHINE_BEAMS.get(owner);
+        if (tasks == null || !LATE_WORLD.bindForEffects(mainTarget)) return 0;
+        PresentContext context = PRESENT_CONTEXT;
+        context.clear();
+        try {
+            GL30.glClearBufferfv(GL11.GL_COLOR, 0, BLACK);
+            if (!EffectFramebuffer.checkError()) return 0;
+            RenderSystem.enableDepthTest();
+            for (QueuedTask task : tasks) runTask(task, context);
+            context.flushPresenterBatches();
+            return LATE_WORLD.target().getColorTextureId();
+        } finally {
+            context.clear();
+            mainTarget.bindWrite(true);
+        }
+    }
+
+    static void discardMachineBeams() {
+        beamDepthCaptured = false;
+        if (MACHINE_BEAMS.isEmpty()) return;
+        for (List<QueuedTask> tasks : MACHINE_BEAMS.values()) releaseTasks(tasks);
+        MACHINE_BEAMS.clear();
     }
 
     private static QueuedTask obtainTask() {

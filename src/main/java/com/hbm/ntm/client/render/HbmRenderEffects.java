@@ -3,9 +3,7 @@ package com.hbm.ntm.client.render;
 import com.hbm.ntm.HbmNtm;
 import com.hbm.ntm.config.HbmClientConfig;
 import com.mojang.blaze3d.pipeline.RenderTarget;
-import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.platform.GlConst;
-import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.shaders.Uniform;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
@@ -57,7 +55,7 @@ public final class HbmRenderEffects {
     private static Uniform useTypeUniform;
     private static Uniform timeUniform;
     private static Uniform intensityUniform;
-    private static TextureTarget sceneCopy;
+    private static final EffectFramebuffer SCENE = new EffectFramebuffer(false);
     private static long lastDebugLogMillis;
 
     public static void registerShaders(RegisterShadersEvent event) throws IOException {
@@ -128,6 +126,7 @@ public final class HbmRenderEffects {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.level == null) {
             clearAll();
+            SCENE.close();
             return;
         }
 
@@ -150,8 +149,12 @@ public final class HbmRenderEffects {
         }
 
         RenderTarget mainTarget = minecraft.getMainRenderTarget();
-        ensureSceneCopy(mainTarget);
-        copyMainTarget(mainTarget);
+        if (!SCENE.prepare(mainTarget)) return;
+        try {
+            if (!SCENE.capture(mainTarget, GlConst.GL_COLOR_BUFFER_BIT)) return;
+        } finally {
+            mainTarget.bindWrite(true);
+        }
 
         Camera camera = event.getCamera();
         Vec3 cameraPos = camera.getPosition();
@@ -178,7 +181,7 @@ public final class HbmRenderEffects {
         RenderSystem.enableCull();
 
         RenderSystem.setShader(() -> warpWorldShader);
-        warpWorldShader.setSampler("ScreenTexture", sceneCopy);
+        warpWorldShader.setSampler("ScreenTexture", SCENE.target());
         setUniform(useTypeUniform, 1);
         setUniform(timeUniform, time);
 
@@ -229,24 +232,6 @@ public final class HbmRenderEffects {
 
     public static void clearAll() {
         ACTIVE.clear();
-    }
-
-    private static void ensureSceneCopy(RenderTarget mainTarget) {
-        if (sceneCopy == null) {
-            sceneCopy = new TextureTarget(mainTarget.width, mainTarget.height, false, Minecraft.ON_OSX);
-        } else if (sceneCopy.width != mainTarget.width || sceneCopy.height != mainTarget.height) {
-            sceneCopy.resize(mainTarget.width, mainTarget.height, Minecraft.ON_OSX);
-        }
-    }
-
-    private static void copyMainTarget(RenderTarget mainTarget) {
-        GlStateManager._glBindFramebuffer(GlConst.GL_READ_FRAMEBUFFER, mainTarget.frameBufferId);
-        GlStateManager._glBindFramebuffer(GlConst.GL_DRAW_FRAMEBUFFER, sceneCopy.frameBufferId);
-        GlStateManager._glBlitFrameBuffer(0, 0, mainTarget.width, mainTarget.height,
-                0, 0, sceneCopy.width, sceneCopy.height,
-                GlConst.GL_COLOR_BUFFER_BIT, GlConst.GL_NEAREST);
-        GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, mainTarget.frameBufferId);
-        RenderSystem.viewport(0, 0, mainTarget.viewWidth, mainTarget.viewHeight);
     }
 
     private static void buildSphere(BufferBuilder builder, SphereMesh sphereMesh,
